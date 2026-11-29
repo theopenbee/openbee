@@ -126,6 +126,29 @@ func TestDetachedWindowClosesWhenTheWorkerIsDeleted(t *testing.T) {
 	}
 }
 
+func TestDetachedHeaderKeepsClearOfWindowControls(t *testing.T) {
+	const controlsHeight, controlsLeft, controlsGap, avatarSize = 64, 80, 12, 36
+	f := openDetached(t, api.WorkerConversation("ada"), staffed)
+	f.win.SetTitleBar(ui.TitleBar{Height: controlsHeight, Left: controlsLeft})
+	f.settle()
+	img := f.win.Image()
+	y := controlsHeight / 2
+	bg := img.RGBAAt(1, y)
+	clear := controlsLeft + controlsGap
+	for x := range clear {
+		if got := img.RGBAAt(x, y); got != bg {
+			t.Fatalf("header is drawn at x=%d, want it to start %d px right of the window controls at %d", x, controlsGap, controlsLeft)
+		}
+	}
+	drawn := false
+	for x := clear; x < clear+avatarSize; x++ {
+		drawn = drawn || img.RGBAAt(x, y) != bg
+	}
+	if !drawn {
+		t.Fatalf("no avatar within %d px after x=%d", avatarSize, clear)
+	}
+}
+
 func TestDetachedHandoffOpensTheMainWindow(t *testing.T) {
 	now := time.Now()
 	f := openDetached(t, api.BeeConversation, func(st *fakeapi.State) {

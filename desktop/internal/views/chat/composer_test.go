@@ -346,6 +346,27 @@ func TestComposerHint(t *testing.T) {
 	narrow.wantShown(locales.ChatUploadFile(), locales.ChatSend())
 }
 
+func TestNarrowComposerButtonsCenterOnTheLastLine(t *testing.T) {
+	const lineHeight, padY = 24, 10
+	f := newFixture(t, narrowComposer, wideH, "w1", seedChat(team(), workerCID))
+	f.startTyping("one")
+	for lines := 1; lines <= 3; lines++ {
+		input, _ := f.T.Find(composerLabel())
+		line := input.Y + input.H - padY - lineHeight/2
+		for _, label := range []string{locales.ChatUploadFile(), locales.ChatSend()} {
+			b, ok := f.T.Find(label)
+			if !ok {
+				t.Fatalf("no %q button; texts %q", label, f.T.Texts())
+			}
+			if got := b.Y + b.H/2; got != line {
+				t.Fatalf("with %d lines %q is centered at y=%v, want the last line's %v", lines, label, got, line)
+			}
+		}
+		f.stroke(ui.Shift, ui.KeyEnter)
+		f.typeIn("more")
+	}
+}
+
 func TestDraftsArePerConversation(t *testing.T) {
 	f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID))
 	f.startTyping("for alice")

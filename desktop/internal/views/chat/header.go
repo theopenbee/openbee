@@ -37,8 +37,11 @@ func (v *View) headerBar(c *ui.Context, tk theme.Tokens, content func()) {
 		pad = headerPadNarrow
 	}
 	start := pad
-	if narrow || v.detached {
-		start = max(pad, c.TitleBar().Left)
+	switch left := c.TitleBar().Left; {
+	case v.detached && left > 0:
+		start = max(pad, left+headerGap)
+	case narrow:
+		start = max(pad, left)
 	}
 	ui.Row(c).Height(theme.HeaderHeight).Shrink(0).Gap(headerGap).PaddingStart(start).PaddingEnd(pad).
 		BorderWidth(0, 0, 1, 0).BorderColor(tk.Border).DragWindow().Children(func() {

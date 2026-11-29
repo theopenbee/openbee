@@ -34,6 +34,7 @@ const (
 	composerPadX       = 8
 	composerPadXWide   = 12
 	composerMin        = 44
+	composerButtonLift = (composerMin - theme.ControlSM) / 2
 	composerMinWide    = 48
 	composerMax        = 160
 	composerMaxLines   = 6
@@ -136,11 +137,11 @@ func (v *View) composerBox(c *ui.Context, tk theme.Tokens, p pane, wide bool) {
 		}
 		ui.Row(c).Key(inputRowKey{}).AlignItems(ui.End).Gap(gap).Children(func() {
 			if !wide {
-				v.attachButton(c, tk, p)
+				v.attachButton(c, tk, p).Margin(0, 0, composerButtonLift, 0)
 			}
 			v.input(c, tk, p, wide)
 			if !wide {
-				v.sendButton(c, tk, p)
+				v.sendButton(c, tk, p).Margin(0, 0, composerButtonLift, 0)
 			}
 		})
 		if wide {
@@ -181,14 +182,14 @@ func (v *View) input(c *ui.Context, tk theme.Tokens, p pane, wide bool) {
 	}
 }
 
-func (v *View) attachButton(c *ui.Context, tk theme.Tokens, p pane) {
-	kit.IconButton(c, tk, "paperclip", locales.ChatUploadFile(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
+func (v *View) attachButton(c *ui.Context, tk theme.Tokens, p pane) ui.Element {
+	return kit.IconButton(c, tk, "paperclip", locales.ChatUploadFile(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
 		OnClick(func() { v.attach(p) })
 }
 
-func (v *View) sendButton(c *ui.Context, tk theme.Tokens, p pane) {
+func (v *View) sendButton(c *ui.Context, tk theme.Tokens, p pane) ui.Element {
 	cm := &p.cs.composer
-	kit.IconButton(c, tk, "arrow-up", locales.ChatSend(), kit.ButtonOpts{Size: kit.SizeSM, Disabled: !cm.canSend() || cm.sending > 0}).
+	return kit.IconButton(c, tk, "arrow-up", locales.ChatSend(), kit.ButtonOpts{Size: kit.SizeSM, Disabled: !cm.canSend() || cm.sending > 0}).
 		OnClick(func() { v.send(p, cm.draft) })
 }
 

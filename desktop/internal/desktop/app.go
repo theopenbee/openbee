@@ -36,6 +36,8 @@ const (
 	chatWidth    = 600
 	chatHeight   = 760
 	chatMinWidth = 420
+	chatLightsX  = 20
+	lightSize    = 14
 	flushTimeout = 2 * time.Second
 	overlayDelay = time.Second
 	serverStop   = 20 * time.Second
@@ -276,15 +278,16 @@ func (a *App) detach(cid string) {
 		title = appTitle
 	}
 	w = mygo.NewWindow(mygo.WindowOptions{
-		Title:           title,
-		Width:           chatWidth,
-		Height:          chatHeight,
-		MinWidth:        chatMinWidth,
-		MinHeight:       minHeight,
-		StateKey:        chatState + cid,
-		TitleBarStyle:   titleBarStyle(runtime.GOOS),
-		BackgroundColor: background(a.theme),
-		Content:         ui.View(view.View),
+		Title:                title,
+		Width:                chatWidth,
+		Height:               chatHeight,
+		MinWidth:             chatMinWidth,
+		MinHeight:            minHeight,
+		StateKey:             chatState + cid,
+		TitleBarStyle:        titleBarStyle(runtime.GOOS),
+		TrafficLightPosition: &mygo.Point{X: chatLightsX, Y: (theme.HeaderHeight - lightSize) / 2},
+		BackgroundColor:      background(a.theme),
+		Content:              ui.View(view.View),
 	})
 	a.chats[cid] = w
 	a.st.SetDetached(cid, true)
