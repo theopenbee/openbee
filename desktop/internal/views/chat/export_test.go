@@ -171,3 +171,13 @@ func (v *View) SetImageBudget(bytes int64) {
 	defer v.images.mu.Unlock()
 	v.images.limit = bytes
 }
+
+var (
+	PlayerKind = playerKind
+	ClockText  = clockText
+	FitVideo   = fitVideo
+)
+
+func (v *View) SetVideoOpener(open func(path string) (*ui.VideoPlayer, error)) {
+	v.openVideo = open
+}

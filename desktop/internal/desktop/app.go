@@ -240,6 +240,7 @@ func (a *App) openWindow() *mygo.Window {
 	w.OnClose(func(e *mygo.CloseEvent) {
 		if closesToTray(runtime.GOOS, a.tray != nil, a.quitting) {
 			e.PreventDefault()
+			a.root.StopMedia()
 			w.Hide()
 			a.syncForeground()
 		}
@@ -294,6 +295,7 @@ func (a *App) detach(cid string) {
 	w.OnFocus(a.syncForeground)
 	w.OnBlur(a.syncForeground)
 	w.OnClosed(func() {
+		view.Close()
 		if a.chats[cid] == w {
 			delete(a.chats, cid)
 			a.st.SetDetached(cid, false)

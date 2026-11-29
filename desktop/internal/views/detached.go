@@ -48,6 +48,10 @@ func (r *Root) NewDetached(cid string, o DetachedOptions) *Detached {
 	return &Detached{s: r.s, cid: cid, chat: chat.NewDetached(r.s, nav, o.Close), o: o}
 }
 
+func (d *Detached) Close() {
+	d.chat.StopMedia()
+}
+
 func (d *Detached) Title() string {
 	id, isWorker := api.ConversationWorkerID(d.cid)
 	if !isWorker {

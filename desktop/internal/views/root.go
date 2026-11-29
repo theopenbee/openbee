@@ -61,6 +61,10 @@ func NewRoot(s *store.Store) *Root {
 	return r
 }
 
+func (r *Root) StopMedia() {
+	r.chat.StopMedia()
+}
+
 func (r *Root) OnDetach(fn func(cid string)) {
 	r.detach = fn
 }

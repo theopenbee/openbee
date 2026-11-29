@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/video"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/store"
@@ -47,6 +48,9 @@ type View struct {
 	copying     imageCopy
 	preview     previewState
 	previews    map[string]*previewLoad
+	player      playerState
+	playerGen   uint64
+	openVideo   func(path string) (*ui.VideoPlayer, error)
 	photos      *photoLoads
 	opening     map[string]bool
 	openPath    func(path string) error
@@ -74,7 +78,7 @@ type convState struct {
 
 func New(s *store.Store, nav route.Nav, togglePanel func(cid string)) *View {
 	v := &View{s: s, nav: nav, togglePanel: togglePanel, convs: map[string]*convState{}, save: saveWithDialog,
-		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog}
+		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog, openVideo: video.Open}
 	v.resetMedia()
 	s.OnSessionReset(func() {
 		v.convs = map[string]*convState{}
@@ -108,6 +112,7 @@ func (v *View) FocusComposer(cid string) {
 
 func (v *View) closeOverlays() {
 	v.link, v.table, v.light, v.preview = linkState{}, tableModal{}, lightboxState{}, previewState{}
+	v.closePlayer()
 }
 
 func revealInFolder(path string) error {
@@ -187,6 +192,7 @@ func (v *View) View(c *ui.Context, cid string, panel route.Panel) {
 		v.resetDialog(c, tk, p)
 		v.lightbox(c, tk)
 		v.textPreview(c, tk)
+		v.mediaPlayer(c, tk)
 		v.tableDialog(c, tk)
 		v.linkDialog(c, tk)
 	})

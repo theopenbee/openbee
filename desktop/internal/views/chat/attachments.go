@@ -256,12 +256,15 @@ func (v *View) thumbnail(c *ui.Context, tk theme.Tokens, name string, src ui.Ima
 }
 
 func (v *View) fileChip(c *ui.Context, tk theme.Tokens, name string) {
-	preview := previewKind(name) != ""
-	busy := v.saving(name) && !preview
+	preview, playable := previewKind(name) != "", playerKind(name) != ""
+	busy := v.saving(name) && !preview && !playable
 	shown := displayName(name)
 	label, trailing, click := shown, "external-link", func() { v.openMedia(name) }
-	if preview {
+	switch {
+	case preview:
 		label, trailing, click = locales.ChatPreviewFile(shown), "eye", func() { v.openPreview(name) }
+	case playable:
+		label, trailing, click = locales.ChatPlayMedia(shown), "play", func() { v.openPlayer(name) }
 	}
 	b := ui.ButtonBase(c).Label(label).MinHeight(chipMinHeight).Padding(0, chipPadX).Gap(chipGap).AlignItems(ui.Center).
 		Radius(theme.RadiusControl).Border(1, tk.Border).MinWidth(0).MaxWidthPercent(100).Cursor(ui.CursorPointer)

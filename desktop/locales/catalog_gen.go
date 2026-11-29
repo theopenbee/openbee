@@ -2100,6 +2100,26 @@ func (msgs Messages) ChatLoadMoreFailed() string {
 	return Catalog.Format(msgs.locale, "chatLoadMoreFailed", nil)
 }
 
+// ChatMediaLoading says "Loading media"
+// in the language the app shows.
+func ChatMediaLoading() string { return In(i18n.Locale()).ChatMediaLoading() }
+
+// ChatMediaLoading says "Loading media"
+// in the language of msgs.
+func (msgs Messages) ChatMediaLoading() string {
+	return Catalog.Format(msgs.locale, "chatMediaLoading", nil)
+}
+
+// ChatMediaUnsupported says "This format can't play here. Download it to view."
+// in the language the app shows.
+func ChatMediaUnsupported() string { return In(i18n.Locale()).ChatMediaUnsupported() }
+
+// ChatMediaUnsupported says "This format can't play here. Download it to view."
+// in the language of msgs.
+func (msgs Messages) ChatMediaUnsupported() string {
+	return Catalog.Format(msgs.locale, "chatMediaUnsupported", nil)
+}
+
 // ChatMessageLabel says "Message"
 // in the language the app shows.
 func ChatMessageLabel() string { return In(i18n.Locale()).ChatMessageLabel() }
@@ -2120,6 +2140,16 @@ func ChatMessagePlaceholder(name string) string {
 // in the language of msgs.
 func (msgs Messages) ChatMessagePlaceholder(name string) string {
 	return Catalog.Format(msgs.locale, "chatMessagePlaceholder", map[string]any{"name": name})
+}
+
+// ChatMute says "Mute"
+// in the language the app shows.
+func ChatMute() string { return In(i18n.Locale()).ChatMute() }
+
+// ChatMute says "Mute"
+// in the language of msgs.
+func (msgs Messages) ChatMute() string {
+	return Catalog.Format(msgs.locale, "chatMute", nil)
 }
 
 // ChatNewConversation says "New conversation"
@@ -2232,6 +2262,16 @@ func (msgs Messages) ChatOpenPanel() string {
 	return Catalog.Format(msgs.locale, "chatOpenPanel", nil)
 }
 
+// ChatOpenWithDefaultApp says "Open in default app"
+// in the language the app shows.
+func ChatOpenWithDefaultApp() string { return In(i18n.Locale()).ChatOpenWithDefaultApp() }
+
+// ChatOpenWithDefaultApp says "Open in default app"
+// in the language of msgs.
+func (msgs Messages) ChatOpenWithDefaultApp() string {
+	return Catalog.Format(msgs.locale, "chatOpenWithDefaultApp", nil)
+}
+
 // ChatPanelClose says "Close panel"
 // in the language the app shows.
 func ChatPanelClose() string { return In(i18n.Locale()).ChatPanelClose() }
@@ -2280,6 +2320,36 @@ func ChatPanelTitle() string { return In(i18n.Locale()).ChatPanelTitle() }
 // in the language of msgs.
 func (msgs Messages) ChatPanelTitle() string {
 	return Catalog.Format(msgs.locale, "chatPanelTitle", nil)
+}
+
+// ChatPause says "Pause"
+// in the language the app shows.
+func ChatPause() string { return In(i18n.Locale()).ChatPause() }
+
+// ChatPause says "Pause"
+// in the language of msgs.
+func (msgs Messages) ChatPause() string {
+	return Catalog.Format(msgs.locale, "chatPause", nil)
+}
+
+// ChatPlay says "Play"
+// in the language the app shows.
+func ChatPlay() string { return In(i18n.Locale()).ChatPlay() }
+
+// ChatPlay says "Play"
+// in the language of msgs.
+func (msgs Messages) ChatPlay() string {
+	return Catalog.Format(msgs.locale, "chatPlay", nil)
+}
+
+// ChatPlayMedia says "Play {name}"
+// in the language the app shows.
+func ChatPlayMedia(name string) string { return In(i18n.Locale()).ChatPlayMedia(name) }
+
+// ChatPlayMedia says "Play {name}"
+// in the language of msgs.
+func (msgs Messages) ChatPlayMedia(name string) string {
+	return Catalog.Format(msgs.locale, "chatPlayMedia", map[string]any{"name": name})
 }
 
 // ChatPreviewEmpty says "This file is empty."
@@ -2424,6 +2494,16 @@ func (msgs Messages) ChatSearch() string {
 	return Catalog.Format(msgs.locale, "chatSearch", nil)
 }
 
+// ChatSeek says "Playback position"
+// in the language the app shows.
+func ChatSeek() string { return In(i18n.Locale()).ChatSeek() }
+
+// ChatSeek says "Playback position"
+// in the language of msgs.
+func (msgs Messages) ChatSeek() string {
+	return Catalog.Format(msgs.locale, "chatSeek", nil)
+}
+
 // ChatSend says "Send"
 // in the language the app shows.
 func ChatSend() string { return In(i18n.Locale()).ChatSend() }
@@ -2532,6 +2612,16 @@ func ChatTitle() string { return In(i18n.Locale()).ChatTitle() }
 // in the language of msgs.
 func (msgs Messages) ChatTitle() string {
 	return Catalog.Format(msgs.locale, "chatTitle", nil)
+}
+
+// ChatUnmute says "Unmute"
+// in the language the app shows.
+func ChatUnmute() string { return In(i18n.Locale()).ChatUnmute() }
+
+// ChatUnmute says "Unmute"
+// in the language of msgs.
+func (msgs Messages) ChatUnmute() string {
+	return Catalog.Format(msgs.locale, "chatUnmute", nil)
 }
 
 // ChatUploadError says "{count, plural, one {# file failed to upload. Try again.} other {# files failed to upload. Try again.}}"
