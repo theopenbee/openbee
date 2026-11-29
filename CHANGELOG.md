@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Desktop pop-out chat window buttons centered in the header.
+- Narrow composer buttons align with the text, web and desktop.
+
 ## [1.0.14] - 2026-11-26
 
 ### Added
