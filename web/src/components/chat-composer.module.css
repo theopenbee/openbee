@@ -20,6 +20,8 @@
 .attach {
   grid-area: attach;
   display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
 }
 
 .hint {
@@ -31,6 +33,8 @@
 .send {
   grid-area: send;
   display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
   justify-self: end;
 }
 
@@ -42,6 +46,11 @@
       "attach hint send";
     align-items: center;
     column-gap: var(--space-2);
+  }
+
+  .attach,
+  .send {
+    min-height: 0;
   }
 
   .hint {
