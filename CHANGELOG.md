@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Play audio and video attachments in web and desktop.
+
 ### Fixed
 - Desktop pop-out chat window buttons centered in the header.
 - Narrow composer buttons align with the text, web and desktop.
