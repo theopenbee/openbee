@@ -201,6 +201,7 @@
     "zoomFit": "适应窗口",
     "previewFile": "预览 {{name}}",
     "closePreview": "关闭预览",
+    "playMedia": "播放 {{name}}",
     "download": "下载",
     "linkTitle": "打开外部链接？",
     "linkDescription": "你将访问一个外部网站。",
@@ -212,6 +213,8 @@
     "previewTooLarge": "超过 1 MB 的文件不能预览，请下载后查看。",
     "previewUnsupportedTitle": "无法预览这个文件",
     "previewUnsupported": "它不是可识别的文本，请下载后查看。",
+    "mediaLoading": "正在加载媒体",
+    "mediaUnsupported": "当前无法播放这种格式，请下载后查看。",
     "previewFailedTitle": "文件加载失败",
     "previewFailed": "请检查连接后重试。",
     "taskType": {

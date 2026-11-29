@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Eye, FileWarning, RotateCw } from "lucide-react"
+import { Eye, RotateCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/arc/button/button"
 import { Skeleton } from "@/components/arc/skeleton/skeleton"
 import { ChatMarkdown } from "@/components/chat-markdown"
-import { EmptyState } from "@/components/empty-state"
-import { DownloadLink, MediaViewer, VIEWER_KEEP, VIEWER_LINK } from "@/components/media-viewer"
+import { DownloadLink, MediaViewer, VIEWER_KEEP, VIEWER_LINK, ViewerNotice } from "@/components/media-viewer"
 import { FILE_CHIP, FileCategoryIcon } from "@/components/chat/file-chip"
 import { api } from "@/lib/api"
 import { attachmentName, mediaUrl } from "@/lib/chat-format"
@@ -20,17 +19,6 @@ import {
 import { basename } from "@/lib/utils"
 
 const PREVIEW_CONTROLS = { table: { fullscreen: false } }
-
-function Notice({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
-  return (
-    <EmptyState
-      icon={<FileWarning size={20} strokeWidth={1.75} aria-hidden="true" />}
-      title={title}
-      description={description}
-      action={action}
-    />
-  )
-}
 
 function PlainText({ text }: { text: string }) {
   return (
@@ -61,7 +49,7 @@ export function TextPreview({ mediaPath, kind }: { mediaPath: string; kind: Prev
     body = <Skeleton lines={6} label={t("chat.previewLoading")} />
   } else if (preview.isError) {
     body = (
-      <Notice
+      <ViewerNotice
         title={t("chat.previewFailedTitle")}
         description={t("chat.previewFailed")}
         action={
@@ -73,9 +61,9 @@ export function TextPreview({ mediaPath, kind }: { mediaPath: string; kind: Prev
       />
     )
   } else if (preview.data.status === "too-large") {
-    body = <Notice title={t("chat.previewTooLargeTitle")} description={t("chat.previewTooLarge")} action={download} />
+    body = <ViewerNotice title={t("chat.previewTooLargeTitle")} description={t("chat.previewTooLarge")} action={download} />
   } else if (preview.data.status === "unsupported") {
-    body = <Notice title={t("chat.previewUnsupportedTitle")} description={t("chat.previewUnsupported")} action={download} />
+    body = <ViewerNotice title={t("chat.previewUnsupportedTitle")} description={t("chat.previewUnsupported")} action={download} />
   } else if (preview.data.text.trim() === "") {
     body = <p className="text-sm text-secondary">{t("chat.previewEmpty")}</p>
   } else if (kind !== "text" && preview.data.text.length <= RENDER_LIMIT) {

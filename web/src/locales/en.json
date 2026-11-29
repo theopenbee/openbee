@@ -202,6 +202,7 @@
     "zoomFit": "Fit to window",
     "previewFile": "Preview {{name}}",
     "closePreview": "Close preview",
+    "playMedia": "Play {{name}}",
     "download": "Download",
     "linkTitle": "Open external link?",
     "linkDescription": "You're about to visit an external website.",
@@ -213,6 +214,8 @@
     "previewTooLarge": "Files over 1 MB can't be previewed. Download it to view.",
     "previewUnsupportedTitle": "Can't preview this file",
     "previewUnsupported": "It isn't readable text. Download it to view.",
+    "mediaLoading": "Loading media",
+    "mediaUnsupported": "This format can't play here. Download it to view.",
     "previewFailedTitle": "Couldn't load the file",
     "previewFailed": "Check the connection and try again.",
     "taskType": {

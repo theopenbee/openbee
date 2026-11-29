@@ -1,10 +1,11 @@
 import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react"
-import { Download, X } from "lucide-react"
+import { Download, FileWarning, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/arc/button/button"
 import { motionTokens } from "@/components/arc/lib/motion-tokens"
+import { EmptyState } from "@/components/empty-state"
 
 export const VIEWER_LINK =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
@@ -28,6 +29,17 @@ export function DownloadLink({
       <Download size={16} strokeWidth={1.75} aria-hidden="true" />
       <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{t("chat.download")}</span>
     </a>
+  )
+}
+
+export function ViewerNotice({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+  return (
+    <EmptyState
+      icon={<FileWarning size={20} strokeWidth={1.75} aria-hidden="true" />}
+      title={title}
+      description={description}
+      action={action}
+    />
   )
 }
 

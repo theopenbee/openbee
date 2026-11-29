@@ -2,8 +2,10 @@ import { memo } from "react"
 import { ArrowUpRight } from "lucide-react"
 import { ImageLightbox } from "@/components/image-lightbox"
 import { FILE_CHIP, FileCategoryIcon } from "@/components/chat/file-chip"
+import { MediaPreview } from "@/components/chat/media-preview"
 import { TextPreview } from "@/components/chat/text-preview"
 import { attachmentName, mediaUrl } from "@/lib/chat-format"
+import { playableKind } from "@/lib/media-preview"
 import { previewKind } from "@/lib/text-preview"
 import { isImage } from "@/lib/utils"
 
@@ -22,6 +24,11 @@ export const AttachmentPreview = memo(function AttachmentPreview({
   const kind = previewKind(mediaPath)
   if (kind) {
     return <TextPreview mediaPath={mediaPath} kind={kind} />
+  }
+
+  const playable = playableKind(mediaPath)
+  if (playable) {
+    return <MediaPreview mediaPath={mediaPath} kind={playable} />
   }
 
   return (
