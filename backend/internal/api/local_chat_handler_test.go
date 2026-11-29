@@ -694,6 +694,35 @@ func TestServeMedia_SandboxesAndDownloadsActiveContent(t *testing.T) {
 	}
 }
 
+func TestServeMedia_StreamsAudioAndVideo(t *testing.T) {
+	s := newLocalChatServer(t)
+	userDir := filepath.Join(s.mediaRoot, testUserID)
+	require.NoError(t, os.MkdirAll(userDir, 0o755))
+	for _, tc := range []struct {
+		name        string
+		contentType string
+	}{
+		{"clip.mp4", "video/mp4"},
+		{"screen.MOV", "video/quicktime"},
+		{"talk.webm", "video/webm"},
+		{"song.mp3", "audio/mpeg"},
+		{"voice.m4a", "audio/mp4"},
+		{"take.flac", "audio/flac"},
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(userDir, tc.name), []byte("0123456789"), 0o644))
+
+		req := httptest.NewRequest(http.MethodGet, "/local/media/"+tc.name, nil)
+		req.Header.Set("Range", "bytes=2-5")
+		rec := serveAs(s.router, req, testUserID)
+
+		require.Equal(t, http.StatusPartialContent, rec.Code, tc.name)
+		assert.Equal(t, tc.contentType, rec.Header().Get("Content-Type"), tc.name)
+		assert.Empty(t, rec.Header().Get("Content-Disposition"), tc.name)
+		assert.Equal(t, "bytes 2-5/10", rec.Header().Get("Content-Range"), tc.name)
+		assert.Equal(t, "2345", rec.Body.String(), tc.name)
+	}
+}
+
 func TestServeMedia_DownloadNameDropsStoredID(t *testing.T) {
 	s := newLocalChatServer(t)
 	userDir := filepath.Join(s.mediaRoot, testUserID)

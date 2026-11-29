@@ -812,7 +812,8 @@ func (h *LocalChatHandler) ServeMedia(c *gin.Context) {
 	path := filepath.Join(mediaDir, filename)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Security-Policy", "sandbox")
-	if isInlineMedia(filename) {
+	if contentType, ok := inlineMediaType(filename); ok {
+		c.Header("Content-Type", contentType)
 		c.File(path)
 		return
 	}
@@ -820,12 +821,37 @@ func (h *LocalChatHandler) ServeMedia(c *gin.Context) {
 	c.FileAttachment(path, local.MediaDisplayName(filename))
 }
 
-func isInlineMedia(filename string) bool {
-	mediaType, _, _ := mime.ParseMediaType(mime.TypeByExtension(filepath.Ext(filename)))
+var playableMediaTypes = map[string]string{
+	".mp4":  "video/mp4",
+	".m4v":  "video/mp4",
+	".mov":  "video/quicktime",
+	".webm": "video/webm",
+	".mkv":  "video/x-matroska",
+	".avi":  "video/x-msvideo",
+	".flv":  "video/x-flv",
+	".wmv":  "video/x-ms-wmv",
+	".mp3":  "audio/mpeg",
+	".wav":  "audio/wav",
+	".ogg":  "audio/ogg",
+	".oga":  "audio/ogg",
+	".opus": "audio/ogg",
+	".aac":  "audio/aac",
+	".flac": "audio/flac",
+	".m4a":  "audio/mp4",
+	".wma":  "audio/x-ms-wma",
+}
+
+func inlineMediaType(filename string) (string, bool) {
+	ext := strings.ToLower(filepath.Ext(filename))
+	if contentType, ok := playableMediaTypes[ext]; ok {
+		return contentType, true
+	}
+	contentType := mime.TypeByExtension(ext)
+	mediaType, _, _ := mime.ParseMediaType(contentType)
 	for _, prefix := range []string{"image/", "video/", "audio/"} {
 		if strings.HasPrefix(mediaType, prefix) {
-			return true
+			return contentType, true
 		}
 	}
-	return mediaType == "text/plain"
+	return contentType, mediaType == "text/plain"
 }
