@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { mediaFailure, playableKind } from "../media-preview"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { mediaFailure, playableKind, reachable } from "../media-preview"
 
 describe("playableKind", () => {
   it("plays video files", () => {
@@ -32,5 +32,25 @@ describe("mediaFailure", () => {
     expect(mediaFailure({ code: 3 })).toBe("unsupported")
     expect(mediaFailure({ code: 4 })).toBe("unsupported")
     expect(mediaFailure(null)).toBe("unsupported")
+  })
+})
+
+describe("reachable", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("asks for one byte and reports a served file", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("x", { status: 206 }))
+    vi.stubGlobal("fetch", fetch)
+    expect(await reachable("/api/local/media/a.mp4")).toBe(true)
+    expect(fetch).toHaveBeenCalledWith("/api/local/media/a.mp4", { headers: { Range: "bytes=0-0" } })
+  })
+
+  it("reports HTTP errors and network failures", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 401 })))
+    expect(await reachable("/a.mp4")).toBe(false)
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")))
+    expect(await reachable("/a.mp4")).toBe(false)
   })
 })

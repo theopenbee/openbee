@@ -5,7 +5,7 @@ import { Button } from "@/components/arc/button/button"
 import { DownloadLink, MediaViewer, VIEWER_KEEP, VIEWER_LINK, ViewerNotice } from "@/components/media-viewer"
 import { FILE_CHIP, FileCategoryIcon } from "@/components/chat/file-chip"
 import { attachmentName, mediaUrl } from "@/lib/chat-format"
-import { mediaFailure, type MediaFailure, type PlayableKind } from "@/lib/media-preview"
+import { mediaFailure, reachable, type MediaFailure, type PlayableKind } from "@/lib/media-preview"
 import { cn } from "@/lib/utils"
 
 type PlayerState = "loading" | "ready" | MediaFailure
@@ -35,8 +35,14 @@ function MediaPlayer({
     setState("loading")
     setAttempt((n) => n + 1)
   }
-  const onLoadedMetadata = () => setState("ready")
-  const onError = (e: SyntheticEvent<HTMLMediaElement>) => setState(mediaFailure(e.currentTarget.error))
+  const onLoadedMetadata = (e: SyntheticEvent<HTMLMediaElement>) => {
+    const pictureless = e.currentTarget instanceof HTMLVideoElement && e.currentTarget.videoWidth === 0
+    setState(pictureless ? "unsupported" : "ready")
+  }
+  const onError = async (e: SyntheticEvent<HTMLMediaElement>) => {
+    const failure = mediaFailure(e.currentTarget.error)
+    setState(failure === "unsupported" && !(await reachable(url)) ? "network" : failure)
+  }
 
   if (state === "unsupported" || state === "network") {
     return (

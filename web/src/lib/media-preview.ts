@@ -16,3 +16,13 @@ export function mediaFailure(error: Pick<MediaError, "code"> | null): MediaFailu
   const code = error?.code
   return code === MEDIA_ERR_NETWORK || code === MEDIA_ERR_ABORTED ? "network" : "unsupported"
 }
+
+export async function reachable(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { headers: { Range: "bytes=0-0" } })
+    await res.body?.cancel().catch(() => {})
+    return res.ok
+  } catch {
+    return false
+  }
+}
