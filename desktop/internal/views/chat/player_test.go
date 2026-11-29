@@ -9,6 +9,7 @@ import (
 	"image/gif"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -165,8 +166,11 @@ func TestVideoPlaysInTheApp(t *testing.T) {
 
 	f.wantShown(locales.ChatPause(), locales.ChatMute(), locales.ChatDownload(), locales.ChatOpenWithDefaultApp())
 	f.wantHidden(locales.ChatPreviewUnsupportedTitle())
-	if len(videos.paths) != 1 || filepath.Base(videos.paths[0]) != name {
-		t.Fatalf("video opened from %q, want the cached %s", videos.paths, name)
+	if len(videos.paths) != 1 || !strings.HasPrefix(videos.paths[0], "http://127.0.0.1:") || !strings.HasSuffix(videos.paths[0], "/"+name) {
+		t.Fatalf("video opened from %q, want a local stream of %s", videos.paths, name)
+	}
+	if n := f.mediaGets(name); n != 0 {
+		t.Fatalf("%d downloads of %s before playing, want the video streamed", n, name)
 	}
 	if n := len(o.paths()); n != 0 {
 		t.Fatalf("playing launched %q, want nothing opened", o.paths())
@@ -203,8 +207,8 @@ func TestVideoPlaysInTheApp(t *testing.T) {
 		t.Fatal("closing the player left the video playing")
 	}
 	f.openPlayer(name)
-	if n := f.mediaGets(name); n != 1 {
-		t.Fatalf("%d downloads of %s, want reopening to reuse the cached file", n, name)
+	if len(videos.paths) != 2 || videos.paths[1] != videos.paths[0] {
+		t.Fatalf("reopened from %q, want the same stream", videos.paths)
 	}
 }
 
@@ -310,11 +314,14 @@ func TestBrokenAudioOffersDownload(t *testing.T) {
 func TestPlayerRetriesAFailedLoad(t *testing.T) {
 	const name = "m1_clip.mp4"
 	f, _ := playerChat(t, nil, name)
-	videos := &videoOpener{data: clipGIF(t)}
+	videos := &videoOpener{data: clipGIF(t), err: errors.New("stream broke off")}
 	f.view.SetVideoOpener(videos.open)
 	f.openPlayer(name)
 	f.wantShown(locales.ChatPreviewFailedTitle(), locales.CommonRetry())
 	f.Fake.Update(withMedia(name, []byte("mp4 bytes")))
+	videos.mu.Lock()
+	videos.err = nil
+	videos.mu.Unlock()
 	f.click(locales.CommonRetry())
 	f.Fix.Await(f.t, func() bool {
 		f.T.Frame()

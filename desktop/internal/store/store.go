@@ -122,6 +122,7 @@ type Store struct {
 
 	chats   map[string]*Chat
 	media   map[string]*mediaFetch
+	streams *mediaStreams
 	avatars *avatarImages
 }
 
@@ -170,6 +171,7 @@ func New(o Options) *Store {
 	s.chats = map[string]*Chat{}
 	s.resets = append(s.resets, s.resetChats)
 	s.initMedia()
+	s.initStreams()
 	s.initAvatars()
 	s.sess = s.open("", prefs.Tokens{}, 1)
 	return s

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -12,6 +13,7 @@ import (
 	_ "github.com/egoist/mygo/audio/mp3"
 	_ "github.com/egoist/mygo/audio/vorbis"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/video"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -31,7 +33,7 @@ const (
 	playerTick       = 250 * time.Millisecond
 	playerSeekStep   = 5 * time.Second
 	playerNoPicture  = time.Second
-	playerLoadLimit  = 10 * time.Second
+	playerLoadLimit  = 30 * time.Second
 	playerBorder     = 1
 )
 
@@ -180,9 +182,13 @@ func (v *View) openPlayer(name string) {
 
 func (v *View) loadPlayer() {
 	p := &v.player
-	p.status = playerLoading
+	p.status, p.started = playerLoading, time.Time{}
 	v.playerGen++
-	gen, mediaGen, name, kind := v.playerGen, v.mediaGen, p.name, p.kind
+	if p.kind == categoryVideo {
+		v.streamVideo()
+		return
+	}
+	gen, mediaGen, name := v.playerGen, v.mediaGen, p.name
 	current := func() bool { return v.mediaGen == mediaGen && v.playerGen == gen && v.player.open }
 	v.s.MediaFile(name, func(localPath string, err error) {
 		if !current() {
@@ -191,17 +197,6 @@ func (v *View) loadPlayer() {
 		if err != nil {
 			log.Printf("chat: load %s: %v", name, err)
 			v.player.status = playerFailed
-			return
-		}
-		if kind == categoryVideo {
-			vp, err := v.openVideo(localPath)
-			if err != nil {
-				v.playerOpened(nil, err)
-				return
-			}
-			t := newVideoTrack(vp)
-			v.player.video = t
-			v.playerOpened(t, nil)
 			return
 		}
 		v.s.Go(func(context.Context) {
@@ -221,6 +216,46 @@ func (v *View) loadPlayer() {
 				v.playerOpened(nil, err)
 			})
 		})
+	})
+}
+
+func (v *View) streamVideo() {
+	p := &v.player
+	src, err := v.s.MediaStreamURL(p.name)
+	if err != nil {
+		v.playbackFailed(err)
+		return
+	}
+	vp, err := v.openVideo(src)
+	switch {
+	case errors.Is(err, video.ErrUnsupported):
+		v.playerOpened(nil, err)
+	case err != nil:
+		v.playbackFailed(err)
+	default:
+		t := newVideoTrack(vp)
+		p.video = t
+		v.playerOpened(t, nil)
+	}
+}
+
+func (v *View) playbackFailed(err error) {
+	p := &v.player
+	log.Printf("chat: play %s: %v", p.name, err)
+	if p.track != nil {
+		p.track.close()
+	}
+	p.track, p.video, p.status = nil, nil, playerLoading
+	gen, mediaGen := v.playerGen, v.mediaGen
+	v.s.ProbeMedia(p.name, func(err error) {
+		if v.mediaGen != mediaGen || v.playerGen != gen || !v.player.open {
+			return
+		}
+		if err != nil {
+			v.player.status = playerFailed
+			return
+		}
+		v.player.status = playerUnsupported
 	})
 }
 
@@ -298,19 +333,28 @@ func (v *View) checkPicture(c *ui.Context) {
 	if p.started.IsZero() {
 		p.started = c.Now()
 	}
-	if vp.Position() < playerNoPicture && c.Now().Sub(p.started) < playerLoadLimit {
+	switch {
+	case vp.Position() >= playerNoPicture:
+		log.Printf("chat: play %s: no picture", p.name)
+		p.track.close()
+		p.track, p.video, p.status = nil, nil, playerUnsupported
+	case c.Now().Sub(p.started) >= playerLoadLimit:
+		v.playbackFailed(errors.New("no picture in time"))
+	default:
 		c.After(playerTick)
 		return
 	}
-	log.Printf("chat: play %s: no picture", p.name)
-	p.track.close()
-	p.track, p.video, p.status = nil, nil, playerUnsupported
 	c.After(0)
 }
 
 func (v *View) playerStage(c *ui.Context, tk theme.Tokens, w, h float32) {
 	p := &v.player
 	pad := viewerPad(w)
+	if p.status == playerReady && p.video != nil {
+		if err := p.video.failed(); err != nil {
+			v.playbackFailed(err)
+		}
+	}
 	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(playerStageGap).Padding(0, pad, lightboxBottom, pad).Children(func() {
 		switch {
 		case p.status == playerLoading:
@@ -323,7 +367,7 @@ func (v *View) playerStage(c *ui.Context, tk theme.Tokens, w, h float32) {
 					v.loadPlayer()
 				}
 			})
-		case p.status == playerUnsupported || p.track.failed() != nil:
+		case p.status == playerUnsupported:
 			v.playerNotice(c, tk, w, locales.ChatPreviewUnsupportedTitle(), locales.ChatMediaUnsupported(), func() {
 				if kit.Button(c, tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloading(p.name)}).Clicked() {
 					v.downloadMedia(p.name)
@@ -362,9 +406,17 @@ func (v *View) videoStage(c *ui.Context, tk theme.Tokens, room, h float32) {
 	controlsH := float32(theme.ControlMD + 2*playerBarPad + 2*playerBorder)
 	roomH := h - barH - lightboxBottom - playerStageGap - controlsH
 	fw, fh := fitVideo(float32(iw), float32(ih), room-2*playerBorder, roomH-2*playerBorder)
-	frame := ui.Video(c, vp).Label(displayName(v.player.name)).Fit(ui.Contain).Size(fw+2*playerBorder, fh+2*playerBorder).
-		Radius(theme.RadiusPanel).Border(playerBorder, tk.Border).Background(tk.Surface).Clip().Shrink(0)
-	theme.WithShadow(keepOpen(frame), tk.ShadowFloating)
+	ui.Box(c).Size(fw+2*playerBorder, fh+2*playerBorder).Shrink(0).Children(func() {
+		frame := ui.Video(c, vp).Label(displayName(v.player.name)).Fit(ui.Contain).Fill().
+			Radius(theme.RadiusPanel).Border(playerBorder, tk.Border).Background(tk.Surface).Clip()
+		theme.WithShadow(keepOpen(frame), tk.ShadowFloating)
+		if vp.Buffering() {
+			veil := ui.Column(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Center().Label(locales.ChatMediaLoading())
+			keepOpen(veil).Children(func() {
+				kit.Spinner(c, tk, lightboxSpinner)
+			})
+		}
+	})
 	v.playerBar(c, tk, min(max(fw+2*playerBorder, playerBarMin), room), false)
 }
 

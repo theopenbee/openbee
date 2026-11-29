@@ -66,6 +66,14 @@ func (c *Client) UploadMedia(ctx context.Context, name string, r io.Reader) (str
 }
 
 func (c *Client) getMedia(ctx context.Context, path string) (*http.Response, error) {
+	req, err := c.mediaRequest(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return c.DoRaw(ctx, req)
+}
+
+func (c *Client) mediaRequest(ctx context.Context, path string) (*http.Request, error) {
 	name := mediaBasename(path)
 	if name == "" || name == "." || name == ".." {
 		return nil, fmt.Errorf("invalid media path %q", path)
@@ -75,6 +83,18 @@ func (c *Client) getMedia(ctx context.Context, path string) (*http.Response, err
 		return nil, err
 	}
 	req.Header.Set("Accept", "*/*")
+	return req, nil
+}
+
+func (c *Client) StreamMedia(ctx context.Context, path, byteRange string) (*http.Response, error) {
+	req, err := c.mediaRequest(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept-Encoding", "identity")
+	if byteRange != "" {
+		req.Header.Set("Range", byteRange)
+	}
 	return c.DoRaw(ctx, req)
 }
 

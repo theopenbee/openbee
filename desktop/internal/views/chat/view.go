@@ -50,7 +50,7 @@ type View struct {
 	previews    map[string]*previewLoad
 	player      playerState
 	playerGen   uint64
-	openVideo   func(path string) (*ui.VideoPlayer, error)
+	openVideo   func(url string) (*ui.VideoPlayer, error)
 	photos      *photoLoads
 	opening     map[string]bool
 	openPath    func(path string) error
@@ -78,7 +78,7 @@ type convState struct {
 
 func New(s *store.Store, nav route.Nav, togglePanel func(cid string)) *View {
 	v := &View{s: s, nav: nav, togglePanel: togglePanel, convs: map[string]*convState{}, save: saveWithDialog,
-		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog, openVideo: video.Open}
+		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog, openVideo: video.OpenURL}
 	v.resetMedia()
 	s.OnSessionReset(func() {
 		v.convs = map[string]*convState{}
