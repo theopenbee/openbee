@@ -147,7 +147,7 @@ func TestCreateWorksWhenSystemConfigsFail(t *testing.T) {
 
 func TestCreateEngineSelectChangesPayload(t *testing.T) {
 	f := newPanelFixture(t, withSystemEngine("claude"))
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(piName)
 	f.wantShown(piName)
 	f.replaceText(locales.WorkersFormName(), "Nova")
@@ -278,7 +278,7 @@ func TestCreateEngineArgsFollowEngine(t *testing.T) {
 	f.openAdvanced()
 	f.wantShown(locales.WorkersFormAdvancedSet(1))
 	f.openAdvanced()
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(codexName)
 	f.wantShown(locales.WorkersFormEngineArgsHelper(codexName))
 	if got := f.fieldText(locales.WorkersFormEngineArgs()); got != "" {
@@ -578,7 +578,7 @@ func TestCreateOffersPluginEngines(t *testing.T) {
 		}
 	})
 	f.wantShown("Gemini CLI")
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.wantShown(piName)
 	f.click(piName)
 	f.replaceText(locales.WorkersFormName(), "Nova")

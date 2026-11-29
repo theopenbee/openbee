@@ -83,7 +83,7 @@ func TestCreateOmitsABlankModel(t *testing.T) {
 
 func TestCreatePicksASuggestedModel(t *testing.T) {
 	f := newPanelFixture(t, modelCrew)
-	f.click(locales.WorkersFormModel())
+	f.clickControl(locales.WorkersFormModel())
 	f.wantShown("opus", "Claude Opus", "sonnet", "haiku")
 	f.wantHidden("openai/gpt-5")
 	f.click("sonnet")
@@ -108,7 +108,7 @@ func TestCreateModelFollowsTheEngine(t *testing.T) {
 	f := newPanelFixture(t, withSystemEngine("claude"))
 	f.Fake.Update(func(st *fakeapi.State) { st.Models = map[string][]api.EngineModel{"pi": {{ID: "openai/gpt-5"}}} })
 	f.replaceText(locales.WorkersFormModel(), "opus")
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(piName)
 	f.wantShown(locales.WorkersFormModelHelper(piName))
 	if got := f.fieldText(locales.WorkersFormModel()); got != "" {
@@ -116,7 +116,7 @@ func TestCreateModelFollowsTheEngine(t *testing.T) {
 	}
 	f.wantShown("openai/gpt-5")
 	f.click("openai/gpt-5")
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(claudeName)
 	if got := f.fieldText(locales.WorkersFormModel()); got != "opus" {
 		t.Fatalf("model field = %q after switching back, want claude's model", got)
@@ -141,9 +141,7 @@ func TestModelListShowsLoading(t *testing.T) {
 	f.router.Push(route.ChatPanel(api.BeeConversation, route.PanelNew))
 	f.T.Advance(motionSettled)
 	f.T.Frame()
-	if err := f.T.Click(locales.WorkersFormModel()); err != nil {
-		t.Fatal(err)
-	}
+	f.pressControl(locales.WorkersFormModel())
 	f.T.Advance(motionSettled)
 	f.T.Frame()
 	f.wantShown(locales.WorkersFormModelLoading())
@@ -170,11 +168,11 @@ func TestModelListRetriesWhenTheFormReopens(t *testing.T) {
 	f := newFixture(t, wideW, route.ChatPanel(api.BeeConversation, ""), modelCrew)
 	f.Fake.FailNext(http.MethodGet, claudeModelsPath, http.StatusBadGateway, map[string]string{"error": "timed out"})
 	f.openNew()
-	f.click(locales.WorkersFormModel())
+	f.clickControl(locales.WorkersFormModel())
 	f.wantShown(locales.WorkersFormModelListError())
 	f.click(locales.CommonCancel())
 	f.openNew()
-	f.click(locales.WorkersFormModel())
+	f.clickControl(locales.WorkersFormModel())
 	f.wantShown("sonnet")
 	f.wantHidden(locales.WorkersFormModelListError())
 	if n := len(f.Fake.Calls(http.MethodGet, claudeModelsPath)); n != 2 {
@@ -271,7 +269,7 @@ func TestEditModelFollowsTheEngineSelect(t *testing.T) {
 		st.Workers[0].EngineModels = map[string]string{"claude": "opus", "pi": "openai/gpt-5"}
 	})
 	f.click(locales.WorkerDetailEditInfo())
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(piName)
 	f.wantShown(locales.WorkersFormModelHelper(piName))
 	if got := f.fieldText(locales.WorkersFormModel()); got != "openai/gpt-5" {

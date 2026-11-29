@@ -79,7 +79,7 @@ func TestDrawerEscapeClosesOnlyTheDeleteDialog(t *testing.T) {
 func TestDrawerCreateEngineSelectKeepsPanelOpen(t *testing.T) {
 	f := newFixture(t, drawerW, route.ChatPanel(api.BeeConversation, route.PanelNew), withSystemEngine("claude", "claude", "pi"))
 	f.wantDrawerOpen(route.PanelNew)
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.wantDrawerOpen(route.PanelNew)
 	f.click(piName)
 	f.wantDrawerOpen(route.PanelNew)
@@ -96,7 +96,7 @@ func TestDrawerCreateEngineSelectKeepsPanelOpen(t *testing.T) {
 
 func TestDrawerCreateEscapeClosesOnlyTheEnginePopup(t *testing.T) {
 	f := newFixture(t, drawerW, route.ChatPanel(api.BeeConversation, route.PanelNew), withSystemEngine("claude"))
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.wantShown(piName)
 	f.T.Key(0, ui.KeyEscape)
 	f.settle()

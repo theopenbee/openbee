@@ -120,6 +120,23 @@ func (f *fixture) click(name string) {
 	f.settle()
 }
 
+func (f *fixture) pressControl(name string) {
+	f.t.Helper()
+	for _, a := range f.T.AccessAll() {
+		if a.Name == name && a.Focusable {
+			f.T.ClickAt(a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+			return
+		}
+	}
+	f.t.Fatalf("no control named %q (texts %q)", name, f.T.Texts())
+}
+
+func (f *fixture) clickControl(name string) {
+	f.t.Helper()
+	f.pressControl(name)
+	f.settle()
+}
+
 func (f *fixture) replaceText(field, text string) {
 	f.t.Helper()
 	f.click(field)
@@ -131,7 +148,7 @@ func (f *fixture) replaceText(field, text string) {
 func (f *fixture) fieldText(field string) string {
 	f.t.Helper()
 	if !f.T.Focused(field) {
-		f.click(field)
+		f.clickControl(field)
 	}
 	f.T.Command("selectAll")
 	f.T.Command("copy")
@@ -559,7 +576,7 @@ func TestEditKeepsAnUninstalledEngine(t *testing.T) {
 func TestEditKeyboardSkipsAnUninstalledEngine(t *testing.T) {
 	f := newFixture(t, wideW, route.ChatPanel("w1", route.PanelConstraints), engineCrew("gone", "pi", "codex"))
 	f.click(locales.WorkerDetailEditInfo())
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.T.Key(0, ui.KeyEnd)
 	f.T.Key(0, ui.KeyEnter)
 	f.settle()
@@ -572,7 +589,7 @@ func TestEditKeyboardSkipsAnUninstalledEngine(t *testing.T) {
 func TestEditPicksAnInstalledEngine(t *testing.T) {
 	f := newFixture(t, wideW, route.ChatPanel("w1", route.PanelConstraints), engineCrew("gone", "pi", "codex"))
 	f.click(locales.WorkerDetailEditInfo())
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click(codexName)
 	f.click(locales.WorkerDetailSaveInfo())
 	body := f.lastPut(alicePath)
@@ -617,7 +634,7 @@ func TestEditOffersPluginEngines(t *testing.T) {
 		}
 	})
 	f.click(locales.WorkerDetailEditInfo())
-	f.click(locales.WorkersFormEngine())
+	f.clickControl(locales.WorkersFormEngine())
 	f.click("Gemini CLI")
 	f.click(locales.WorkerDetailSaveInfo())
 	if body := f.lastPut(alicePath); body["engine"] != "gemini" {

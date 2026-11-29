@@ -73,9 +73,11 @@ func TestButtonClick(t *testing.T) {
 
 	opts.Disabled, opts.Loading = false, true
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find("Save")
+	if !ok {
+		t.Fatal("loading button is gone")
 	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	if !tt.Focused("Save") {
 		t.Fatal("loading button does not keep the keyboard focus")
 	}
@@ -92,9 +94,11 @@ func TestButtonClick(t *testing.T) {
 
 	opts.Loading, opts.Inert = false, true
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
-		t.Fatal(err)
+	r, ok = tt.Find("Save")
+	if !ok {
+		t.Fatal("inert button is gone")
 	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeySpace)
 	if clicks != 2 {
