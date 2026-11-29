@@ -824,7 +824,7 @@ func (h *LocalChatHandler) ServeMedia(c *gin.Context) {
 var playableMediaTypes = map[string]string{
 	".mp4":  "video/mp4",
 	".m4v":  "video/mp4",
-	".mov":  "video/quicktime",
+	".mov":  "video/mp4",
 	".webm": "video/webm",
 	".mkv":  "video/x-matroska",
 	".avi":  "video/x-msvideo",

@@ -703,7 +703,7 @@ func TestServeMedia_StreamsAudioAndVideo(t *testing.T) {
 		contentType string
 	}{
 		{"clip.mp4", "video/mp4"},
-		{"screen.MOV", "video/quicktime"},
+		{"screen.MOV", "video/mp4"},
 		{"talk.webm", "video/webm"},
 		{"song.mp3", "audio/mpeg"},
 		{"voice.m4a", "audio/mp4"},
