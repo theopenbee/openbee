@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.15] - 2026-12-01
 
 ### Added
 - Play audio and video attachments in web and desktop.
