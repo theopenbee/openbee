@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.16] - 2026-12-21
 
 ### Changed
 - Desktop now runs on MyGo 1.0 beta.
