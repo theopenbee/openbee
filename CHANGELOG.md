@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- Desktop downloads put the file ID after the name.
+
 ## [1.0.16] - 2026-12-21
 
 ### Changed
