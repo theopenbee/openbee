@@ -248,8 +248,8 @@ func (v *View) expandable(rc rowContext, m model.Message) {
 		ui.ButtonBase().Label(label).Expanded(expanded).Style(s.AlignSelf(s.Start), s.Margin(toggleTop, 0, 0, 0), s.Padding(togglePadY, 0, togglePadY, 0), s.Radius(theme.RadiusControl), s.FontSize(metaSize), s.FontWeight(s.Weight(mediumWeight)),
 			s.TextColor(tk.TextSecondary), s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), fadeColors,
 		).OnClick(func() {
-			if list, scroll := cs.list, cs.scroll; list != nil && list.AtEnd() && scroll.Y() > 0 {
-				scroll.ScrollTo(scroll.X(), scroll.Y()-1)
+			if cs.list != nil {
+				cs.list.HoldPlace()
 			}
 			cs.expanded.Toggle(m.ID)
 		}).Children(func() { ui.Text(label).Style(s.SingleLine(true)) })

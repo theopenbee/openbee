@@ -3,6 +3,7 @@ package chat_test
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -694,6 +695,31 @@ func TestLongMessageCollapses(t *testing.T) {
 	f.click(locales.CommonShowMore())
 	f.wantShown(locales.CommonShowLess())
 	f.wantHidden(locales.CommonShowMore())
+}
+
+func TestShowMoreAtEndKeepsPlace(t *testing.T) {
+	const checklistSteps = 100
+	steps := make([]string, checklistSteps)
+	for i := range steps {
+		steps[i] = fmt.Sprintf("- step %d of the release checklist", i)
+	}
+	msgs := append(replies(followHistory, time.Now().Add(-2*time.Hour)),
+		message("long", "worker", "w1", strings.Join(steps, "\n"), time.Now().Add(-time.Minute)))
+	f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID, msgs...))
+	list := f.view.List(workerCID)
+	if !list.AtEnd() {
+		t.Fatal("the log does not open at its end")
+	}
+	anchor := "step 12 of the release checklist"
+	before, ok := f.T.Find(anchor)
+	if !ok {
+		t.Fatalf("no %q before expanding; texts %q", anchor, f.T.Texts())
+	}
+	f.click(locales.CommonShowMore())
+	after, ok := f.T.Find(anchor)
+	if !ok || math.Abs(float64(after.Y-before.Y)) > 1 {
+		t.Fatalf("%q moved from y=%v to y=%v (shown %v)", anchor, before.Y, after.Y, ok)
+	}
 }
 
 func TestUnknownWorkerRedirectsToBee(t *testing.T) {
