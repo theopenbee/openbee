@@ -8,6 +8,9 @@
 ### Changed
 - Desktop downloads put the file ID after the name.
 
+### Fixed
+- Desktop account menu toggle icons centered again.
+
 ## [1.0.16] - 2026-12-21
 
 ### Changed
