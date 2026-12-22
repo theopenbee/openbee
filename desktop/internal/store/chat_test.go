@@ -816,6 +816,70 @@ func TestSaveMediaToDownloads(t *testing.T) {
 	}
 }
 
+func TestDownloadName(t *testing.T) {
+	const id = "26d63ea6-656b-433d-9553-6ffa5da48555"
+	for name, want := range map[string]string{
+		id + "_report.pdf":             "report_" + id + ".pdf",
+		id + "_v1.2_notes.md":          "v1.2_notes_" + id + ".md",
+		id + "_backup.tar.gz":          "backup_" + id + ".tar.gz",
+		id + "_Makefile":               "Makefile_" + id,
+		id + "_.env":                   ".env_" + id,
+		id + "_" + id + "_a.txt":       id + "_a_" + id + ".txt",
+		id + "_":                       id + "_",
+		"m1_clip.mp4":                  "m1_clip.mp4",
+		"2026-12-21_report.pdf":        "2026-12-21_report.pdf",
+		strings.ToUpper(id) + "_x.png": strings.ToUpper(id) + "_x.png",
+	} {
+		if got := store.DownloadName(name); got != want {
+			t.Errorf("downloadName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestSaveMediaPutsTheStoredIDLast(t *testing.T) {
+	const stored = "26d63ea6-656b-433d-9553-6ffa5da48555_report.pdf"
+	st, fake, fix := loaded(t, func(st *fakeapi.State) {
+		team(st)
+		st.Media[stored] = []byte("%PDF-1.7")
+	})
+	var saved, cached []string
+	st.SaveMedia("uploads/"+stored, func(p string, err error) {
+		if err != nil {
+			t.Errorf("save media: %v", err)
+		}
+		saved = append(saved, p)
+	})
+	st.MediaFile(stored, func(p string, err error) {
+		if err != nil {
+			t.Errorf("cache media: %v", err)
+		}
+		cached = append(cached, p)
+	})
+	fix.Settle(t)
+	want := filepath.Join(fix.DownloadDir, "report_26d63ea6-656b-433d-9553-6ffa5da48555.pdf")
+	if len(saved) != 1 || saved[0] != want {
+		t.Fatalf("saved = %q, want %s", saved, want)
+	}
+	if data, err := os.ReadFile(want); err != nil || string(data) != "%PDF-1.7" {
+		t.Fatalf("saved file = %q, %v", data, err)
+	}
+	if len(cached) != 1 || filepath.Base(cached[0]) != stored {
+		t.Fatalf("cached = %q, want the stored name kept in the cache", cached)
+	}
+
+	st.SaveMedia(stored, func(p string, err error) { saved = append(saved, p) })
+	fix.Settle(t)
+	if len(saved) != 2 || saved[1] != want {
+		t.Fatalf("second save = %q, want %s", saved, want)
+	}
+	if n := countCalls(fake, "GET", "/api/local/media/"+stored); n != 2 {
+		t.Fatalf("download calls = %d, want one save and one cache fetch", n)
+	}
+	if entries, _ := os.ReadDir(fix.DownloadDir); len(entries) != 1 {
+		t.Fatalf("downloads entries = %v, want only the renamed file", entries)
+	}
+}
+
 func TestSaveMediaWithoutDownloadsDir(t *testing.T) {
 	st, fake, fix := storetest.New(t, func(st *fakeapi.State) {
 		team(st)

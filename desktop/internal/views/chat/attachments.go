@@ -4,7 +4,6 @@ import (
 	"log"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -70,8 +70,6 @@ var openableCategories = map[string]bool{
 
 var revealOnly = map[string]bool{"svg": true}
 
-var storedNamePrefix = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_`)
-
 var extensionCategories = func() map[string]string {
 	m := map[string]string{}
 	for _, c := range categoryExtensions {
@@ -110,11 +108,8 @@ func mediaBase(mediaPath string) string {
 }
 
 func displayName(mediaPath string) string {
-	base := mediaBase(mediaPath)
-	if loc := storedNamePrefix.FindStringIndex(base); loc != nil && loc[1] < len(base) {
-		return base[loc[1]:]
-	}
-	return base
+	_, rest, _ := store.SplitStoredName(mediaBase(mediaPath))
+	return rest
 }
 
 type photoLoads struct {

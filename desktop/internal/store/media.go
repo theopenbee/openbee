@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -27,6 +28,8 @@ var (
 	errNoCacheDir    = errors.New("media cache directory is not set")
 	errNoDownloadDir = errors.New("downloads directory is not set")
 )
+
+var storedIDPrefix = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_`)
 
 type mediaFetch struct {
 	waiters []func(localPath string, err error)
@@ -74,11 +77,35 @@ func (s *Store) MediaFile(mediaPath string, done func(localPath string, err erro
 	if s.o.CacheDir != "" {
 		dir = filepath.Join(s.o.CacheDir, mediaCacheDir)
 	}
-	s.fetchMedia(mediaPath, dir, errNoCacheDir, done)
+	s.fetchMedia(mediaPath, dir, errNoCacheDir, nil, done)
 }
 
 func (s *Store) SaveMedia(mediaPath string, done func(localPath string, err error)) {
-	s.fetchMedia(mediaPath, s.o.DownloadDir, errNoDownloadDir, done)
+	s.fetchMedia(mediaPath, s.o.DownloadDir, errNoDownloadDir, downloadName, done)
+}
+
+func SplitStoredName(name string) (id, rest string, ok bool) {
+	loc := storedIDPrefix.FindStringIndex(name)
+	if loc == nil || loc[1] == len(name) {
+		return "", name, false
+	}
+	return name[:loc[1]-1], name[loc[1]:], true
+}
+
+func downloadName(name string) string {
+	id, rest, ok := SplitStoredName(name)
+	if !ok {
+		return name
+	}
+	ext := filepath.Ext(rest)
+	stem := strings.TrimSuffix(rest, ext)
+	if inner := filepath.Ext(stem); strings.EqualFold(inner, ".tar") {
+		stem, ext = strings.TrimSuffix(stem, inner), inner+ext
+	}
+	if stem == "" {
+		stem, ext = rest, ""
+	}
+	return stem + "_" + id + ext
 }
 
 func (s *Store) ReadMedia(mediaPath string, limit int64, done func(data []byte, err error)) {
@@ -90,7 +117,7 @@ func (s *Store) ReadMedia(mediaPath string, limit int64, done func(data []byte, 
 	}, func() { done(nil, context.Canceled) })
 }
 
-func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, done func(localPath string, err error)) {
+func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, rename func(string) string, done func(localPath string, err error)) {
 	if done == nil {
 		done = func(string, error) {}
 	}
@@ -102,7 +129,11 @@ func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, done func(loca
 		s.o.Post(func() { done("", err) })
 		return
 	}
-	key := filepath.Join(dir, name)
+	local := name
+	if rename != nil {
+		local = rename(name)
+	}
+	key := filepath.Join(dir, local)
 	if f, ok := s.media[key]; ok {
 		f.waiters = append(f.waiters, done)
 		return
@@ -118,7 +149,7 @@ func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, done func(loca
 		}
 	}
 	s.async(func(ctx context.Context, c *api.Client) func() {
-		localPath, err := cacheMedia(ctx, c, dir, name)
+		localPath, err := cacheMedia(ctx, c, dir, name, local)
 		return func() { finish(localPath, err) }
 	}, func() { finish("", context.Canceled) })
 }
@@ -138,8 +169,8 @@ func upload(ctx context.Context, c *api.Client, name string, r io.Reader) (strin
 	return c.UploadMedia(ctx, name, r)
 }
 
-func cacheMedia(ctx context.Context, c *api.Client, dir, name string) (string, error) {
-	localPath := filepath.Join(dir, name)
+func cacheMedia(ctx context.Context, c *api.Client, dir, name, local string) (string, error) {
+	localPath := filepath.Join(dir, local)
 	if info, err := os.Stat(localPath); err == nil && info.Mode().IsRegular() {
 		return localPath, nil
 	}
