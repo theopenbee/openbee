@@ -445,7 +445,8 @@ func TestTranscript(t *testing.T) {
 				Diff:    "-npm i openbee\n+npm i -g openbee\n README",
 				Status:  "done",
 			},
-		}, got)
+		}, got.Steps)
+		assert.Nil(t, got.Usage)
 
 		recs := readRecords(t, recordDir)
 		require.Len(t, recs, 1)
@@ -457,12 +458,24 @@ func TestTranscript(t *testing.T) {
 		sameDir(t, spec.Dir, recs[0].Cwd)
 	})
 
+	t.Run("usage", func(t *testing.T) {
+		spec, _ := fakeSpec(t, "transcript-usage")
+		got, err := New(spec).Transcript(context.Background(), "/tmp/e.log")
+		require.NoError(t, err)
+		assert.Equal(t, []ai.TranscriptStep{{Type: "text", Text: "done"}}, got.Steps)
+		assert.Equal(t, []ai.TokenUsage{
+			{Model: "claude-opus", InputTokens: 10, OutputTokens: 1612, CacheCreationTokens: 13765, CacheReadTokens: 481475},
+			{Model: "", InputTokens: 1, OutputTokens: 2},
+		}, got.Usage)
+	})
+
 	t.Run("no steps field", func(t *testing.T) {
 		spec, _ := fakeSpec(t, "echo")
 		got, err := New(spec).Transcript(context.Background(), "/tmp/e.log")
 		require.NoError(t, err)
-		assert.NotNil(t, got)
-		assert.Empty(t, got)
+		assert.NotNil(t, got.Steps)
+		assert.Empty(t, got.Steps)
+		assert.Nil(t, got.Usage)
 	})
 
 	t.Run("unknown method", func(t *testing.T) {
@@ -471,7 +484,7 @@ func TestTranscript(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ai.ErrTranscriptUnsupported)
 		assert.Contains(t, err.Error(), `unknown method "transcript"`)
-		assert.Nil(t, got)
+		assert.Equal(t, ai.Transcript{}, got)
 	})
 
 	t.Run("other error", func(t *testing.T) {
@@ -479,7 +492,7 @@ func TestTranscript(t *testing.T) {
 		got, err := New(spec).Transcript(context.Background(), "/tmp/e.log")
 		require.EqualError(t, err, "fakecli not found on PATH")
 		assert.NotErrorIs(t, err, ai.ErrTranscriptUnsupported)
-		assert.Nil(t, got)
+		assert.Equal(t, ai.Transcript{}, got)
 	})
 
 	t.Run("no response", func(t *testing.T) {

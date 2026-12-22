@@ -59,6 +59,7 @@ type transcriptParams struct {
 
 type transcriptResult struct {
 	Steps []ai.TranscriptStep `json:"steps"`
+	Usage []usageEntry        `json:"usage"`
 }
 
 type runResult struct {

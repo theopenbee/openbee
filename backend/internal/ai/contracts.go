@@ -97,8 +97,13 @@ type TranscriptStep struct {
 	DurationMS int64  `json:"duration_ms,omitempty"`
 }
 
+type Transcript struct {
+	Steps []TranscriptStep
+	Usage []TokenUsage
+}
+
 type TranscriptReader interface {
-	Transcript(ctx context.Context, logPath string) ([]TranscriptStep, error)
+	Transcript(ctx context.Context, logPath string) (Transcript, error)
 }
 
 var ErrTranscriptUnsupported = errors.New("engine does not support transcripts")

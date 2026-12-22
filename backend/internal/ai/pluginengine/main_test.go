@@ -129,6 +129,14 @@ func runFakeEngine(mode string) int {
 				"status":  "done",
 			},
 		}}})
+	case "transcript-usage":
+		respond(map[string]any{"result": map[string]any{
+			"steps": []map[string]any{{"type": "text", "text": "done"}},
+			"usage": []map[string]any{
+				{"model": "claude-opus", "input_tokens": 10, "output_tokens": 1612, "cache_creation_tokens": 13765, "cache_read_tokens": 481475},
+				{"model": "", "input_tokens": 1, "output_tokens": 2, "cache_creation_tokens": 0, "cache_read_tokens": 0},
+			},
+		}})
 	case "transcript-unknown":
 		writeRecord(rec)
 		respond(map[string]any{"error": map[string]any{"message": `unknown method "transcript"`}})

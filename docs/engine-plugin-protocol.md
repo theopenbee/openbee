@@ -248,7 +248,7 @@ Reads token usage for a batch of sessions. openbee starts one `usage` process pe
 }
 ```
 
-Sessions that cannot be found are left out of `usage`. The call times out after 60 seconds.
+`input_tokens` counts only input that was not read from or written to the cache; those go in `cache_read_tokens` and `cache_creation_tokens`. Count each model message once. Sessions that cannot be found are left out of `usage`. The call times out after 60 seconds.
 
 ### `models`
 
@@ -276,6 +276,9 @@ Optional. Reads the log `run` wrote and returns what the task did, step by step,
       { "type": "tool", "kind": "command", "name": "Bash", "summary": "go test ./...", "output": "ok  \tgithub.com/...", "status": "done", "duration_ms": 4200 },
       { "type": "tool", "kind": "edit", "name": "Edit", "summary": "main.go", "diff": "-\treturn nil\n+\treturn err", "status": "done" },
       { "type": "text", "text": "All tests pass." }
+    ],
+    "usage": [
+      { "model": "claude-opus", "input_tokens": 10, "output_tokens": 1612, "cache_creation_tokens": 13765, "cache_read_tokens": 481475 }
     ]
   }
 }
@@ -293,6 +296,7 @@ Optional. Reads the log `run` wrote and returns what the task did, step by step,
 - **Limits.** `text` is at most 20000 characters in every step.
 - **What to skip.** Lines of the log that are not JSON (it also holds stderr), a truncated last line, and events of nested sub-agents (Claude's `parent_tool_use_id` set, pi's `parentToolCallId`).
 - **`message`.** The `kind` of openbee's own `send_message` tool; its `summary` is the message content.
+- **`usage`.** Optional: the tokens this run has used so far, per model, in the same shape as the `usage` method (use `""` as the model when the log doesn't name it). Count only this run, not the whole session. `[]` means nothing used yet. Leave `usage` out when the log can't tell; openbee then shows no token count.
 - **Same environment and timeout as `check`.** No user Env settings and no `OPENBEE_API_KEY`; the call times out after 30 seconds.
 
-A plugin without `transcript` answers `{"error": {"message": "unknown method \"transcript\""}}`. openbee then tells the user to update the engine plugin instead of showing a failure. Plugins built on `@theopenbee/engine-sdk` 0.4.0 or later get this from `Engine.transcript`, and the SDK's `TranscriptBuilder` applies every limit above, so the plugin only translates its own log format.
+A plugin without `transcript` answers `{"error": {"message": "unknown method \"transcript\""}}`. openbee then tells the user to update the engine plugin instead of showing a failure. Plugins built on `@theopenbee/engine-sdk` 0.4.0 or later get this from `Engine.transcript` (0.6.0 or later to return `usage`), and the SDK's `TranscriptBuilder` applies every limit above, so the plugin only translates its own log format.

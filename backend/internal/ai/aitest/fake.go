@@ -77,19 +77,22 @@ func (e *ModelEngine) ModelCalls() [][]string {
 type TranscriptEngine struct {
 	Engine
 	TranscriptFunc func(ctx context.Context, logPath string) ([]ai.TranscriptStep, error)
+	Usage          []ai.TokenUsage
 
 	transcriptMu    sync.Mutex
 	transcriptCalls []string
 }
 
-func (e *TranscriptEngine) Transcript(ctx context.Context, logPath string) ([]ai.TranscriptStep, error) {
+func (e *TranscriptEngine) Transcript(ctx context.Context, logPath string) (ai.Transcript, error) {
 	e.transcriptMu.Lock()
 	e.transcriptCalls = append(e.transcriptCalls, logPath)
+	usage := slices.Clone(e.Usage)
 	e.transcriptMu.Unlock()
-	if e.TranscriptFunc != nil {
-		return e.TranscriptFunc(ctx, logPath)
+	if e.TranscriptFunc == nil {
+		return ai.Transcript{Usage: usage}, nil
 	}
-	return nil, nil
+	steps, err := e.TranscriptFunc(ctx, logPath)
+	return ai.Transcript{Steps: steps, Usage: usage}, err
 }
 
 func (e *TranscriptEngine) TranscriptCalls() []string {

@@ -135,19 +135,23 @@ func (a *Adapter) CollectTokenUsage(ctx context.Context, sessionIDs []string) (m
 		return nil, err
 	}
 	for id, entries := range res.Usage {
-		list := make([]ai.TokenUsage, 0, len(entries))
-		for _, e := range entries {
-			list = append(list, ai.TokenUsage{
-				Model:               e.Model,
-				InputTokens:         e.InputTokens,
-				OutputTokens:        e.OutputTokens,
-				CacheCreationTokens: e.CacheCreationTokens,
-				CacheReadTokens:     e.CacheReadTokens,
-			})
-		}
-		usage[id] = list
+		usage[id] = tokenUsage(entries)
 	}
 	return usage, nil
+}
+
+func tokenUsage(entries []usageEntry) []ai.TokenUsage {
+	list := make([]ai.TokenUsage, 0, len(entries))
+	for _, e := range entries {
+		list = append(list, ai.TokenUsage{
+			Model:               e.Model,
+			InputTokens:         e.InputTokens,
+			OutputTokens:        e.OutputTokens,
+			CacheCreationTokens: e.CacheCreationTokens,
+			CacheReadTokens:     e.CacheReadTokens,
+		})
+	}
+	return list
 }
 
 func (a *Adapter) Check(ctx context.Context) (CheckResult, error) {
@@ -173,18 +177,22 @@ func (a *Adapter) Models(ctx context.Context, extraEnv []string) ([]ai.ModelInfo
 	return models, nil
 }
 
-func (a *Adapter) Transcript(ctx context.Context, logPath string) ([]ai.TranscriptStep, error) {
+func (a *Adapter) Transcript(ctx context.Context, logPath string) (ai.Transcript, error) {
 	var res transcriptResult
 	if err := a.call(ctx, methodTranscript, transcriptParams{LogPath: logPath}, nil, transcriptTimeout, &res); err != nil {
 		if strings.Contains(err.Error(), "unknown method") {
-			return nil, fmt.Errorf("%w: %w", ai.ErrTranscriptUnsupported, err)
+			return ai.Transcript{}, fmt.Errorf("%w: %w", ai.ErrTranscriptUnsupported, err)
 		}
-		return nil, err
+		return ai.Transcript{}, err
 	}
-	if res.Steps == nil {
-		return []ai.TranscriptStep{}, nil
+	out := ai.Transcript{Steps: res.Steps}
+	if out.Steps == nil {
+		out.Steps = []ai.TranscriptStep{}
 	}
-	return res.Steps, nil
+	if res.Usage != nil {
+		out.Usage = tokenUsage(res.Usage)
+	}
+	return out, nil
 }
 
 func (a *Adapter) call(ctx context.Context, method string, params any, extraEnv []string, timeout time.Duration, out any) error {

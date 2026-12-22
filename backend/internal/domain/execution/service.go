@@ -58,7 +58,16 @@ type Detail struct {
 	Error       string              `json:"error"`
 	Steps       []ai.TranscriptStep `json:"steps"`
 	StepsError  string              `json:"steps_error"`
+	Usage       *Usage              `json:"usage,omitempty"`
 	Runs        []Summary           `json:"runs,omitempty"`
+}
+
+type Usage struct {
+	InputTokens         int64 `json:"input_tokens"`
+	OutputTokens        int64 `json:"output_tokens"`
+	CacheReadTokens     int64 `json:"cache_read_tokens"`
+	CacheCreationTokens int64 `json:"cache_creation_tokens"`
+	TotalTokens         int64 `json:"total_tokens"`
 }
 
 type Service struct {
@@ -135,8 +144,24 @@ func (s *Service) detail(ctx context.Context, exec model.WorkerExecution, instru
 	if exec.Status == model.ExecStatusFailed {
 		detail.Error = exec.Result
 	}
-	detail.Steps, detail.StepsError = s.steps(ctx, exec)
+	transcript, stepsError := s.transcript(ctx, exec)
+	detail.Steps, detail.StepsError, detail.Usage = transcript.Steps, stepsError, sumUsage(transcript.Usage)
 	return detail
+}
+
+func sumUsage(list []ai.TokenUsage) *Usage {
+	var u Usage
+	for _, entry := range list {
+		u.InputTokens += entry.InputTokens
+		u.OutputTokens += entry.OutputTokens
+		u.CacheReadTokens += entry.CacheReadTokens
+		u.CacheCreationTokens += entry.CacheCreationTokens
+	}
+	u.TotalTokens = u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreationTokens
+	if u.TotalTokens <= 0 {
+		return nil
+	}
+	return &u
 }
 
 func reportedStatus(status model.ExecutionStatus) string {
@@ -154,8 +179,8 @@ func summarize(exec model.WorkerExecution) Summary {
 	return summary
 }
 
-func (s *Service) steps(ctx context.Context, exec model.WorkerExecution) ([]ai.TranscriptStep, string) {
-	empty := []ai.TranscriptStep{}
+func (s *Service) transcript(ctx context.Context, exec model.WorkerExecution) (ai.Transcript, string) {
+	empty := ai.Transcript{Steps: []ai.TranscriptStep{}}
 	if exec.LogPath == "" {
 		return empty, ""
 	}
@@ -177,10 +202,10 @@ func (s *Service) steps(ctx context.Context, exec model.WorkerExecution) ([]ai.T
 	}
 
 	key := cacheKey{path: exec.LogPath, size: info.Size(), modTime: info.ModTime().UnixNano()}
-	if steps, ok := s.cache.get(key); ok {
-		return steps, ""
+	if transcript, ok := s.cache.get(key); ok {
+		return transcript, ""
 	}
-	steps, err := reader.Transcript(ctx, exec.LogPath)
+	transcript, err := reader.Transcript(ctx, exec.LogPath)
 	switch {
 	case errors.Is(err, ai.ErrTranscriptUnsupported):
 		return empty, StepsErrorUnsupported
@@ -190,11 +215,15 @@ func (s *Service) steps(ctx context.Context, exec model.WorkerExecution) ([]ai.T
 		}
 		return empty, StepsErrorFailed
 	}
-	if steps == nil {
-		steps = empty
+	if transcript.Steps == nil {
+		transcript.Steps = empty.Steps
 	}
-	s.cache.put(key, steps)
-	return slices.Clone(steps), ""
+	s.cache.put(key, transcript)
+	return cloneTranscript(transcript), ""
+}
+
+func cloneTranscript(t ai.Transcript) ai.Transcript {
+	return ai.Transcript{Steps: slices.Clone(t.Steps), Usage: slices.Clone(t.Usage)}
 }
 
 type cacheKey struct {
@@ -207,24 +236,24 @@ type stepsCache struct {
 	mu      sync.Mutex
 	limit   int
 	order   []cacheKey
-	entries map[cacheKey][]ai.TranscriptStep
+	entries map[cacheKey]ai.Transcript
 }
 
 func newStepsCache(limit int) *stepsCache {
-	return &stepsCache{limit: limit, entries: make(map[cacheKey][]ai.TranscriptStep, limit)}
+	return &stepsCache{limit: limit, entries: make(map[cacheKey]ai.Transcript, limit)}
 }
 
-func (c *stepsCache) get(key cacheKey) ([]ai.TranscriptStep, bool) {
+func (c *stepsCache) get(key cacheKey) (ai.Transcript, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	steps, ok := c.entries[key]
+	transcript, ok := c.entries[key]
 	if !ok {
-		return nil, false
+		return ai.Transcript{}, false
 	}
-	return slices.Clone(steps), true
+	return cloneTranscript(transcript), true
 }
 
-func (c *stepsCache) put(key cacheKey, steps []ai.TranscriptStep) {
+func (c *stepsCache) put(key cacheKey, transcript ai.Transcript) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, k := range c.order {
@@ -237,6 +266,6 @@ func (c *stepsCache) put(key cacheKey, steps []ai.TranscriptStep) {
 		delete(c.entries, c.order[0])
 		c.order = c.order[1:]
 	}
-	c.entries[key] = slices.Clone(steps)
+	c.entries[key] = cloneTranscript(transcript)
 	c.order = append(c.order, key)
 }

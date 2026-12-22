@@ -421,3 +421,48 @@ func TestDetailStepsSkipsLogWhenClientLeft(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, logs.String(), "read execution transcript")
 }
+
+func TestDetailUsage(t *testing.T) {
+	f := newFixture(t)
+	f.engine.Usage = []ai.TokenUsage{
+		{Model: "claude-opus", InputTokens: 10, OutputTokens: 1612, CacheCreationTokens: 13765, CacheReadTokens: 481475},
+		{Model: "claude-haiku", InputTokens: 5, OutputTokens: 6},
+	}
+	want := &Usage{InputTokens: 15, OutputTokens: 1618, CacheReadTokens: 481475, CacheCreationTokens: 13765, TotalTokens: 496873}
+	d := f.detail(t, "e1")
+	assert.Equal(t, want, d.Usage)
+	raw, err := json.Marshal(d)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"usage":{"input_tokens":15,"output_tokens":1618,"cache_read_tokens":481475,"cache_creation_tokens":13765,"total_tokens":496873}`)
+
+	f.engine.Usage = nil
+	assert.Equal(t, want, f.detail(t, "e1").Usage)
+	assert.Len(t, f.engine.TranscriptCalls(), 1)
+}
+
+func TestDetailUsageLeftOut(t *testing.T) {
+	for name, usage := range map[string][]ai.TokenUsage{
+		"not reported": nil,
+		"nothing yet":  {},
+		"all zero":     {{Model: "m"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.engine.Usage = usage
+			d := f.detail(t, "e1")
+			assert.Nil(t, d.Usage)
+			raw, err := json.Marshal(d)
+			require.NoError(t, err)
+			assert.NotContains(t, string(raw), `"usage"`)
+		})
+	}
+}
+
+func TestDetailUsageDroppedOnTranscriptError(t *testing.T) {
+	f := newFixture(t)
+	f.engine.Usage = []ai.TokenUsage{{Model: "m", OutputTokens: 3}}
+	f.engine.TranscriptFunc = func(context.Context, string) ([]ai.TranscriptStep, error) {
+		return nil, errors.New("flaky")
+	}
+	assert.Nil(t, f.detail(t, "e1").Usage)
+}
