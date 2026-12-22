@@ -66,6 +66,14 @@ export type ExecutionStep = TextStep | ToolStep
 
 export type StepsError = "" | "transcript_unsupported" | "engine_unavailable" | "transcript_failed"
 
+export interface ExecutionUsage {
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_creation_tokens: number
+  total_tokens: number
+}
+
 export interface ExecutionDetail extends ExecutionSummary {
   task_id: string
   worker_id: string
@@ -74,6 +82,7 @@ export interface ExecutionDetail extends ExecutionSummary {
   error: string
   steps: ExecutionStep[]
   steps_error: StepsError
+  usage?: ExecutionUsage
   runs?: ExecutionSummary[]
 }
 

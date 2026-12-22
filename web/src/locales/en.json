@@ -832,6 +832,14 @@
     "startedAt": "Started {{time}}",
     "elapsed": "{{duration}} so far",
     "took": "Took {{duration}}",
+    "tokens_one": "{{value}} token",
+    "tokens_other": "{{value}} tokens",
+    "usage": {
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write"
+    },
     "seconds": "{{count}}s",
     "minutes": "{{count}}m",
     "minutesSeconds": "{{minutes}}m {{seconds}}s",

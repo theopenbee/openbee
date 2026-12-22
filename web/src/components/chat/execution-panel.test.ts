@@ -61,6 +61,18 @@ describe("ExecutionView", () => {
     expect(html).toContain("Took 3m 12s")
   })
 
+  it("shows the tokens the run used in the summary", () => {
+    const usage = { input_tokens: 10, output_tokens: 1612, cache_read_tokens: 481475, cache_creation_tokens: 13765, total_tokens: 496862 }
+    expect(render(execution({ usage }))).toContain("497K tokens")
+    expect(render(execution({ usage }), "zh")).toContain("50万 tokens")
+    const one = { input_tokens: 0, output_tokens: 1, cache_read_tokens: 0, cache_creation_tokens: 0, total_tokens: 1 }
+    expect(render(execution({ usage: one }))).toContain(">1 token<")
+  })
+
+  it("shows no token count when the engine reports none", () => {
+    expect(render(execution())).not.toContain("token")
+  })
+
   it("shows the Bee for a Bee run", () => {
     const html = render(execution({ task_id: "", worker_id: "", instruction: "Plan my day" }))
     expect(html).toContain("Bee")

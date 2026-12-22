@@ -826,6 +826,13 @@
     "startedAt": "{{time}} 开始",
     "elapsed": "已用时 {{duration}}",
     "took": "用时 {{duration}}",
+    "tokens": "{{value}} tokens",
+    "usage": {
+      "input": "输入",
+      "output": "输出",
+      "cacheRead": "缓存读取",
+      "cacheWrite": "缓存写入"
+    },
     "seconds": "{{count}} 秒",
     "minutes": "{{count}} 分钟",
     "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",

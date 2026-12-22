@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Alert, type AlertTone } from "@/components/arc/alert/alert"
 import { Avatar } from "@/components/arc/avatar/avatar"
@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from "@/components/arc/badge/badge"
 import { Button } from "@/components/arc/button/button"
 import { Select } from "@/components/arc/select/select"
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer"
+import { Tooltip } from "@/components/arc/tooltip/tooltip"
 import { EngineIcon } from "@/components/agent-icons/engine-icon"
 import { BeeAvatar } from "@/components/chat/bee-avatar"
 import { ExecutionSteps } from "@/components/chat/execution-steps"
@@ -16,7 +17,15 @@ import { useWorkers } from "@/hooks/use-workers"
 import { formatMessageTimestamp } from "@/lib/chat-format"
 import { findEngine } from "@/lib/engines"
 import { formatDuration, isBeeRun, knownSteps, stepStats, switcherRuns } from "@/lib/execution"
-import type { EngineChoice, ExecutionDetail, ExecutionStatus, ExecutionStep, ExecutionSummary, Worker } from "@/lib/types"
+import type {
+  EngineChoice,
+  ExecutionDetail,
+  ExecutionStatus,
+  ExecutionStep,
+  ExecutionSummary,
+  ExecutionUsage,
+  Worker,
+} from "@/lib/types"
 
 const STATUS_TONE: Record<ExecutionStatus, BadgeTone> = {
   running: "info",
@@ -155,9 +164,39 @@ function ExecutionSummary({ execution, worker, engine, onSelectRun }: ExecutionV
           ) : (
             <span>{t("execution.took", { duration })}</span>
           ))}
+        {execution.usage && <TokenUsage usage={execution.usage} />}
       </div>
       {runs.length > 1 && <RunSwitcher current={execution.id} runs={runs} onSelectRun={onSelectRun} />}
     </div>
+  )
+}
+
+function TokenUsage({ usage }: { usage: ExecutionUsage }) {
+  const { t, i18n } = useTranslation()
+  const compact = new Intl.NumberFormat(i18n.language, { notation: "compact" })
+  const full = new Intl.NumberFormat(i18n.language)
+  const rows = [
+    ["input", usage.input_tokens],
+    ["output", usage.output_tokens],
+    ["cacheRead", usage.cache_read_tokens],
+    ["cacheWrite", usage.cache_creation_tokens],
+  ] as const
+  const breakdown = (
+    <dl className="grid grid-cols-[auto_auto] gap-x-4 tabular">
+      {rows.map(([key, value]) => (
+        <Fragment key={key}>
+          <dt>{t(`execution.usage.${key}`)}</dt>
+          <dd className="text-right">{full.format(value)}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+  return (
+    <Tooltip content={breakdown}>
+      <span tabIndex={0} className="cursor-default">
+        {t("execution.tokens", { count: usage.total_tokens, value: compact.format(usage.total_tokens) })}
+      </span>
+    </Tooltip>
   )
 }
 
