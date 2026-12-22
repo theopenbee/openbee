@@ -292,7 +292,7 @@ func TestLightboxClosesFromButtonAndBackdrop(t *testing.T) {
 	f.click(locales.ChatCloseImage())
 	f.wantHidden(locales.ChatCloseImage())
 
-	f.click(locales.ChatViewImage(photoName))
+	f.openPhoto()
 	f.T.ClickAt(ui.Point{X: wideW / 2, Y: wideH / 2})
 	f.settleMotion()
 	f.wantShown(locales.ChatCloseImage())
@@ -301,7 +301,7 @@ func TestLightboxClosesFromButtonAndBackdrop(t *testing.T) {
 	f.settleMotion()
 	f.wantHidden(locales.ChatCloseImage())
 
-	f.click(locales.ChatViewImage(photoName))
+	f.openPhoto()
 	f.T.ClickAt(ui.Point{X: lightboxEdge, Y: wideH / 2})
 	f.settleMotion()
 	f.wantHidden(locales.ChatCloseImage())
