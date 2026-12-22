@@ -426,6 +426,27 @@ func TestSegmentedCompactIsCompact(t *testing.T) {
 	}
 }
 
+func TestSegmentedCompactCentersEachFace(t *testing.T) {
+	selected, wide := ui.NewSignal(0), ui.NewSignal(1)
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.SegmentedCompact(tk, selected, "Language", []kit.SegmentItem{{Text: "EN"}, {Text: "ZH"}}, kit.CompactOpts{})
+		kit.SegmentedCompact(tk, wide, "Toggle", []kit.SegmentItem{{Text: "Off"}, {Text: "On"}}, kit.CompactOpts{Wide: true})
+	})
+	settle(tt)
+	check := func(track string, width float32, faces ...string) {
+		tr := mustFind(t, tt, track)
+		for i, face := range faces {
+			r := mustFind(t, tt, face)
+			want := tr.X + 2 + width*float32(i) + width/2
+			if got := r.X + r.W/2; got < want-1 || got > want+1 {
+				t.Errorf("%s face %q centre x = %v, want %v", track, face, got, want)
+			}
+		}
+	}
+	check("Language", 28, "EN", "ZH")
+	check("Toggle", 42, "Off", "On")
+}
+
 func TestSegmentedCompactDisabledIgnoresClicks(t *testing.T) {
 	selected := ui.NewSignal(0)
 	tt := newTester(500, 200, func(tk theme.Tokens) {

@@ -64,7 +64,7 @@ func Segmented(tk theme.Tokens, selected *ui.Signal[int], label string, items []
 		segs := make([]ui.Element, len(items))
 		for i, it := range items {
 			seg := parts.Segment().Style(
-				s.MinHeight(theme.ControlSM), s.PaddingX(segmentPaddingX), s.Radius(radius), s.FontSize(bodyFontSize),
+				s.MinHeight(theme.ControlSM), s.PaddingX(segmentPaddingX), s.Justify(s.Center), s.Radius(radius), s.FontSize(bodyFontSize),
 				s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
 				s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), s.Checked(s.TextColor(tk.Foreground)),
 				fastColors,
@@ -100,7 +100,7 @@ func SegmentedCompact(tk theme.Tokens, selected *ui.Signal[int], label string, i
 		segs := make([]ui.Element, len(items))
 		for i, it := range items {
 			seg := parts.Segment().Style(
-				s.Width(width), s.Shrink(0), s.Radius(thumbRadius), s.FontSize(compactFontSize),
+				s.Width(width), s.Shrink(0), s.Justify(s.Center), s.Radius(thumbRadius), s.FontSize(compactFontSize),
 				s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
 				s.Hover(s.TextColor(tk.TextSecondary)), s.Pressed(s.TextColor(tk.TextSecondary)), s.Checked(s.TextColor(tk.Foreground)),
 				fastColors,
