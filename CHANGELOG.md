@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.18] - 2026-12-22
 
 ### Fixed
 - Desktop chat stays put when expanding a long message.
