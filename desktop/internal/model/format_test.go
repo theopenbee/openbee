@@ -129,3 +129,42 @@ func TestRelativeTime(t *testing.T) {
 		})
 	}
 }
+
+func TestCompactCount(t *testing.T) {
+	cases := []struct {
+		n      int64
+		en, zh string
+	}{
+		{0, "0", "0"},
+		{999, "999", "999"},
+		{1000, "1K", "1000"},
+		{1234, "1.2K", "1234"},
+		{9950, "10K", "9950"},
+		{12345, "12K", "1.2万"},
+		{99999, "100K", "10万"},
+		{496862, "497K", "50万"},
+		{999950, "1M", "100万"},
+		{1234567, "1.2M", "123万"},
+		{12345678, "12M", "1235万"},
+		{99995000, "100M", "1亿"},
+		{999999999, "1B", "10亿"},
+		{1500000000000, "1.5T", "1.5万亿"},
+		{123456789012345, "123T", "123万亿"},
+	}
+	for _, c := range cases {
+		if got := CompactCount(c.n, "en"); got != c.en {
+			t.Errorf("CompactCount(%d, en) = %q, want %q", c.n, got, c.en)
+		}
+		if got := CompactCount(c.n, "zh-Hans"); got != c.zh {
+			t.Errorf("CompactCount(%d, zh) = %q, want %q", c.n, got, c.zh)
+		}
+	}
+}
+
+func TestGroupedCount(t *testing.T) {
+	for n, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 481475: "481,475", 1234567: "1,234,567"} {
+		if got := GroupedCount(n); got != want {
+			t.Errorf("GroupedCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

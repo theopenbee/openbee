@@ -129,7 +129,16 @@ type ExecutionDetail struct {
 	Error       string             `json:"error"`
 	Steps       []ExecutionStep    `json:"steps"`
 	StepsError  string             `json:"steps_error"`
+	Usage       *ExecutionUsage    `json:"usage,omitempty"`
 	Runs        []ExecutionSummary `json:"runs,omitempty"`
+}
+
+type ExecutionUsage struct {
+	InputTokens         int64 `json:"input_tokens"`
+	OutputTokens        int64 `json:"output_tokens"`
+	CacheReadTokens     int64 `json:"cache_read_tokens"`
+	CacheCreationTokens int64 `json:"cache_creation_tokens"`
+	TotalTokens         int64 `json:"total_tokens"`
 }
 
 type HandoffInfo struct {

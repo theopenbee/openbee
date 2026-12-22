@@ -4498,6 +4498,18 @@ func (msgs Messages) ExecutionThinking() string {
 	return Catalog.Format(msgs.locale, "executionThinking", nil)
 }
 
+// ExecutionTokens says "{count, plural, one {{value} token} other {{value} tokens}}"
+// in the language the app shows.
+func ExecutionTokens(count int, value string) string {
+	return Catalog.Say("executionTokens", map[string]any{"count": count, "value": value})
+}
+
+// ExecutionTokens says "{count, plural, one {{value} token} other {{value} tokens}}"
+// in the language of msgs.
+func (msgs Messages) ExecutionTokens(count int, value string) string {
+	return Catalog.Format(msgs.locale, "executionTokens", map[string]any{"count": count, "value": value})
+}
+
 // ExecutionTook says "Took {duration}"
 // in the language the app shows.
 func ExecutionTook(duration string) string {
@@ -4688,6 +4700,54 @@ func ExecutionToolWeb() string {
 // in the language of msgs.
 func (msgs Messages) ExecutionToolWeb() string {
 	return Catalog.Format(msgs.locale, "executionToolWeb", nil)
+}
+
+// ExecutionUsageCacheRead says "Cache read"
+// in the language the app shows.
+func ExecutionUsageCacheRead() string {
+	return Catalog.Say("executionUsageCacheRead", nil)
+}
+
+// ExecutionUsageCacheRead says "Cache read"
+// in the language of msgs.
+func (msgs Messages) ExecutionUsageCacheRead() string {
+	return Catalog.Format(msgs.locale, "executionUsageCacheRead", nil)
+}
+
+// ExecutionUsageCacheWrite says "Cache write"
+// in the language the app shows.
+func ExecutionUsageCacheWrite() string {
+	return Catalog.Say("executionUsageCacheWrite", nil)
+}
+
+// ExecutionUsageCacheWrite says "Cache write"
+// in the language of msgs.
+func (msgs Messages) ExecutionUsageCacheWrite() string {
+	return Catalog.Format(msgs.locale, "executionUsageCacheWrite", nil)
+}
+
+// ExecutionUsageInput says "Input"
+// in the language the app shows.
+func ExecutionUsageInput() string {
+	return Catalog.Say("executionUsageInput", nil)
+}
+
+// ExecutionUsageInput says "Input"
+// in the language of msgs.
+func (msgs Messages) ExecutionUsageInput() string {
+	return Catalog.Format(msgs.locale, "executionUsageInput", nil)
+}
+
+// ExecutionUsageOutput says "Output"
+// in the language the app shows.
+func ExecutionUsageOutput() string {
+	return Catalog.Say("executionUsageOutput", nil)
+}
+
+// ExecutionUsageOutput says "Output"
+// in the language of msgs.
+func (msgs Messages) ExecutionUsageOutput() string {
+	return Catalog.Format(msgs.locale, "executionUsageOutput", nil)
 }
 
 // ExecutionWaiting says "Waiting for the first step…"

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/i18n"
@@ -318,7 +319,32 @@ func (p *Panel) meta(tk theme.Tokens, data *ui.Memo[api.ExecutionDetail]) {
 			}
 			return k
 		}, func(k metaKey) { runTimes(tk, k) })
+		ui.DynamicOn(func() api.ExecutionUsage {
+			if u := data.Get().Usage; u != nil {
+				return *u
+			}
+			return api.ExecutionUsage{}
+		}, func(u api.ExecutionUsage) { tokenUsage(tk, u) })
 	})
+}
+
+func tokenUsage(tk theme.Tokens, u api.ExecutionUsage) {
+	if u.TotalTokens <= 0 {
+		return
+	}
+	total := ui.Text(func() string {
+		return locales.ExecutionTokens(int(u.TotalTokens), model.CompactCount(u.TotalTokens, i18n.Locale()))
+	}).Style(style.SingleLine(true))
+	kit.Tooltip(tk, total, func() string { return UsageBreakdown(u) })
+}
+
+func UsageBreakdown(u api.ExecutionUsage) string {
+	return strings.Join([]string{
+		locales.ExecutionUsageInput() + " " + model.GroupedCount(u.InputTokens),
+		locales.ExecutionUsageOutput() + " " + model.GroupedCount(u.OutputTokens),
+		locales.ExecutionUsageCacheRead() + " " + model.GroupedCount(u.CacheReadTokens),
+		locales.ExecutionUsageCacheWrite() + " " + model.GroupedCount(u.CacheCreationTokens),
+	}, "\n")
 }
 
 func runTimes(tk theme.Tokens, k metaKey) {

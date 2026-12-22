@@ -618,3 +618,37 @@ func TestBeeRunShowsTheBee(t *testing.T) {
 		t.Fatalf("Bee label shown %d times, want %d", got, base+1)
 	}
 }
+
+func TestSummaryShowsTheTokenUsage(t *testing.T) {
+	usage := api.ExecutionUsage{InputTokens: 10, OutputTokens: 1612, CacheReadTokens: 481475, CacheCreationTokens: 13765, TotalTokens: 496862}
+	f := open(t, wideW, "w1", "e1", seeded(detail("completed", func(e *api.ExecutionDetail) { e.Usage = &usage })))
+	total := locales.ExecutionTokens(496862, "497K")
+	f.wantShown(total)
+	breakdown := execution.UsageBreakdown(usage)
+	for _, line := range []string{
+		locales.ExecutionUsageInput() + " 10",
+		locales.ExecutionUsageOutput() + " 1,612",
+		locales.ExecutionUsageCacheRead() + " 481,475",
+		locales.ExecutionUsageCacheWrite() + " 13,765",
+	} {
+		if !strings.Contains(breakdown, line) {
+			t.Fatalf("breakdown %q lacks %q", breakdown, line)
+		}
+	}
+	f.wantHidden(breakdown)
+	box, _ := f.T.Find(total)
+	f.T.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
+	f.T.Advance(2 * time.Second)
+	f.Motion()
+	f.wantShown(breakdown)
+	f.Shot("execution-usage")
+}
+
+func TestSummaryWithoutUsageShowsNoTokens(t *testing.T) {
+	f := open(t, wideW, "w1", "e1", seeded(detail("completed")))
+	for _, text := range f.T.Texts() {
+		if strings.Contains(text, "token") {
+			t.Fatalf("screen shows %q", text)
+		}
+	}
+}

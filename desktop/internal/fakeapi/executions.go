@@ -26,5 +26,9 @@ func (s *Server) getExecution(q *request) reply {
 func cloneExecution(e api.ExecutionDetail) api.ExecutionDetail {
 	e.Steps = slices.Clone(e.Steps)
 	e.Runs = slices.Clone(e.Runs)
+	if e.Usage != nil {
+		usage := *e.Usage
+		e.Usage = &usage
+	}
 	return e
 }

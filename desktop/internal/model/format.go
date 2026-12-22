@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strconv"
 	"strings"
 	"time"
 )
@@ -68,4 +69,49 @@ func RelativeTime(ts int64, now time.Time) Relative {
 		return Relative{Unit: "hours", N: int(hours)}
 	}
 	return Relative{Unit: "days", N: int(hours / 24)}
+}
+
+var (
+	compactUnitsEn = []string{"K", "M", "B", "T"}
+	compactUnitsZh = []string{"万", "亿", "万亿"}
+)
+
+func CompactCount(n int64, lang string) string {
+	step, units := int64(1000), compactUnitsEn
+	if isZh(lang) {
+		step, units = 10000, compactUnitsZh
+	}
+	if n < step {
+		return strconv.FormatInt(n, 10)
+	}
+	unit := int64(1)
+	for i, suffix := range units {
+		unit *= step
+		if tenths := (n*10 + unit/2) / unit; tenths < 100 {
+			whole, frac := tenths/10, tenths%10
+			if frac == 0 {
+				return strconv.FormatInt(whole, 10) + suffix
+			}
+			return strconv.FormatInt(whole, 10) + "." + strconv.FormatInt(frac, 10) + suffix
+		}
+		if whole := (n + unit/2) / unit; whole < step || i == len(units)-1 {
+			return strconv.FormatInt(whole, 10) + suffix
+		}
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+func GroupedCount(n int64) string {
+	if n < 0 {
+		return "-" + GroupedCount(-n)
+	}
+	digits := strconv.FormatInt(n, 10)
+	var b strings.Builder
+	for i, r := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
