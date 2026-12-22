@@ -67,6 +67,7 @@ func TestStartingScreenWhileLocalServerStarts(t *testing.T) {
 	root := views.NewRoot(st)
 	tt := testkit.NewTester(root.View, wideW, wideH)
 	st.Start()
+	fix.Pump(t, func() bool { return true })
 	tt.Frame()
 	if !tt.HasText(locales.StartingTitle()) {
 		t.Fatalf("starting screen not shown; texts %q", tt.Texts())

@@ -1,7 +1,12 @@
 package settings
 
 import (
+	"reflect"
+	"slices"
+	"time"
+
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
@@ -42,55 +47,63 @@ const (
 )
 
 type marketState struct {
-	query      string
-	refreshing bool
+	query      *ui.Signal[string]
+	refreshing *ui.Signal[bool]
 }
 
-type marketKey struct{}
+type cardAction struct {
+	action  model.CardAction
+	created time.Time
+}
 
-func (d *Page) marketTab(c *ui.Context, tk theme.Tokens) {
+func sameDeep[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
+
+func (d *Page) marketTab(tk theme.Tokens) {
 	r := d.s.Plugins().Catalog
-	r.Ensure()
-	root := ui.Column(c).MinWidth(0).Gap(marketGap)
-	st := ui.Local(root, marketKey{}, func() marketState { return marketState{} })
-	root.Children(func() {
-		d.marketToolbar(c, tk, st, r)
-		switch {
-		case r.Err != nil:
-			kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsCatalogError(), Body: l10n.ErrorText(r.Err),
-				ActionLabel: locales.CommonRetry(), ActionLoading: r.Loading, OnAction: r.Invalidate})
-		case !r.Loaded:
-			d.marketSkeleton(c, tk)
-		default:
-			d.marketGrid(c, tk, st, r.Data)
-		}
+	d.ensure(r.Ensure)
+	st := &marketState{query: ui.NewSignal(""), refreshing: ui.NewSignal(false)}
+	load := loadOf(d.s, r)
+	ui.Column().Style(s.MinWidth(0), s.Gap(marketGap)).Children(func() {
+		d.marketToolbar(tk, st, r)
+		ui.DynamicOn(load.Get, func(l loadState) {
+			switch {
+			case l.failed:
+				kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsCatalogError(), Body: l.err,
+					ActionLabel: locales.CommonRetry(), ActionLoading: loading(d.s, r), OnAction: r.Invalidate})
+			case !l.loaded:
+				d.marketSkeleton(tk)
+			default:
+				d.marketGrid(tk, st, r)
+			}
+		})
 	})
 }
 
-func (d *Page) marketToolbar(c *ui.Context, tk theme.Tokens, st *marketState, r *store.Resource[api.PluginCatalog]) {
-	ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.End).GapX(toolbarGap).GapY(toolbarGap).Children(func() {
-		field := kit.Field(c, tk, locales.PluginsSearch(), "", "", func() {
-			kit.SearchField(c, tk, &st.query, locales.PluginsSearch(), locales.PluginsSearchPlaceholder()).Disabled(!r.Loaded)
-		}).MinWidth(0)
-		if d.contentWidth() >= containerXL {
-			field.Width(searchWidth)
-		} else {
-			field.WidthPercent(100)
-		}
-		ui.Row(c).Height(theme.ControlMD).AlignItems(ui.Center).Children(func() {
-			kit.Button(c, tk, locales.PluginsRefreshCatalog(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM, Icon: "refresh-cw", Loading: st.refreshing}).
+func (d *Page) marketToolbar(tk theme.Tokens, st *marketState, r *store.Resource[api.PluginCatalog]) {
+	ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.End), s.GapX(toolbarGap), s.GapY(toolbarGap)).Children(func() {
+		kit.Field(tk, locales.PluginsSearch(), "", "", func() {
+			kit.SearchField(tk, st.query, locales.PluginsSearch(), locales.PluginsSearchPlaceholder()).
+				Disabled(store.Get(d.s, func() bool { return !r.Loaded }))
+		}).Style(s.MinWidth(0), s.Width(func() s.Length {
+			if d.contentWidth() >= containerXL {
+				return s.Px(searchWidth)
+			}
+			return s.Percent(100)
+		}))
+		ui.Row().Style(s.Height(theme.ControlMD), s.Align(s.Center)).Children(func() {
+			kit.Button(tk, locales.PluginsRefreshCatalog, kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM, Icon: "refresh-cw", Loading: st.refreshing.Get}).
 				OnClick(func() { d.refreshCatalog(st) })
 		})
 	})
 }
 
 func (d *Page) refreshCatalog(st *marketState) {
-	if st.refreshing {
+	if st.refreshing.Peek() {
 		return
 	}
-	st.refreshing = true
+	st.refreshing.Set(true)
 	d.s.Plugins().RefreshCatalog(func(err error) {
-		st.refreshing = false
+		st.refreshing.Set(false)
 		d.toastError(err)
 	})
 }
@@ -105,113 +118,146 @@ func (d *Page) gridColumns() int {
 	return 1
 }
 
-func (d *Page) marketGrid(c *ui.Context, tk theme.Tokens, st *marketState, catalog api.PluginCatalog) {
-	list := model.FilterCatalog(catalog, st.query)
-	if len(list) == 0 {
-		insetCard(c, tk).Children(func() {
-			kit.EmptyState(c, tk, "search-x", locales.PluginsNoResults(), locales.PluginsNoResultsHint(), func() {
-				kit.Button(c, tk, locales.PluginsClearSearch(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD}).
-					OnClick(func() { st.query = "" })
+func (d *Page) gridTracks() s.TrackList {
+	return s.Repeat(d.gridColumns(), s.Fr(1))
+}
+
+func (d *Page) marketGrid(tk theme.Tokens, st *marketState, r *store.Resource[api.PluginCatalog]) {
+	p := d.s.Plugins()
+	list := ui.NewMemoFunc(func() []api.CatalogPlugin {
+		query := st.query.Get()
+		d.s.Track()
+		return model.FilterCatalog(r.Data, query)
+	}, sameDeep)
+	groups := func() []model.TypeGroup[api.CatalogPlugin] {
+		return model.GroupByType(list.Get(), func(p api.CatalogPlugin) string { return p.Category })
+	}
+	types := ui.NewMemoFunc(func() []string {
+		var out []string
+		for _, g := range groups() {
+			out = append(out, g.Type)
+		}
+		return out
+	}, slices.Equal)
+	ui.Show(func() bool { return len(list.Get()) == 0 }, func() {
+		insetCard(tk).Children(func() {
+			kit.EmptyState(tk, "search-x", locales.PluginsNoResults(), locales.PluginsNoResultsHint(), func() {
+				kit.Button(tk, locales.PluginsClearSearch, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD}).
+					OnClick(func() { st.query.Set("") })
 			})
 		})
-		return
-	}
-	p := d.s.Plugins()
-	pending := model.PendingInstalls(p.Ops.Data)
-	ui.Column(c).MinWidth(0).Gap(groupsGap).Children(func() {
-		for _, group := range model.GroupByType(list, func(p api.CatalogPlugin) string { return p.Category }) {
-			ui.Column(c).Key(group.Type).MinWidth(0).Gap(groupHeadGap).Children(func() {
-				ui.Text(c, typeName(group.Type, catalog.Categories)).FontSize(textSize).FontWeight(mediumWeight).
-					Role(ui.RoleHeading).Level(2)
-				ui.Grid(c).Columns(d.gridColumns()).GapX(gridGap).GapY(gridGap).MinWidth(0).Children(func() {
-					for _, plugin := range group.Items {
-						op, installing := pending[plugin.Package]
-						d.marketCard(c, tk, plugin, op, installing || p.Requested(plugin.Package))
+	}, func() {
+		ui.Column().Style(s.MinWidth(0), s.Gap(groupsGap)).Children(func() {
+			ui.For(types, func(t string) string { return t }, func(t string) {
+				items := func() []api.CatalogPlugin {
+					for _, g := range groups() {
+						if g.Type == t {
+							return g.Items
+						}
 					}
+					return nil
+				}
+				ui.Column().Style(s.MinWidth(0), s.Gap(groupHeadGap)).Children(func() {
+					ui.Text(store.Get(d.s, func() string { return typeName(t, r.Data.Categories) })).Style(s.FontSize(textSize), s.FontWeight(s.Weight(mediumWeight))).
+						Role(ui.RoleHeading).Level(2)
+					ui.Box().Style(s.Columns(d.gridTracks), s.GapX(gridGap), s.GapY(gridGap), s.MinWidth(0)).Children(func() {
+						ui.For(items, func(plugin api.CatalogPlugin) string { return plugin.ID }, func(plugin api.CatalogPlugin) {
+							action := store.Get(d.s, func() cardAction {
+								op, installing := model.PendingInstalls(p.Ops.Data)[plugin.Package]
+								return cardAction{model.CatalogAction(plugin, installing || p.Requested(plugin.Package)), op.CreatedAt}
+							})
+							d.marketCard(tk, plugin, action)
+						})
+					})
 				})
 			})
-		}
+		})
 	})
 }
 
-func (d *Page) marketCard(c *ui.Context, tk theme.Tokens, plugin api.CatalogPlugin, op api.PluginOperation, installing bool) {
+func (d *Page) marketCard(tk theme.Tokens, plugin api.CatalogPlugin, action func() cardAction) {
 	lang := i18n.Locale()
 	name := displayName(plugin.Name, plugin.ID)
-	insetCard(c, tk).Key(plugin.ID).Padding(cardPad).Children(func() {
-		ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(cardHeadGap).Children(func() {
-			kit.PluginAvatar(c, tk, name, plugin.Icon, kit.AvatarMD)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Gap(cardTitleGap).Children(func() {
-					ui.Text(c, name).FontSize(cardNameSize).FontWeight(mediumWeight).SingleLine().MinWidth(0).
+	insetCard(tk).Style(s.Padding(cardPad)).Children(func() {
+		ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(cardHeadGap)).Children(func() {
+			kit.PluginAvatar(tk, name, plugin.Icon, kit.AvatarMD)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Gap(cardTitleGap)).Children(func() {
+					ui.Text(name).Style(s.FontSize(cardNameSize), s.FontWeight(s.Weight(mediumWeight)), s.SingleLine(true), s.MinWidth(0)).
 						Role(ui.RoleHeading).Level(3)
 					if plugin.Official {
-						kit.SmallBadge(c, tk, locales.PluginsOfficial(), kit.ToneNeutral)
+						kit.SmallBadge(tk, locales.PluginsOfficial(), kit.ToneNeutral)
 					}
 					if notice := l10n.Localized(plugin.Deprecated, lang); notice != "" {
-						kit.Tooltip(c, tk, kit.SmallBadge(c, tk, locales.PluginsDeprecated(), kit.ToneWarning), notice)
+						kit.Tooltip(tk, kit.SmallBadge(tk, locales.PluginsDeprecated(), kit.ToneWarning), notice)
 					}
 				})
-				ui.Text(c, plugin.ID+versionJoin+plugin.Version).Font(theme.FontMono).FontSize(metaSize).
-					TextColor(tk.TextSecondary).SingleLine().MinWidth(0).Margin(cardMetaGap, 0, 0, 0)
+				ui.Text(plugin.ID+versionJoin+plugin.Version).Style(s.Font(theme.FontMono), s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.MinWidth(0), s.Margin(cardMetaGap, 0, 0, 0))
 			})
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(func() {
-				d.marketAction(c, tk, plugin, op, installing)
+			ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+				ui.DynamicOn(action, func(a cardAction) {
+					d.marketAction(tk, plugin, a)
+				})
 			})
 		})
 		if desc := l10n.Localized(plugin.Description, lang); desc != "" {
-			ui.Text(c, desc).TextColor(tk.TextSecondary).MaxLines(cardDescLines).Margin(cardDescGap, 0, 0, 0)
+			ui.Text(desc).Style(s.TextColor(tk.TextSecondary), s.MaxLines(cardDescLines), s.Margin(cardDescGap, 0, 0, 0))
 		}
 		if !plugin.Installed {
 			return
 		}
-		ui.Box(c).Grow(1)
-		installedNote(c, tk, plugin).Margin(cardFooterGap, 0, 0, 0)
+		ui.Box().Style(s.Grow(1))
+		installedNote(tk, plugin).Style(s.Margin(cardFooterGap, 0, 0, 0))
 	})
 }
 
-func installedNote(c *ui.Context, tk theme.Tokens, plugin api.CatalogPlugin) ui.Element {
+func installedNote(tk theme.Tokens, plugin api.CatalogPlugin) ui.Element {
 	text := locales.PluginsInstalledVersion(plugin.InstalledVersion)
 	if plugin.UpdateAvailable {
 		text = locales.PluginsUpdateAvailable(plugin.InstalledVersion)
 	}
-	return ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(installedGap).Children(func() {
-		ui.Icon(c, icons.Get("check")).Size(installedGlyph, installedGlyph).Shrink(0).TextColor(tk.Success)
-		ui.Text(c, text).FontSize(metaSize).TextColor(tk.TextSecondary).SingleLine().MinWidth(0)
+	return ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(installedGap)).Children(func() {
+		ui.Icon(icons.Get("check")).Style(s.Width(installedGlyph), s.Height(installedGlyph), s.NoShrink(true), s.TextColor(tk.Success))
+		ui.Text(text).Style(s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.MinWidth(0))
 	})
 }
 
-func (d *Page) marketAction(c *ui.Context, tk theme.Tokens, plugin api.CatalogPlugin, op api.PluginOperation, installing bool) {
+func (d *Page) marketAction(tk theme.Tokens, plugin api.CatalogPlugin, a cardAction) {
 	secondary := kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM}
 	install := func() {
 		d.s.Plugins().Install(plugin.Package+specJoin+plugin.Version, func(_ api.PluginOperation, err error) { d.toastError(err) })
 	}
-	switch model.CatalogAction(plugin, installing) {
+	switch a.action {
 	case model.ActionInstalling:
-		kit.OperationProgress(c, tk, locales.PluginsActionInstallingShort(), op.CreatedAt)
+		kit.OperationProgress(tk, locales.PluginsActionInstallingShort(), a.created)
 	case model.ActionUpdate:
-		kit.Button(c, tk, locales.PluginsActionUpdate(plugin.Version), secondary).OnClick(install)
+		kit.Button(tk, locales.PluginsActionUpdate(plugin.Version), secondary).OnClick(install)
 	case model.ActionConfigure:
-		kit.Button(c, tk, locales.PluginsActionConfigure(), secondary).OnClick(func() { d.Open(SectionPlugins, plugin.ID) })
+		kit.Button(tk, locales.PluginsActionConfigure, secondary).OnClick(func() { d.Open(SectionPlugins, plugin.ID) })
 	case model.ActionIncompatible:
-		ui.Text(c, locales.PluginsActionIncompatible()).FontSize(metaSize).TextColor(tk.TextSecondary)
+		ui.Text(locales.PluginsActionIncompatible).Style(s.FontSize(metaSize), s.TextColor(tk.TextSecondary))
 	default:
 		secondary.Icon = "download"
-		kit.Button(c, tk, locales.PluginsActionInstall(), secondary).OnClick(install)
+		kit.Button(tk, locales.PluginsActionInstall, secondary).OnClick(install)
 	}
 }
 
-func (d *Page) marketSkeleton(c *ui.Context, tk theme.Tokens) {
-	ui.Grid(c).Columns(d.gridColumns()).GapX(gridGap).GapY(gridGap).MinWidth(0).Children(func() {
-		for i := range skeletonCards {
-			insetCard(c, tk).Key(i).Padding(cardPad+skeletonLineTop, cardPad, cardPad, cardPad).Gap(skeletonLineGap).Children(func() {
-				kit.SkeletonBar(c, tk, 0, skeletonFirstH).WidthPercent(skeletonFirstW)
-				kit.SkeletonBar(c, tk, 0, skeletonRestH)
-				kit.SkeletonBar(c, tk, 0, skeletonRestH).WidthPercent(skeletonLastW)
-			})
+func (d *Page) marketSkeleton(tk theme.Tokens) {
+	ui.Box().Style(s.Columns(d.gridTracks), s.GapX(gridGap), s.GapY(gridGap), s.MinWidth(0)).Children(func() {
+		for range skeletonCards {
+			skeletonCard(tk)
 		}
 	})
 }
 
-func insetCard(c *ui.Context, tk theme.Tokens) ui.Element {
-	return ui.Column(c).MinWidth(0).Radius(theme.RadiusInset).Border(cardBorder, tk.Border).Background(tk.Surface)
+func skeletonCard(tk theme.Tokens) {
+	insetCard(tk).Style(s.Padding(cardPad+skeletonLineTop, cardPad, cardPad, cardPad), s.Gap(skeletonLineGap)).Children(func() {
+		kit.SkeletonBar(tk, 0, skeletonFirstH).Style(s.Width(s.Percent(skeletonFirstW)))
+		kit.SkeletonBar(tk, 0, skeletonRestH)
+		kit.SkeletonBar(tk, 0, skeletonRestH).Style(s.Width(s.Percent(skeletonLastW)))
+	})
+}
+
+func insetCard(tk theme.Tokens) ui.Element {
+	return ui.Column().Style(s.MinWidth(0), s.Radius(theme.RadiusInset), s.BorderWidth(cardBorder), s.BorderColor(tk.Border), s.Background(tk.Surface))
 }

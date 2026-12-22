@@ -3,8 +3,10 @@ package settings
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -36,13 +38,26 @@ const (
 var qrPalette = color.Palette{color.White, color.Black}
 
 type setupState struct {
-	open    bool
+	open    *ui.Signal[bool]
 	plugin  string
 	session *store.SetupSession
-	reply   string
-	sending bool
+	reply   *ui.Signal[string]
+	sending *ui.Signal[bool]
 	qrURL   string
 	qr      *ui.Bitmap
+}
+
+func newSetupState() *setupState {
+	return &setupState{open: ui.NewSignal(false), reply: ui.NewSignal(""), sending: ui.NewSignal(false)}
+}
+
+func (st *setupState) reset(plugin string, open bool) {
+	st.plugin = plugin
+	st.session = nil
+	st.qrURL, st.qr = "", nil
+	st.reply.Set("")
+	st.sending.Set(false)
+	st.open.Set(open)
 }
 
 func (st *setupState) code(url string) *ui.Bitmap {
@@ -78,143 +93,195 @@ func qrImage(url string) (*image.Paletted, error) {
 }
 
 func (d *Page) startSetup(id string) {
-	d.setup = setupState{open: true, plugin: id}
+	d.setup.reset(id, true)
 	d.restartSetup()
 }
 
 func (d *Page) restartSetup() {
-	st := &d.setup
-	st.sending = false
+	st := d.setup
+	st.sending.Set(false)
 	st.session = d.s.Plugins().StartSetup(st.plugin, func(s *store.SetupSession) {
 		if s != st.session || !s.Done || !s.OK {
 			return
 		}
 		d.s.Toast(kit.Toast{Tone: kit.ToneSuccess, Title: locales.PluginsSetupSuccess()})
-		st.open = false
+		st.open.Set(false)
 	})
 }
 
 func (d *Page) syncSetup() {
-	st := &d.setup
+	st := d.setup
 	if st.session == nil {
 		return
 	}
-	if st.open && d.shown && d.section == SectionPlugins && d.pluginID == st.plugin {
+	if st.open.Peek() && d.shown && d.section == SectionPlugins && d.pluginID == st.plugin {
 		return
 	}
 	d.s.Plugins().CancelSetup(st.session)
-	d.setup = setupState{}
+	st.reset("", false)
 }
 
-func (d *Page) setupDialog(c *ui.Context, tk theme.Tokens, title string) {
-	st := &d.setup
-	s := st.session
-	if s == nil {
-		s = &store.SetupSession{}
+type setupView struct {
+	link         string
+	output       []string
+	starting     bool
+	active       bool
+	reconnecting bool
+	stopped      bool
+	stoppedBody  string
+}
+
+func (d *Page) setupView() setupView {
+	d.s.Track()
+	sess := d.setup.session
+	if sess == nil {
+		sess = &store.SetupSession{}
 	}
-	link := model.LatestLink(s.Lines)
-	output := model.LastOutputLines(s.Lines, setupVisibleLines)
-	failed := s.Done && !s.OK
-	startFailed := s.ID == "" && !s.Starting && s.Err != ""
-	stopped := startFailed || failed || s.Lost
+	failed := sess.Done && !sess.OK
+	startFailed := sess.ID == "" && !sess.Starting && sess.Err != ""
+	v := setupView{
+		link:         model.LatestLink(sess.Lines),
+		output:       model.LastOutputLines(sess.Lines, setupVisibleLines),
+		starting:     sess.Starting,
+		active:       sess.Active,
+		reconnecting: sess.Reconnecting,
+		stopped:      startFailed || failed || sess.Lost,
+	}
+	switch {
+	case startFailed:
+		v.stoppedBody = sess.Err
+	case failed:
+		v.stoppedBody = locales.PluginsSetupFailed(sess.Err)
+	case sess.Lost:
+		v.stoppedBody = locales.PluginsSetupLost()
+	}
+	return v
+}
+
+type codeView struct {
+	stopped bool
+	link    string
+}
+
+type outputLine struct {
+	index int
+	text  string
+	last  bool
+}
+
+func (d *Page) setupDialog(tk theme.Tokens, title string) {
+	st := d.setup
+	view := ui.NewMemoFunc(d.setupView, sameDeep)
+	active := func() bool { return view.Get().active }
 	send := func() {
-		text := strings.TrimSpace(st.reply)
+		text := strings.TrimSpace(st.reply.Peek())
 		session := st.session
-		if text == "" || session == nil || !session.Active || st.sending {
+		if text == "" || session == nil || !session.Active || st.sending.Peek() {
 			return
 		}
-		st.sending = true
+		st.sending.Set(true)
 		d.s.Plugins().SendSetupInput(session, text, func(err error) {
 			if st.session != session {
 				return
 			}
-			st.sending = false
+			st.sending.Set(false)
 			if err != nil {
 				d.toastError(err)
 				return
 			}
-			st.reply = ""
+			st.reply.Set("")
 		})
 	}
-	kit.Dialog(c, tk, &st.open, kit.DialogOpts{
+	kit.Dialog(tk, st.open, kit.DialogOpts{
 		Title:       title,
 		Description: locales.PluginsSetupScanHint(),
 		Footer: func() {
-			kit.Button(c, tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeMD}).OnClick(func() { st.open = false })
-			kit.Button(c, tk, locales.PluginsSetupAgain(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Icon: "refresh-cw", Loading: s.Starting}).
-				OnClick(d.restartSetup)
+			kit.Button(tk, locales.CommonCancel, kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeMD}).OnClick(func() { st.open.Set(false) })
+			kit.Button(tk, locales.PluginsSetupAgain, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Icon: "refresh-cw",
+				Loading: func() bool { return view.Get().starting }}).OnClick(d.restartSetup)
 		},
 	}, func() {
-		ui.Column(c).MinWidth(0).Gap(setupGap).Children(func() {
-			setupCode(c, tk, st, link, stopped)
-			if len(output) > 0 {
-				setupOutput(c, tk, output)
-			}
-			if s.Reconnecting {
-				ui.Row(c).AlignItems(ui.Center).Gap(setupStateGap).Role(ui.RoleStatus).Children(func() {
-					kit.Spinner(c, tk, setupReconnectIcon).TextColor(tk.TextSecondary)
-					kit.Shimmer(c, tk, locales.PluginsSetupReconnecting())
-				})
-			}
-			if stopped {
-				body := locales.PluginsSetupLost()
-				switch {
-				case startFailed:
-					body = s.Err
-				case failed:
-					body = locales.PluginsSetupFailed(s.Err)
+		ui.Column().Style(s.MinWidth(0), s.Gap(setupGap)).Children(func() {
+			setupCode(tk, st, func() codeView { v := view.Get(); return codeView{stopped: v.stopped, link: v.link} })
+			lines := ui.NewMemoFunc(func() []outputLine {
+				output := view.Get().output
+				out := make([]outputLine, len(output))
+				for i, line := range output {
+					out[i] = outputLine{index: i, text: line, last: i == len(output)-1}
 				}
-				kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsSetupStoppedTitle(), Body: body})
-			}
-			ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(setupReplyGap).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					kit.TextInput(c, tk, &st.reply, locales.PluginsSetupInputLabel(), locales.PluginsSetupInputPlaceholder()).
-						Disabled(!s.Active).OnSubmit(send)
+				return out
+			}, slices.Equal)
+			ui.Show(func() bool { return len(lines.Get()) > 0 }, func() { setupOutput(tk, lines) })
+			ui.Show(func() bool { return view.Get().reconnecting }, func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(setupStateGap)).Role(ui.RoleStatus).Children(func() {
+					kit.Spinner(tk, setupReconnectIcon).Style(s.TextColor(tk.TextSecondary))
+					kit.Shimmer(locales.PluginsSetupReconnecting())
 				})
-				blank := strings.TrimSpace(st.reply) == ""
-				kit.Button(c, tk, locales.PluginsSetupSend(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD,
-					Loading: st.sending, Disabled: !s.Active || blank}).OnClick(send)
+			})
+			stopped := func() notice {
+				v := view.Get()
+				return notice{shown: v.stopped, text: v.stoppedBody}
+			}
+			ui.DynamicOn(stopped, func(n notice) {
+				if n.shown {
+					kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsSetupStoppedTitle(), Body: n.text})
+				}
+			})
+			ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(setupReplyGap)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					kit.TextInput(tk, st.reply, locales.PluginsSetupInputLabel(), locales.PluginsSetupInputPlaceholder()).
+						OnSubmit(send).Disabled(kit.Not(active))
+				})
+				blank := func() bool { return strings.TrimSpace(st.reply.Get()) == "" }
+				kit.Button(tk, locales.PluginsSetupSend, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD,
+					Loading: st.sending.Get, Disabled: kit.Either(kit.Not(active), blank)}).OnClick(send)
 			})
 		})
 	})
 }
 
-func setupCode(c *ui.Context, tk theme.Tokens, st *setupState, link string, stopped bool) {
-	ui.Column(c).MinWidth(0).AlignItems(ui.Center).Gap(setupCodeGap).Padding(setupCodePadY, setupCodePadX).
-		Radius(theme.RadiusInset).Border(cardBorder, tk.BorderSubtle).Background(tk.SurfaceMuted).Children(func() {
-		ui.Box(c).Size(setupQRSize, setupQRSize).Center().Children(func() {
-			switch {
-			case stopped:
-				ui.Column(c).AlignItems(ui.Center).Gap(setupStateGap).TextColor(tk.TextSecondary).Children(func() {
-					ui.Icon(c, icons.Get("circle-slash")).Size(setupStoppedGlyph, setupStoppedGlyph)
-					ui.Text(c, locales.PluginsSetupStopped())
-				})
-			case link != "":
-				if bmp := st.code(link); bmp != nil {
-					kit.Tooltip(c, tk, ui.Image(c, bmp).Size(setupQRSize, setupQRSize).Label(link), link)
-				} else {
-					ui.Text(c, link).Font(theme.FontMono).FontSize(metaSize).TextAlign(ui.Center).Selectable()
+func setupCode(tk theme.Tokens, st *setupState, view func() codeView) {
+	ui.Column().Style(
+		s.MinWidth(0), s.Align(s.Center), s.Gap(setupCodeGap), s.Padding(setupCodePadY, setupCodePadX),
+		s.Radius(theme.RadiusInset), s.BorderWidth(cardBorder), s.BorderColor(tk.BorderSubtle), s.Background(tk.SurfaceMuted),
+	).Children(func() {
+		ui.Box().Style(s.Size(setupQRSize), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.DynamicOn(view, func(v codeView) {
+				switch {
+				case v.stopped:
+					ui.Column().Style(s.Align(s.Center), s.Gap(setupStateGap), s.TextColor(tk.TextSecondary)).Children(func() {
+						ui.Icon(icons.Get("circle-slash")).Style(s.Size(setupStoppedGlyph))
+						ui.Text(locales.PluginsSetupStopped)
+					})
+				case v.link != "":
+					if bmp := st.code(v.link); bmp != nil {
+						kit.Tooltip(tk, ui.Image(bmp).Style(s.Size(setupQRSize)).Label(v.link), v.link)
+					} else {
+						ui.Text(v.link).Style(s.Font(theme.FontMono), s.FontSize(metaSize), s.TextAlign(s.Center)).Selectable()
+					}
+				default:
+					ui.Row().Style(s.Align(s.Center), s.Gap(setupStateGap)).Role(ui.RoleStatus).Children(func() {
+						kit.Spinner(tk, setupWaitGlyph).Style(s.TextColor(tk.TextSecondary))
+						kit.Shimmer(locales.PluginsSetupWaiting())
+					})
 				}
-			default:
-				ui.Row(c).AlignItems(ui.Center).Gap(setupStateGap).Role(ui.RoleStatus).Children(func() {
-					kit.Spinner(c, tk, setupWaitGlyph).TextColor(tk.TextSecondary)
-					kit.Shimmer(c, tk, locales.PluginsSetupWaiting())
-				})
-			}
+			})
 		})
-		ui.Text(c, locales.PluginsSetupRefreshHint()).FontSize(metaSize).TextColor(tk.TextSecondary).TextAlign(ui.Center)
+		ui.Text(locales.PluginsSetupRefreshHint).Style(s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.TextAlign(s.Center))
 	})
 }
 
-func setupOutput(c *ui.Context, tk theme.Tokens, lines []string) {
-	ui.Column(c).MinWidth(0).Gap(setupOutputGap).Padding(setupOutputPadY, setupOutputPadX).Radius(theme.RadiusInset).
-		Border(cardBorder, tk.BorderSubtle).Background(tk.SurfaceMuted).Role(ui.RoleStatus).Label(locales.PluginsSetupOutput()).
-		Font(theme.FontMono).FontSize(metaSize).TextColor(tk.TextSecondary).Children(func() {
-		for i, line := range lines {
-			text := ui.Text(c, line).MinWidth(0)
-			if i == len(lines)-1 {
-				text.TextColor(tk.Foreground)
+func setupOutput(tk theme.Tokens, lines *ui.Memo[[]outputLine]) {
+	ui.Column().Style(
+		s.MinWidth(0), s.Gap(setupOutputGap), s.Padding(setupOutputPadY, setupOutputPadX), s.Radius(theme.RadiusInset),
+		s.BorderWidth(cardBorder), s.BorderColor(tk.BorderSubtle), s.Background(tk.SurfaceMuted),
+		s.Font(theme.FontMono), s.FontSize(metaSize), s.TextColor(tk.TextSecondary),
+	).Role(ui.RoleStatus).Label(locales.PluginsSetupOutput()).Children(func() {
+		ui.For(lines, func(l outputLine) int { return l.index }, func(l outputLine) {
+			text := ui.Text(l.text).Style(s.MinWidth(0))
+			if l.last {
+				text.Style(s.TextColor(tk.Foreground))
 			}
-		}
+		})
 	})
 }

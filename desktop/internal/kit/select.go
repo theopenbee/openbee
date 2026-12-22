@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -30,76 +31,77 @@ const (
 	selectItemRadiusCut = 4
 )
 
-func Select(c *ui.Context, tk theme.Tokens, value *string, label string, options []SelectOption, placeholder string) ui.Element {
+func Select[O ui.ListValue[SelectOption]](tk theme.Tokens, value *ui.Signal[string], label string, options O, placeholder string) ui.Element {
+	c := ui.Current()
 	if placeholder == "" {
 		placeholder = locales.ArcSelectPlaceholder()
 	}
-	shown, muted := placeholder, true
-	if *value != "" {
-		shown, muted = "", false
-		for _, o := range options {
-			if o.Value == *value {
-				shown = o.Text
-				break
-			}
-		}
-	}
-	sel := ui.SelectBase(c, value)
-	open := sel.Open()
-	t := sel.Trigger.Label(label).MinHeight(theme.ControlMD).PaddingX(selectPaddingX).Gap(selectGap).
-		Justify(ui.SpaceBetween).AlignItems(ui.Center).Radius(theme.RadiusControl).FontSize(bodyFontSize).TextColor(tk.Foreground)
-	bg, border := tk.Surface, tk.Border
-	if open || t.Hovered() || t.Pressed() || t.FocusVisible() {
-		bg, border = tk.SurfaceMuted, tk.BorderStrong
-	}
-	t.Background(t.AnimateColor("bg", bg, fast)).Border(1, t.AnimateColor("border", border, fast))
+	list := List[SelectOption](options)
+	sel := ui.SelectBase(value)
+	t := sel.Trigger.Label(label).Style(
+		s.MinHeight(theme.ControlMD), s.PaddingX(selectPaddingX), s.Gap(selectGap), s.Justify(s.SpaceBetween),
+		s.Align(s.Center), s.Radius(theme.RadiusControl), s.FontSize(bodyFontSize), s.TextColor(tk.Foreground),
+		s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
+		s.Hover(selectActive(tk)), s.Pressed(selectActive(tk)), s.FocusVisible(selectActive(tk)),
+		s.When(sel.Open, selectActive(tk)), fastColors,
+	)
 	t.Children(func() {
-		text := ui.Text(c, shown).SingleLine().Grow(1).MinWidth(0)
-		if muted {
-			text.TextColor(tk.TextMuted)
-		}
-		turn := float32(0)
-		if open {
-			turn = 180
-		}
-		chevron := ui.Icon(c, icons.Get("chevron-down")).Size(selectChevron, selectChevron).Shrink(0).TextColor(tk.TextMuted)
-		chevron.Rotate(chevron.AnimateTo("turn", turn, ui.Snappy))
+		ui.Text(func() string {
+			v := value.Get()
+			if v == "" {
+				return placeholder
+			}
+			for _, o := range list() {
+				if o.Value == v {
+					return o.Text
+				}
+			}
+			return ""
+		}).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.When(func() bool { return value.Get() == "" }, s.TextColor(tk.TextMuted)))
+		ui.Icon(icons.Get("chevron-down")).Style(
+			s.Width(selectChevron), s.Height(selectChevron), s.NoShrink(true), s.TextColor(tk.TextMuted),
+			s.When(sel.Open, s.Rotate(180)), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true}),
+		)
 	})
-	w, _ := c.Size()
 	popupRadius := theme.Concentric(theme.RadiusPanel, selectPopupPadding)
 	itemRadius := theme.Concentric(theme.RadiusControl, selectItemRadiusCut)
 	sel.Popup(func(panel ui.Element) {
-		floatingPanel(panel, tk, popupRadius).Margin(selectOffset, 0, 0, 0).Padding(selectPopupPadding).
-			MaxWidth(min(selectPopupMaxW, w-selectWindowEdge)).MaxHeight(selectPopupMaxH).Clip()
-		appear(panel, durationStandard, selectPopupRise, popoverScale)
-		ui.Scroll(c).Shrink(1).MinHeight(0).Children(func() {
-			ui.Column(c).PaddingY(selectViewportPadY).Children(func() {
-				for _, o := range options {
+		floatingPanel(panel, tk, popupRadius).Style(
+			s.Padding(selectPopupPadding), s.MaxWidth(func() float32 { return min(selectPopupMaxW, c.Size().Get().Width-selectWindowEdge) }),
+			s.MaxHeight(selectPopupMaxH), s.Overflow(s.Clip), appear(durationStandard, selectPopupRise, popoverScale),
+		)
+		ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Padding(selectViewportPadY, 0, selectViewportPadY, 0)).Children(func() {
+				ui.For(list, func(o SelectOption) SelectOption { return o }, func(o SelectOption) {
 					if o.Disabled {
-						ui.Row(c).MinHeight(selectItemHeight).Padding(0, selectItemPadEnd, 0, selectItemPadStart).AlignItems(ui.Center).
-							FontSize(bodyFontSize).TextColor(tk.TextMuted).Children(func() {
-							ui.Text(c, o.Text).SingleLine().MinWidth(0)
+						ui.Row().Style(s.MinHeight(selectItemHeight), s.Padding(0, selectItemPadEnd, 0, selectItemPadStart), s.Align(s.Center), s.FontSize(bodyFontSize), s.TextColor(tk.TextMuted)).Children(func() {
+							ui.Text(o.Text).Style(s.SingleLine(true), s.MinWidth(0))
 						})
-						continue
+						return
 					}
-					item := sel.Item(o.Value).MinHeight(selectItemHeight).Padding(0, selectItemPadEnd, 0, selectItemPadStart).
-						Radius(itemRadius).FontSize(bodyFontSize).TextColor(tk.Foreground)
-					item.Background(item.AnimateColor("bg", highlight(tk, item.Highlighted()), instant))
-					item.Children(func() {
-						ui.Text(c, o.Text).SingleLine().MinWidth(0)
-						if o.Value == *value {
-							ui.Icon(c, icons.Get("check")).Size(selectChevron, selectChevron).
-								Attach(ui.AnchorRight, ui.AnchorRight).Right(selectIndicatorEnd)
-						}
+					sel.Item(o.Value).Label(o.Text).Style(
+						s.MinHeight(selectItemHeight), s.Padding(0, selectItemPadEnd, 0, selectItemPadStart),
+						s.Radius(itemRadius), s.FontSize(bodyFontSize), s.TextColor(tk.Foreground),
+						s.Background(highlight(tk, false)), s.Focused(s.Background(highlight(tk, true))), instantColors,
+					).Children(func() {
+						ui.Text(o.Text).Style(s.SingleLine(true), s.MinWidth(0))
+						ui.Show(func() bool { return value.Get() == o.Value }, func() {
+							ui.Icon(icons.Get("check")).Style(s.Width(selectChevron), s.Height(selectChevron), s.Attach(
+								s.AnchorRight, s.AnchorRight), s.Right(selectIndicatorEnd))
+						})
 					})
-				}
+				})
 			})
 		})
-	})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: selectOffset})
 	return t
 }
 
-func highlight(tk theme.Tokens, on bool) ui.Color {
+func selectActive(tk theme.Tokens) s.Attr {
+	return s.Of(s.Background(tk.SurfaceMuted), s.BorderColor(tk.BorderStrong))
+}
+
+func highlight(tk theme.Tokens, on bool) s.Color {
 	if on {
 		return tk.SurfaceMuted
 	}

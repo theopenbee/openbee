@@ -1,10 +1,11 @@
 package chat
 
 import (
-	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -38,75 +39,119 @@ var skeletonBlocks = []struct {
 	{100.0 / 3, []float32{100 * 11 / 12.0, 100 * 2 / 3.0}},
 }
 
-func columnPad(c *ui.Context) float32 {
-	if w, _ := c.Size(); w >= theme.BreakComposer {
-		return columnPadWide
-	}
-	return columnPadNarrow
+type logState int
+
+const (
+	logMessages logState = iota
+	logLoading
+	logFailed
+	logIntro
+	logEmpty
+)
+
+type logItem struct {
+	model.Message
+	starts bool
 }
 
-func column(c *ui.Context, body func()) ui.Element {
-	pad := columnPad(c)
-	return ui.Column(c).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(theme.ChatColumnMax).PaddingX(pad).Children(body)
+func windowWidth() func() float32 {
+	size := ui.Current().Size()
+	return func() float32 { return size.Get().Width }
+}
+
+func columnPad() func() float32 {
+	width := windowWidth()
+	return func() float32 {
+		if width() >= theme.BreakComposer {
+			return columnPadWide
+		}
+		return columnPadNarrow
+	}
+}
+
+func column(body func()) ui.Element {
+	pad := columnPad()
+	return ui.Column().Style(style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(theme.ChatColumnMax), style.PaddingX(pad)).Children(body)
 	})
 }
 
-func (v *View) log(c *ui.Context, tk theme.Tokens, p pane) {
-	ch, cs := p.ch, p.cs
-	ch.Ensure()
-	msgs := ch.List.Msgs
-	cs.msgs = msgs
-	if len(msgs) > 0 {
-		v.messages(c, tk, p)
-		return
-	}
-	cs.list.ScrollToEnd()
+func sameMessages(a, b []model.Message) bool {
+	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
+}
+
+func (v *View) log(tk theme.Tokens, p pane) {
+	ch := p.ch
 	workers := v.s.Workers
-	switch {
-	case !ch.Loaded && ch.Err == nil || !workers.Loaded && workers.Err == nil:
-		logSkeleton(c, tk)
-	case !ch.Loaded:
-		logState(c, func() {
-			ui.Text(c, locales.CommonLoadError()).FontSize(bodySize).TextColor(tk.TextSecondary)
-			kit.Button(c, tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM}).OnClick(ch.Refresh)
-		})
-	case p.worker != nil:
-		logState(c, func() { workerIntro(c, tk, *p.worker, v.s.AvatarImage(p.worker.Avatar)) })
-	default:
-		logState(c, func() {
-			kit.EmptyState(c, tk, "", locales.ChatNoMessagesTitle(), locales.ChatNoMessagesDescription(), nil)
-		})
-	}
-}
-
-func logTop(c *ui.Context) float32 {
-	if w, _ := c.Size(); w >= theme.BreakTwoPane {
-		return logPadTopWide
-	}
-	return logPadTop
-}
-
-func logState(c *ui.Context, body func()) {
-	ui.Column(c).Grow(1).MinHeight(0).Clip().Padding(logTop(c), 0, logPadBottom, 0).Children(func() {
-		column(c, func() {
-			ui.Column(c).AlignItems(ui.Center).Gap(stateGap).Children(body)
-		}).Grow(1).Justify(ui.Center)
+	msgs := ui.NewMemoFunc(store.Get(v.s, func() []model.Message { return ch.List.Msgs }), sameMessages)
+	state := ui.NewMemo(store.Get(v.s, func() logState {
+		switch {
+		case len(ch.List.Msgs) > 0:
+			return logMessages
+		case !ch.Loaded && ch.Err == nil || !workers.Loaded && workers.Err == nil:
+			return logLoading
+		case !ch.Loaded:
+			return logFailed
+		case !p.bee():
+			return logIntro
+		}
+		return logEmpty
+	}))
+	ui.DynamicOn(state.Get, func(st logState) {
+		if st != logMessages {
+			p.cs.scroll = ui.NewScrollState()
+			p.cs.list = nil
+		}
+		switch st {
+		case logMessages:
+			v.messages(tk, p, msgs)
+		case logLoading:
+			logSkeleton(tk)
+		case logFailed:
+			logStatus(func() {
+				ui.Text(locales.CommonLoadError()).Style(style.FontSize(bodySize), style.TextColor(tk.TextSecondary))
+				kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM}).OnClick(ch.Refresh)
+			})
+		case logIntro:
+			logStatus(func() { v.workerIntro(tk, p.worker) })
+		default:
+			logStatus(func() {
+				kit.EmptyState(tk, "", locales.ChatNoMessagesTitle(), locales.ChatNoMessagesDescription(), nil)
+			})
+		}
 	})
 }
 
-func logSkeleton(c *ui.Context, tk theme.Tokens) {
-	ui.Column(c).Grow(1).MinHeight(0).Clip().Padding(logTop(c), 0, logPadBottom, 0).Children(func() {
-		column(c, func() {
-			ui.Column(c).Gap(skeletonGap).Children(func() {
+func logTop() func() float32 {
+	width := windowWidth()
+	return func() float32 {
+		if width() >= theme.BreakTwoPane {
+			return logPadTopWide
+		}
+		return logPadTop
+	}
+}
+
+func logStatus(body func()) {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip), style.PaddingTop(logTop()), style.PaddingBottom(logPadBottom)).Children(func() {
+		column(func() {
+			ui.Column().Style(style.Align(style.Center), style.Gap(stateGap)).Children(body)
+		}).Style(style.Grow(1), style.Justify(style.Center))
+	})
+}
+
+func logSkeleton(tk theme.Tokens) {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip), style.PaddingTop(logTop()), style.PaddingBottom(logPadBottom)).Children(func() {
+		column(func() {
+			ui.Column().Style(style.Gap(skeletonGap)).Children(func() {
 				for _, block := range skeletonBlocks {
-					ui.Row(c).Justify(ui.End).Children(func() {
-						kit.SkeletonBar(c, tk, 0, skeletonBubble).WidthPercent(block.bubble)
+					ui.Row().Style(style.Justify(style.End)).Children(func() {
+						kit.SkeletonBar(tk, 0, skeletonBubble).Style(style.Width(style.Percent(block.bubble)))
 					})
-					ui.Column(c).Gap(skeletonLineGap).Children(func() {
-						kit.SkeletonBar(c, tk, skeletonNameW, skeletonName)
+					ui.Column().Style(style.Gap(skeletonLineGap)).Children(func() {
+						kit.SkeletonBar(tk, skeletonNameW, skeletonName)
 						for _, line := range block.lines {
-							kit.SkeletonBar(c, tk, 0, skeletonLine).WidthPercent(line)
+							kit.SkeletonBar(tk, 0, skeletonLine).Style(style.Width(style.Percent(line)))
 						}
 					})
 				}
@@ -115,39 +160,63 @@ func logSkeleton(c *ui.Context, tk theme.Tokens) {
 	})
 }
 
-func (v *View) messages(c *ui.Context, tk theme.Tokens, p pane) {
-	ch, cs := p.ch, p.cs
-	area := v.loadMoreSpace(p)
-	rows := rowContext{pane: p, tk: tk, workers: v.s.WorkerMap(), now: c.Now(), lang: i18n.Locale()}
-	ui.List(c, &cs.list, len(cs.msgs), func(i int) {
-		if i == 0 && ch.List.HasMore {
-			v.loadMore(c, tk, p, area)
-		}
-		v.row(c, rows, i)
-	}).Grow(1).MinHeight(0).Padding(logTop(c)+area, 0, logPadBottom, 0).TrackScroll(&cs.scroll)
+type moreState struct {
+	hasMore, shown bool
+	y              float32
 }
 
-func (v *View) loadMoreSpace(p pane) float32 {
+func (v *View) messages(tk theme.Tokens, p pane, msgs *ui.Memo[[]model.Message]) {
 	ch, cs := p.ch, p.cs
-	if ch.List.HasMore {
-		cs.moreSpace = true
+	scroll := cs.scroll
+	items := ui.NewMemoFunc(func() []logItem {
+		ms := msgs.Get()
+		out := make([]logItem, len(ms))
+		for i := range ms {
+			out[i] = logItem{Message: ms[i], starts: model.StartsGroup(ms, i)}
+		}
+		return out
+	}, nil)
+	hasMore := ui.NewMemo(store.Get(v.s, func() bool { return ch.List.HasMore }))
+	failed := ui.NewMemo(store.Get(v.s, func() bool { return ch.OlderErr != nil && !ch.LoadingOlder }))
+	area := func() float32 {
+		if !cs.moreSpace.Get() {
+			return 0
+		}
+		return loadMoreHeight(failed.Get())
 	}
-	if !cs.moreSpace {
-		return 0
-	}
-	area := loadMoreHeight(ch.OlderErr != nil && !ch.LoadingOlder)
-	if ch.List.HasMore {
-		return area
-	}
-	switch {
-	case cs.list.AtEnd():
-	case cs.scroll.Y >= area:
-		cs.scroll.Y -= area
-	default:
-		return area
-	}
-	cs.moreSpace = false
-	return 0
+	var list *ui.ListElement[logItem, string]
+	ui.Watch(func() moreState {
+		st := moreState{hasMore: hasMore.Get(), shown: cs.moreSpace.Get()}
+		if !st.hasMore && st.shown {
+			st.y = scroll.Y()
+		}
+		return st
+	}, func(st, _ moreState) {
+		switch {
+		case st.hasMore:
+			cs.moreSpace.Set(true)
+			return
+		case !st.shown:
+			return
+		}
+		h := loadMoreHeight(failed.Peek())
+		switch {
+		case list != nil && list.AtEnd():
+		case st.y >= h:
+			scroll.ScrollTo(scroll.X(), st.y-h)
+		default:
+			return
+		}
+		cs.moreSpace.Set(false)
+	})
+	rows := rowContext{pane: p, tk: tk, msgs: msgs}
+	top := logTop()
+	list = ui.List(items, func(it logItem) string { return it.ID }, func(it logItem, r ui.ListRow) {
+		v.row(rows, it, r, func() bool { return hasMore.Get() && r.Index() == 0 }, area, failed)
+	}).FollowEnd().FollowAnimation(ui.Smooth).
+		Style(style.Grow(1), style.MinHeight(0), style.PaddingTop(func() float32 { return top() + area() }), style.PaddingBottom(logPadBottom))
+	list.TrackScroll(scroll)
+	cs.list = list
 }
 
 func loadMoreHeight(failed bool) float32 {
@@ -158,35 +227,39 @@ func loadMoreHeight(failed bool) float32 {
 	return h
 }
 
-func (v *View) loadMore(c *ui.Context, tk theme.Tokens, p pane, area float32) {
+func (v *View) loadMore(tk theme.Tokens, p pane, area func() float32, failed *ui.Memo[bool]) {
 	ch := p.ch
-	failed := ch.OlderErr != nil && !ch.LoadingOlder
-	ui.Column(c).Absolute().Top(-area).Left(0).Right(0).Height(area - loadMoreBelow).
-		AlignItems(ui.Center).Justify(ui.End).Gap(loadMoreGap).Children(func() {
-		if failed {
-			ui.Text(c, locales.ChatLoadMoreFailed()).FontSize(bodySize).TextColor(tk.Danger).Role(ui.RoleStatus)
-		}
-		label := locales.ChatLoadMore()
-		if ch.OlderErr != nil {
-			label = locales.CommonRetry()
-		}
-		kit.Button(c, tk, label, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Loading: ch.LoadingOlder}).
+	ui.Column().Style(style.Position(style.Absolute), style.Top(func() float32 { return -area() }), style.Left(0), style.Right(0),
+		style.Height(func() float32 { return area() - loadMoreBelow }), style.Align(style.Center), style.Justify(style.End), style.Gap(loadMoreGap)).Children(func() {
+		ui.Show(failed.Get, func() {
+			ui.Text(locales.ChatLoadMoreFailed()).Style(style.FontSize(bodySize), style.TextColor(tk.Danger)).Role(ui.RoleStatus)
+		})
+		label := store.Get(v.s, func() string {
+			if ch.OlderErr != nil {
+				return locales.CommonRetry()
+			}
+			return locales.ChatLoadMore()
+		})
+		kit.Button(tk, label, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Loading: store.Get(v.s, func() bool { return ch.LoadingOlder })}).
 			OnClick(ch.LoadOlder)
 	})
 }
 
-func (v *View) row(c *ui.Context, rc rowContext, i int) {
-	msgs := rc.cs.msgs
-	m := msgs[i]
-	column(c, func() {
-		if m.Kind == kindReset {
-			divider(c, rc.tk, m.TS, rc.now, rc.lang)
+func (v *View) row(rc rowContext, it logItem, r ui.ListRow, first func() bool, area func() float32, failed *ui.Memo[bool]) {
+	column(func() {
+		ui.Show(first, func() { v.loadMore(rc.tk, rc.pane, area, failed) })
+		if it.Kind == kindReset {
+			divider(rc.tk, it.TS)
 		} else {
-			v.message(c, rc, i)
+			v.message(rc, it)
 		}
-		if i+1 < len(msgs) {
-			ui.Box(c).Height(spaceBefore(msgs, i+1)).Shrink(0)
-		}
+		ui.Box().Style(style.NoShrink(true), style.Height(func() float32 {
+			ms, i := rc.msgs.Get(), r.Index()
+			if i+1 < len(ms) {
+				return spaceBefore(ms, i+1)
+			}
+			return 0
+		}))
 	})
 }
 

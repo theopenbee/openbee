@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -29,14 +30,14 @@ type ButtonOpts struct {
 	Variant  Variant
 	Size     Size
 	Icon     string
-	Loading  bool
-	Disabled bool
+	Loading  func() bool
+	Disabled func() bool
 	Inert    bool
 	Wrap     bool
 	Label    string
 	Shortcut string
 	Reserve  string
-	Input    func(ui.InputEvent) bool
+	Key      func(ui.KeyEvent) bool
 }
 
 const (
@@ -58,10 +59,15 @@ const (
 var (
 	easeStandard = ui.CubicBezier(0.22, 1, 0.36, 1)
 	fast         = ui.Animation{Duration: durationFast, Ease: easeStandard}
+	fastColors   = ui.Animate(&ui.Transition{Animation: fast, Colors: true})
+	fastControl  = ui.Animate(&ui.Transition{Animation: fast, Colors: true, Opacity: true, Shadow: true, Pose: true})
+	fastOpacity  = ui.Animate(&ui.Transition{Animation: fast, Opacity: true})
+	noShadow     = s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.Transparent})
+	fillParent   = s.Of(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Left(0))
 )
 
-func (s Size) height() float32 {
-	switch s {
+func (z Size) height() float32 {
+	switch z {
 	case SizeSM:
 		return theme.ControlSM
 	case SizeLG:
@@ -70,8 +76,8 @@ func (s Size) height() float32 {
 	return theme.ControlMD
 }
 
-func (s Size) paddingX() float32 {
-	switch s {
+func (z Size) paddingX() float32 {
+	switch z {
 	case SizeSM:
 		return 12
 	case SizeLG:
@@ -80,161 +86,163 @@ func (s Size) paddingX() float32 {
 	return 16
 }
 
-func (s Size) wrapPaddingY() float32 {
-	return (s.height()-bodyFontSize*theme.BodyLineHeight)/2 - buttonBorder
+func (z Size) wrapPaddingY() float32 {
+	return (z.height()-bodyFontSize*theme.BodyLineHeight)/2 - buttonBorder
 }
 
-type buttonLook struct {
-	bg, fg, border ui.Color
-	opacity        float32
-	shadow         bool
-}
-
-func lookOf(tk theme.Tokens, v Variant, hovered, pressed bool) buttonLook {
-	active := hovered || pressed
+func variantStyle(tk theme.Tokens, v Variant, squeeze float32) s.Attr {
+	press := s.Scale(squeeze)
 	switch v {
 	case Secondary:
-		l := buttonLook{bg: tk.Surface, fg: tk.Foreground, border: tk.Border, opacity: 1, shadow: hovered && !pressed}
-		if active {
-			l.bg = tk.SurfaceMuted
-		}
-		return l
+		return s.Of(
+			s.Background(tk.Surface), s.TextColor(tk.Foreground), s.BorderColor(tk.Border),
+			s.Hover(s.Background(tk.SurfaceMuted), theme.Resting.Constant()),
+			s.Pressed(s.Background(tk.SurfaceMuted), noShadow, press),
+		)
 	case Ghost:
-		l := buttonLook{bg: tk.SurfaceMuted.Alpha(0), fg: tk.TextSecondary, border: ui.Transparent, opacity: 1}
-		if active {
-			l.bg, l.fg = tk.SurfaceMuted, tk.Foreground
-		}
-		return l
+		return s.Of(
+			s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary), s.BorderColor(s.Transparent),
+			s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+			s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), press),
+		)
 	case Danger:
-		l := buttonLook{bg: tk.Surface, fg: tk.Danger, border: tk.Border, opacity: 1}
-		if active {
-			l.bg, l.border = tk.SurfaceMuted, tk.Danger
-		}
-		return l
+		return s.Of(
+			s.Background(tk.Surface), s.TextColor(tk.Danger), s.BorderColor(tk.Border),
+			s.Hover(s.Background(tk.SurfaceMuted), s.BorderColor(tk.Danger)),
+			s.Pressed(s.Background(tk.SurfaceMuted), s.BorderColor(tk.Danger), press),
+		)
 	}
-	l := buttonLook{bg: tk.Foreground, fg: tk.Background, border: tk.Foreground.Alpha(0), opacity: 1}
-	switch {
-	case pressed:
-		l.opacity = primaryPress
-	case hovered:
-		l.opacity, l.shadow = primaryHover, true
-	}
-	return l
+	return s.Of(
+		s.Background(tk.Foreground), s.TextColor(tk.Background), s.BorderColor(tk.Foreground.Alpha(0)),
+		s.Hover(s.Opacity(primaryHover), theme.Resting.Constant()),
+		s.Pressed(s.Opacity(primaryPress), noShadow, press),
+	)
 }
 
-func Button(c *ui.Context, tk theme.Tokens, text string, o ButtonOpts) ui.Element {
-	label := o.Label
-	if label == "" {
-		label = text
+func Button[T ui.StringValue](tk theme.Tokens, text T, o ButtonOpts) ui.Element {
+	empty := false
+	if t, ok := Static(text); ok {
+		empty = t == ""
 	}
-	b := button(c, tk, o, label, pressScale, func() {
+	var b ui.Element
+	content := func() {
 		if o.Icon != "" {
-			ui.Icon(c, icons.Get(o.Icon)).Size(buttonIconSize, buttonIconSize).Shrink(0)
+			ui.Icon(icons.Get(o.Icon)).Style(s.Width(buttonIconSize), s.Height(buttonIconSize), s.NoShrink(true))
 		}
-		if text == "" {
+		if empty {
 			return
 		}
 		switch {
 		case o.Wrap:
-			ui.Text(c, text).MinWidth(0)
+			ui.Text(text).Style(s.MinWidth(0))
 		case o.Reserve != "":
-			ui.Text(c, text).SingleLine().MinWidth(max(textWidth(c, text), textWidth(c, o.Reserve)))
+			read := Str(text)
+			reserve := textWidth(o.Reserve)
+			ui.Text(text).Style(s.SingleLine(true), s.MinWidth(func() float32 { return max(textWidth(read()), reserve) }))
 		default:
-			ui.Text(c, text).SingleLine()
+			ui.Text(text).Style(s.SingleLine(true))
 		}
-	})
-	if o.Wrap {
-		b.PaddingY(o.Size.wrapPaddingY())
 	}
-	return b.PaddingX(o.Size.paddingX())
+	if o.Label != "" {
+		b = button(tk, o, o.Label, pressScale, content)
+	} else {
+		b = button(tk, o, text, pressScale, content)
+	}
+	if o.Wrap {
+		b.Style(s.PaddingY(o.Size.wrapPaddingY()))
+	}
+	return b.Style(s.PaddingX(o.Size.paddingX()))
 }
 
-func IconButton(c *ui.Context, tk theme.Tokens, icon, label string, o ButtonOpts) ui.Element {
+func IconButton(tk theme.Tokens, icon, label string, o ButtonOpts) ui.Element {
 	h := o.Size.height()
-	b := button(c, tk, o, label, iconPressScale, func() {
-		ui.Icon(c, icons.Get(icon)).Size(iconButtonGlyph, iconButtonGlyph)
+	b := button(tk, o, label, iconPressScale, func() {
+		ui.Icon(icons.Get(icon)).Style(s.Width(iconButtonGlyph), s.Height(iconButtonGlyph))
 	})
 	tip := label
 	if o.Shortcut != "" {
 		tip += " " + o.Shortcut
 	}
-	return Tooltip(c, tk, b.Size(h, h), tip)
+	return Tooltip(tk, b.Style(s.Width(h), s.Height(h)), tip)
 }
 
-func button(c *ui.Context, tk theme.Tokens, o ButtonOpts, label string, squeeze float32, content func()) ui.Element {
-	b := ui.ButtonBase(c).Label(label).Disabled(o.Disabled).MinHeight(o.Size.height()).Gap(buttonGap).
-		Radius(theme.RadiusControl).FontSize(bodyFontSize).FontWeight(mediumWeight)
-	blocked := o.Loading || o.Inert
-	if blocked || o.Input != nil {
-		b.HandleInput(func(ev ui.InputEvent) bool {
-			if o.Input != nil && o.Input(ev) {
+func button[L ui.StringValue](tk theme.Tokens, o ButtonOpts, label L, squeeze float32, content func()) ui.Element {
+	b := ui.ButtonBase().Label(label).Style(
+		s.MinHeight(o.Size.height()), s.Gap(buttonGap), s.Radius(theme.RadiusControl), s.FontSize(bodyFontSize),
+		s.FontWeight(s.Weight(mediumWeight)), s.BorderWidth(buttonBorder),
+		variantStyle(tk, o.Variant, squeeze), fastControl,
+	)
+	if o.Disabled != nil {
+		b.Disabled(o.Disabled)
+	}
+	blocked := func() bool { return o.Inert || isOn(o.Loading) }
+	if o.Inert || o.Loading != nil {
+		b.Style(s.When(blocked, s.Hover(), s.Pressed()))
+	}
+	if o.Inert || o.Loading != nil || o.Key != nil {
+		swallow := func(ev ui.KeyEvent) bool {
+			if o.Key != nil && o.Key(ev) {
 				return true
 			}
-			return blocked && swallowActivation(ev)
-		})
+			return blocked() && activation(ev)
+		}
+		b.OnKey(swallow).OnKeyUp(func(ev ui.KeyEvent) bool { return blocked() && activation(ev) })
 	}
-	interactive := !blocked && !o.Disabled
-	hovered := interactive && b.Hovered()
-	pressed := interactive && b.Pressed()
-	look := lookOf(tk, o.Variant, hovered, pressed)
-	b.Background(b.AnimateColor("bg", look.bg, fast)).
-		Border(buttonBorder, b.AnimateColor("border", look.border, fast)).
-		TextColor(b.AnimateColor("fg", look.fg, fast)).
-		Opacity(b.AnimateTo("opacity", look.opacity, fast))
-	if look.shadow {
-		theme.WithShadow(b, tk.ShadowResting)
-	}
-	scale := float32(1)
-	if pressed {
-		scale = squeeze
-	}
-	scale = b.AnimateTo("press", scale, ui.Snappy)
-	b.Scale(scale, scale)
-	labelOpacity := float32(1)
-	if o.Loading {
-		labelOpacity = 0
-	}
-	labelOpacity = b.AnimateTo("label", labelOpacity, fast)
 	return b.Children(func() {
-		row := ui.Row(c).Gap(buttonGap).Center().Opacity(labelOpacity)
+		row := ui.Row().Style(s.Gap(buttonGap), s.Align(s.Center), s.Justify(s.Center))
+		if o.Loading != nil {
+			row.Style(s.Opacity(func() float32 {
+				if o.Loading() {
+					return 0
+				}
+				return 1
+			}), fastOpacity)
+		}
 		if o.Wrap {
-			row.MinWidth(0)
+			row.Style(s.MinWidth(0))
 		}
 		row.Children(content)
-		if o.Loading {
-			spin(c, buttonIconSize, buttonSpinPeriod).Attach(ui.AnchorCenter, ui.AnchorCenter)
+		if o.Loading != nil {
+			ui.Show(o.Loading, func() {
+				spin(buttonIconSize, buttonSpinPeriod).Style(s.Attach(s.AnchorCenter, s.AnchorCenter))
+			})
 		}
-		if blocked {
-			ui.ButtonBase(c).Disabled(true).Role(ui.RoleNone).Absolute().Top(0).Right(0).Bottom(0).Left(0)
+		if o.Inert {
+			shield(b)
+		} else if o.Loading != nil {
+			ui.Show(o.Loading, func() { shield(b) })
 		}
 	})
 }
 
-func swallowActivation(ev ui.InputEvent) bool {
-	return (ev.Kind == ui.InputKeyDown || ev.Kind == ui.InputKeyUp) && ev.Mods == 0 &&
-		(ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace)
+func shield(b ui.Element) {
+	ui.Box().Role(ui.RoleNone).Style(fillParent).OnPress(func(down bool) {
+		if down {
+			b.Focus()
+		}
+	})
 }
 
-func quietButton(c *ui.Context, tk theme.Tokens, icon, label string, box, glyph, radius float32, on bool) ui.Element {
-	return quiet(c, tk, ui.ButtonBase(c), icon, label, box, glyph, radius, on)
+func activation(ev ui.KeyEvent) bool {
+	return ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace)
 }
 
-func quiet(c *ui.Context, tk theme.Tokens, b ui.Element, icon, label string, box, glyph, radius float32, on bool) ui.Element {
-	b.Label(label).Size(box, box).Radius(radius)
-	hovered, pressed := b.Hovered(), b.Pressed()
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextMuted
-	if hovered || pressed {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	} else if on {
-		fg = tk.Foreground
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).TextColor(b.AnimateColor("fg", fg, fast))
-	scale := float32(1)
-	if pressed {
-		scale = iconPressScale
-	}
-	scale = b.AnimateTo("press", scale, ui.Snappy)
-	return b.Scale(scale, scale).Children(func() {
-		ui.Icon(c, icons.Get(icon)).Size(glyph, glyph)
+func quietButton(tk theme.Tokens, icon, label string, box, glyph, radius float32) ui.Element {
+	return quiet(tk, ui.ButtonBase(), icon, label, box, glyph, radius)
+}
+
+func quietStyle(tk theme.Tokens, box, radius float32) s.Attr {
+	return s.Of(
+		s.Width(box), s.Height(box), s.Radius(radius),
+		s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextMuted),
+		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), s.Scale(iconPressScale)),
+		fastControl,
+	)
+}
+
+func quiet[L ui.StringValue](tk theme.Tokens, b ui.Element, icon string, label L, box, glyph, radius float32) ui.Element {
+	return b.Label(label).Style(quietStyle(tk, box, radius)).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(s.Width(glyph), s.Height(glyph))
 	})
 }

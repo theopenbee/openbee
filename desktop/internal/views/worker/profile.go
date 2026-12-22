@@ -1,12 +1,14 @@
 package worker
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -38,87 +40,105 @@ const (
 	largeBlockH    = 160
 )
 
-func (p *Panel) header(c *ui.Context, tk theme.Tokens, st *panelState, w api.Worker) {
-	ui.Column(c).MinWidth(0).Gap(headerGap).Children(func() {
-		ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(headerGap).Children(func() {
-			kit.WorkerAvatar(c, tk, w.ID, w.Name, w.Status, p.s.AvatarImage(w.Avatar), kit.AvatarLG, true)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(identityGap).Children(func() {
-				ui.Text(c, w.Name).FontSize(nameSize).FontWeight(mediumWeight).SingleLine().MaxWidthPercent(100).
-					Role(ui.RoleHeading).Level(3)
-				if engine, modelName := p.s.ProfileEngine(w); engine != "" {
-					info := model.FindEngine(p.s.EnabledEngines(), engine)
-					engineLine(c, tk, info.Icon, model.EngineLabel(l10n.EngineName(info), modelName))
-				}
-			})
-		})
-		description := w.Description
-		if description == "" {
-			description = locales.CommonNoDescription()
-		}
-		ui.Text(c, description).TextColor(tk.TextSecondary)
-		ui.Row(c).Wrap().AlignItems(ui.Center).Gap(buttonsGap).Children(func() {
-			kit.Button(c, tk, locales.WorkerDetailEditInfo(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil", Disabled: st.editing}).
-				OnClick(func() { st.editing = true })
-			p.moreMenu(c, tk, st, w)
-		})
-	})
+type engineBadge struct {
+	icon, label string
 }
 
-func engineLine(c *ui.Context, tk theme.Tokens, icon, name string) {
-	ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(engineGap).TextColor(tk.TextSecondary).Children(func() {
-		ui.Icon(c, icons.Engine(icon)).Size(engineGlyph, engineGlyph).Shrink(0)
-		ui.Text(c, name).SingleLine().MinWidth(0)
-	})
-}
-
-func (p *Panel) moreMenu(c *ui.Context, tk theme.Tokens, st *panelState, w api.Worker) {
-	b := ui.ButtonBase(c).Label(locales.WorkersRowActions(w.Name)).Role(ui.RoleMenuButton).Expanded(st.menuOpen).
-		Size(theme.ControlSM, theme.ControlSM).Center().Radius(theme.RadiusControl)
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextSecondary
-	if b.Hovered() || b.Pressed() {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	} else if st.menuOpen {
-		bg = tk.SurfaceMuted
+func (p *Panel) profileEngine(w api.Worker) engineBadge {
+	installed := p.installed()
+	engine, modelName := model.ProfileEngine(w, p.systemEngine(), model.EngineIDs(installed), p.defaultModels())
+	if engine == "" {
+		return engineBadge{}
 	}
-	b.Background(b.AnimateColor("bg", bg, fast)).TextColor(b.AnimateColor("fg", fg, fast)).
-		OnClick(func() { st.menuOpen = !st.menuOpen }).Children(func() {
-		ui.Icon(c, icons.Get("ellipsis")).Size(menuGlyph, menuGlyph)
-	})
-	kit.Popover(c, tk, b, &st.menuOpen, menuWidth, func() {
-		ui.Column(c).FocusGroup(ui.Vertical).Role(ui.RoleMenu).Children(func() {
-			item := ui.ButtonBase(c).Label(locales.WorkersDeleteWorker()).Role(ui.RoleMenuItem).MinHeight(menuItemHeight).
-				PaddingX(menuItemPadX).Gap(menuItemGap).AlignItems(ui.Center).Justify(ui.Start).
-				Radius(theme.Concentric(theme.RadiusPanel, menuItemInset)).TextColor(tk.Danger)
-			tint := tk.SurfaceRaised.Mix(tk.Danger, dangerTint)
-			bg := tint.Alpha(0)
-			if item.Hovered() || item.Pressed() || item.FocusVisible() {
-				bg = tint
+	info := model.FindEngine(installed, engine)
+	return engineBadge{icon: info.Icon, label: model.EngineLabel(l10n.EngineName(info), modelName)}
+}
+
+func (p *Panel) header(tk theme.Tokens, st *panelState, w func() api.Worker) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(headerGap)).Children(func() {
+		ui.Row().Style(style.MinWidth(0), style.Align(style.Center), style.Gap(headerGap)).Children(func() {
+			kit.WorkerAvatar(tk, func() kit.AvatarData {
+				x := w()
+				return kit.AvatarData{ID: x.ID, Name: x.Name, Status: x.Status, Image: p.s.AvatarImage(x.Avatar)}
+			}, kit.AvatarLG, true)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(identityGap)).Children(func() {
+				ui.Text(func() string { return w().Name }).Style(style.FontSize(nameSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MaxWidth(style.Percent(100))).
+					Role(ui.RoleHeading).Level(3)
+				ui.DynamicOn(store.Get(p.s, func() engineBadge { return p.profileEngine(w()) }), func(b engineBadge) {
+					if b.label != "" {
+						engineLine(tk, b.icon, b.label)
+					}
+				})
+			})
+		})
+		ui.Text(func() string {
+			if description := w().Description; description != "" {
+				return description
 			}
-			item.Background(item.AnimateColor("bg", bg, fast)).FocusRing(false).OnClick(func() {
-				st.menuOpen = false
-				st.del.show(w)
+			return locales.CommonNoDescription()
+		}).Style(style.TextColor(tk.TextSecondary))
+		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(buttonsGap)).Children(func() {
+			kit.Button(tk, locales.WorkerDetailEditInfo(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil", Disabled: st.editing.Get}).
+				OnClick(func() { st.editing.Set(true) })
+			p.moreMenu(tk, st, w)
+		})
+	})
+}
+
+func engineLine(tk theme.Tokens, icon, name string) {
+	ui.Row().Style(style.MinWidth(0), style.Align(style.Center), style.Gap(engineGap), style.TextColor(tk.TextSecondary)).Children(func() {
+		ui.Icon(icons.Engine(icon)).Style(style.Width(engineGlyph), style.Height(engineGlyph), style.NoShrink(true))
+		ui.Text(name).Style(style.SingleLine(true), style.MinWidth(0))
+	})
+}
+
+func (p *Panel) moreMenu(tk theme.Tokens, st *panelState, w func() api.Worker) {
+	b := ui.ButtonBase().Label(func() string { return locales.WorkersRowActions(w().Name) }).Role(ui.RoleMenuButton).Expanded(st.menuOpen).
+		Style(
+			style.Width(theme.ControlSM), style.Height(theme.ControlSM), style.Align(style.Center), style.Justify(style.Center), style.Radius(theme.RadiusControl),
+			style.Background(tk.SurfaceMuted.Alpha(0)), style.TextColor(tk.TextSecondary),
+			style.When(st.menuOpen, style.Background(tk.SurfaceMuted)),
+			style.Hover(style.Background(tk.SurfaceMuted), style.TextColor(tk.Foreground)),
+			style.Pressed(style.Background(tk.SurfaceMuted), style.TextColor(tk.Foreground)),
+			fastColors,
+		)
+	b.OnClick(func() { st.menuOpen.Set(!st.menuOpen.Peek()) }).Children(func() {
+		ui.Icon(icons.Get("ellipsis")).Style(style.Width(menuGlyph), style.Height(menuGlyph))
+	})
+	tint := tk.SurfaceRaised.Mix(tk.Danger, dangerTint)
+	kit.Popover(tk, b, st.menuOpen, menuWidth, func() {
+		ui.Column().FocusGroup(ui.Vertical).Role(ui.RoleMenu).Children(func() {
+			item := ui.ButtonBase().Label(locales.WorkersDeleteWorker()).Role(ui.RoleMenuItem).Style(
+				style.MinHeight(menuItemHeight), style.Padding(0, menuItemPadX, 0, menuItemPadX), style.Gap(menuItemGap), style.Align(style.Center), style.Justify(style.Start),
+				style.Radius(theme.Concentric(theme.RadiusPanel, menuItemInset)), style.TextColor(tk.Danger),
+				style.Background(tint.Alpha(0)), style.Hover(style.Background(tint)), style.Pressed(style.Background(tint)), style.FocusVisible(style.Background(tint)),
+				fastColors,
+			)
+			item.FocusRing(false).OnClick(func() {
+				st.menuOpen.Set(false)
+				st.del.show(w())
 			}).Children(func() {
-				ui.Icon(c, icons.Get("trash-2")).Size(menuGlyph, menuGlyph).Shrink(0)
-				ui.Text(c, locales.WorkersDeleteWorker()).SingleLine()
+				ui.Icon(icons.Get("trash-2")).Style(style.Width(menuGlyph), style.Height(menuGlyph), style.NoShrink(true))
+				ui.Text(locales.WorkersDeleteWorker()).Style(style.SingleLine(true))
 			})
 		})
 	})
 }
 
-func skeleton(c *ui.Context, tk theme.Tokens) {
-	ui.Column(c).MinWidth(0).Gap(sectionGap).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(headerGap).Children(func() {
-			kit.SkeletonCircle(c, tk, skeletonFace)
-			ui.Column(c).Grow(1).Gap(skeletonGap).Children(func() {
-				kit.SkeletonBar(c, tk, nameBarW, nameBarH)
-				kit.SkeletonBar(c, tk, engineBarW, engineBarH)
+func skeleton(tk theme.Tokens) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(sectionGap)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(headerGap)).Children(func() {
+			kit.SkeletonCircle(tk, skeletonFace)
+			ui.Column().Style(style.Grow(1), style.Gap(skeletonGap)).Children(func() {
+				kit.SkeletonBar(tk, nameBarW, nameBarH)
+				kit.SkeletonBar(tk, engineBarW, engineBarH)
 			})
 		})
-		kit.SkeletonBar(c, tk, 0, lineBarH)
-		kit.SkeletonBar(c, tk, controlBarW, controlBarH)
-		ui.Column(c).Gap(skeletonBlocks).Children(func() {
-			kit.SkeletonBar(c, tk, 0, smallBlockH).Radius(theme.RadiusInset)
-			kit.SkeletonBar(c, tk, 0, largeBlockH).Radius(theme.RadiusInset)
+		kit.SkeletonBar(tk, 0, lineBarH)
+		kit.SkeletonBar(tk, controlBarW, controlBarH)
+		ui.Column().Style(style.Gap(skeletonBlocks)).Children(func() {
+			kit.SkeletonBar(tk, 0, smallBlockH).Style(style.Radius(theme.RadiusInset))
+			kit.SkeletonBar(tk, 0, largeBlockH).Style(style.Radius(theme.RadiusInset))
 		})
 	})
 }

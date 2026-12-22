@@ -11,8 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
+	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
 
 const (
@@ -57,16 +59,15 @@ func run(svgPath, outPath string, size int, tile bool) error {
 func render(mark *ui.SVG, size int, tile bool) image.Image {
 	s := float32(size)
 	if !tile {
-		return icons.RenderTransparent(size, func(c *ui.Context) {
-			ui.Image(c, mark).Size(s, s)
+		return icons.RenderTransparent(size, func() {
+			ui.Image(mark).Style(style.Width(s), style.Height(s))
 		})
 	}
-	white := ui.Color{R: 255, G: 255, B: 255, A: 255}
 	corner := s * cornerRatio
-	img := ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Center().Children(func() {
-			ui.Box(c).Size(s, s).Center().Background(white).Radius(corner).Children(func() {
-				ui.Image(c, mark).Size(s*markFraction, s*markFraction)
+	img := ui.Render(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(s), style.Height(s), style.Align(style.Center), style.Justify(style.Center), style.Background(theme.White), style.Radius(corner)).Children(func() {
+				ui.Image(mark).Style(style.Width(s*markFraction), style.Height(s*markFraction))
 			})
 		})
 	}, size, size, 1)

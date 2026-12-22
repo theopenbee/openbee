@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -31,7 +32,18 @@ const (
 func (f *fixture) openPhoto() {
 	f.t.Helper()
 	f.click(locales.ChatViewImage(photoName))
+	f.awaitPhoto()
 	f.wantShown(locales.ChatCloseImage(), "100%")
+}
+
+func (f *fixture) awaitPhoto() {
+	f.t.Helper()
+	deadline := time.Now().Add(imageTimeout)
+	for !f.shows("100%") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+		f.Settle()
+		f.T.Frame()
+	}
 }
 
 func photoColor(x, y int) color.RGBA {
@@ -89,7 +101,7 @@ func TestLightboxPinchZoomsAroundThePointer(t *testing.T) {
 	f := photoChat(t)
 	f.openPhoto()
 	px, py := float32(stageX+probeX), float32(stageMiddle+probeY)
-	f.T.Pinch(px, py, 8)
+	f.T.Pinch(ui.Point{X: px, Y: py}, 8)
 	f.settleMotion()
 	f.wantShown("800%")
 	f.wantPixel(int(px), int(py), photoColor(photoW/2+probeX, photoH/2+probeY), "under the pointer")
@@ -100,24 +112,24 @@ func TestLightboxCtrlWheelZooms(t *testing.T) {
 	f := photoChat(t)
 	f.openPhoto()
 	px, py := float32(stageX), float32(stageMiddle-barHeight)
-	f.T.Wheel(stageX, stageMiddle, 0, wheelNotchDY)
+	f.T.Wheel(ui.Point{X: stageX, Y: stageMiddle}, 0, wheelNotchDY, false, 0)
 	f.settleMotion()
 	f.wantShown("100%")
 
 	for _, mods := range []ui.Modifiers{ui.Ctrl, ui.Super} {
-		if !f.view.LightboxInput(ui.InputEvent{Kind: ui.InputScroll, Mods: mods, X: px, Y: py, DY: -wheelNotchDY}) {
+		if !f.view.LightboxScroll(ui.ScrollEvent{Mods: mods, X: px, Y: py, DY: -wheelNotchDY}) {
 			t.Fatalf("a wheel notch with %v was not taken", mods)
 		}
 		f.settleMotion()
 		f.wantShown("125%")
-		f.view.LightboxInput(ui.InputEvent{Kind: ui.InputScroll, Mods: mods, X: px, Y: py, DY: wheelNotchDY})
+		f.view.LightboxScroll(ui.ScrollEvent{Mods: mods, X: px, Y: py, DY: wheelNotchDY})
 		f.settleMotion()
 		f.wantShown("100%")
 	}
-	if f.view.LightboxInput(ui.InputEvent{Kind: ui.InputScroll, X: px, Y: py, DY: wheelNotchDY}) {
+	if f.view.LightboxScroll(ui.ScrollEvent{X: px, Y: py, DY: wheelNotchDY}) {
 		t.Fatal("a plain wheel notch was taken, want it to scroll")
 	}
-	f.view.LightboxInput(ui.InputEvent{Kind: ui.InputScroll, Mods: ui.Ctrl, X: px, Y: py, DY: -10, Precise: true})
+	f.view.LightboxScroll(ui.ScrollEvent{Mods: ui.Ctrl, X: px, Y: py, DY: -10, Precise: true})
 	f.settleMotion()
 	f.wantShown("111%")
 }
@@ -125,30 +137,30 @@ func TestLightboxCtrlWheelZooms(t *testing.T) {
 func TestLightboxDragPansTheZoomedPhoto(t *testing.T) {
 	f := photoChat(t)
 	f.openPhoto()
-	f.T.Pinch(stageX, stageMiddle, 4)
+	f.T.Pinch(ui.Point{X: stageX, Y: stageMiddle}, 4)
 	f.settleMotion()
 	f.wantShown("400%")
-	f.T.Move(stageX, stageMiddle)
+	f.T.MoveTo(ui.Point{X: stageX, Y: stageMiddle})
 	f.T.Frame()
-	if got := f.T.Cursor(); got != ui.CursorGrab {
+	if got := f.T.Cursor(); got != s.CursorGrab {
 		t.Fatalf("cursor over the zoomed photo = %v, want grab", got)
 	}
 	want := f.pixel(stageX+dragX, stageMiddle+dragY)
-	f.T.Press(stageX, stageMiddle)
-	f.T.Move(stageX-dragX/2, stageMiddle-dragY/2)
-	f.T.Move(stageX-dragX, stageMiddle-dragY)
+	f.T.Press(ui.Point{X: stageX, Y: stageMiddle}, 0)
+	f.T.MoveTo(ui.Point{X: stageX - dragX/2, Y: stageMiddle - dragY/2})
+	f.T.MoveTo(ui.Point{X: stageX - dragX, Y: stageMiddle - dragY})
 	f.T.Frame()
-	if got := f.T.Cursor(); got != ui.CursorGrabbing {
+	if got := f.T.Cursor(); got != s.CursorGrabbing {
 		t.Fatalf("cursor while dragging = %v, want grabbing", got)
 	}
-	f.T.Release(stageX-dragX, stageMiddle-dragY)
+	f.T.Release(ui.Point{X: stageX - dragX, Y: stageMiddle - dragY})
 	f.settleMotion()
 	if !f.lightboxShown() {
 		t.Fatal("dragging closed the lightbox")
 	}
 	f.wantPixel(stageX, stageMiddle, want, "after the drag")
 
-	f.T.ClickAt(stageX, stageMiddle)
+	f.T.ClickAt(ui.Point{X: stageX, Y: stageMiddle})
 	f.settleMotion()
 	if !f.lightboxShown() {
 		t.Fatal("a click on the zoomed photo closed the lightbox")
@@ -158,12 +170,12 @@ func TestLightboxDragPansTheZoomedPhoto(t *testing.T) {
 func TestLightboxDoubleClickToggles(t *testing.T) {
 	f := photoChat(t)
 	f.openPhoto()
-	f.T.ClickAt(stageX, stageMiddle)
-	f.T.ClickAt(stageX, stageMiddle)
+	f.T.ClickAt(ui.Point{X: stageX, Y: stageMiddle})
+	f.T.ClickCount(ui.Point{X: stageX, Y: stageMiddle}, 2)
 	f.settleMotion()
 	f.wantShown("200%")
-	f.T.ClickAt(stageX, stageMiddle)
-	f.T.ClickAt(stageX, stageMiddle)
+	f.T.ClickAt(ui.Point{X: stageX, Y: stageMiddle})
+	f.T.ClickCount(ui.Point{X: stageX, Y: stageMiddle}, 2)
 	f.settleMotion()
 	f.wantShown("100%")
 	if !f.lightboxShown() {
@@ -176,7 +188,7 @@ func TestLightboxBackdropStillClosesAfterZoom(t *testing.T) {
 	f.openPhoto()
 	f.click(locales.ChatZoomIn())
 	f.wantShown("125%")
-	f.T.ClickAt(lightboxEdge, stageMiddle)
+	f.T.ClickAt(ui.Point{X: lightboxEdge, Y: stageMiddle})
 	f.settleMotion()
 	f.wantHidden(locales.ChatCloseImage())
 
@@ -211,7 +223,7 @@ func TestLightboxLongImageFitsWidthFromTheTop(t *testing.T) {
 	f.wantPixel(x, longStageTop+4, photoColor(col, row(longStageTop+4)), "top of the stage")
 	f.wantPixel(x, wideH-10, photoColor(col, row(wideH-10)), "bottom of the stage")
 
-	f.T.Scroll(float32(x), wideH/2, 0, longScroll)
+	f.T.Scroll(ui.Point{X: float32(x), Y: wideH / 2}, 0, longScroll)
 	f.settleMotion()
 	f.wantShown("50%")
 	f.wantPixel(x, longStageTop+4, photoColor(col, row(longStageTop+4+longScroll)), "after scrolling down")

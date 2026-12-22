@@ -3,6 +3,7 @@ package worker
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -30,51 +31,52 @@ var scopeRows = []scopeRow{
 }
 
 type permissionsState struct {
-	synced string
-	scopes []string
-	saving bool
-	err    error
+	scopes *ui.Signal[[]string]
+	saving *ui.Signal[bool]
+	err    *ui.Signal[error]
 }
 
-type permissionsKey struct{}
+func scopeSwitch(scopes *ui.Signal[[]string], scope string) *ui.Signal[bool] {
+	on := ui.NewSignal(slices.Contains(scopes.Peek(), scope))
+	ui.Watch(func() bool { return slices.Contains(scopes.Get(), scope) }, func(v, _ bool) { on.Set(v) })
+	return on
+}
 
-func (p *Panel) permissions(c *ui.Context, tk theme.Tokens, w api.Worker) {
-	box := ui.Column(c).MinWidth(0).Gap(permissionsGap).Label(locales.WorkerDetailPermissions())
-	ps := ui.Local(box, permissionsKey{}, func() permissionsState {
-		return permissionsState{synced: w.PermissionScopes, scopes: model.ParseScopes(w.PermissionScopes)}
-	})
-	if ps.synced != w.PermissionScopes {
-		ps.synced, ps.scopes = w.PermissionScopes, model.ParseScopes(w.PermissionScopes)
+func (p *Panel) permissions(tk theme.Tokens, id string, w func() api.Worker) {
+	ps := &permissionsState{
+		scopes: ui.NewSignalFunc(model.ParseScopes(ui.Untrack(w).PermissionScopes), slices.Equal),
+		saving: ui.NewSignal(false),
+		err:    newError(),
 	}
-	box.Children(func() {
-		errorAlert(c, tk, locales.WorkerDetailPermissionsSaveError(), ps.err)
-		card(c, tk).Children(func() {
+	ui.Watch(func() string { return w().PermissionScopes }, func(v, _ string) { ps.scopes.Set(model.ParseScopes(v)) })
+	ui.Column().Style(style.MinWidth(0), style.Gap(permissionsGap)).Label(locales.WorkerDetailPermissions()).Children(func() {
+		errorAlert(tk, locales.WorkerDetailPermissionsSaveError(), ps.err)
+		card(tk).Children(func() {
 			for i, scope := range scopeRows {
-				on := slices.Contains(ps.scopes, scope.id)
-				row := kit.SwitchRow(c, tk, &on, scope.title(), scope.description(), ps.saving).
-					MinHeight(scopeRowMin).Padding(scopeRowPadY, scopeRowPadX)
-				if i > 0 {
-					row.BorderWidth(1, 0, 0, 0).BorderColor(tk.BorderSubtle)
-				}
-				row.OnChange(func() { p.toggleScope(ps, w.ID, scope.id, on) })
+				on := scopeSwitch(ps.scopes, scope.id)
+				kit.SwitchRow(tk, on, scope.title(), scope.description(), ps.saving.Get).
+					Style(style.MinHeight(scopeRowMin), style.Padding(scopeRowPadY, scopeRowPadX), style.When(i > 0, style.BorderWidth(1, 0, 0, 0), style.BorderColor(tk.BorderSubtle))).
+					OnChange(func() { p.toggleScope(ps, id, scope.id, on.Peek()) })
 			}
 		})
 	})
 }
 
 func (p *Panel) toggleScope(ps *permissionsState, id, scope string, on bool) {
-	prev := ps.scopes
+	prev := ps.scopes.Peek()
 	next := slices.DeleteFunc(slices.Clone(prev), func(s string) bool { return s == scope })
 	if on {
 		next = append(slices.Clone(prev), scope)
 	}
-	ps.scopes, ps.saving, ps.err = next, true, nil
+	ps.scopes.Set(next)
+	ps.saving.Set(true)
+	ps.err.Set(nil)
 	joined := model.JoinScopes(next)
 	p.s.UpdateWorker(id, api.UpdateWorkerRequest{PermissionScopes: &joined}, func(_ api.Worker, err error) {
-		ps.saving = false
+		ps.saving.Set(false)
 		if err != nil {
-			ps.scopes = prev
-			ps.err = failure(err)
+			ps.scopes.Set(prev)
+			ps.err.Set(failure(err))
 		}
 	})
 }

@@ -3,14 +3,17 @@ package settings
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -35,48 +38,66 @@ const (
 	opFailed      = "failed"
 )
 
-type pluginsState struct {
-	install installState
+type loadState struct {
+	failed   bool
+	notFound bool
+	err      string
+	loaded   bool
 }
 
-type pluginsKey struct{}
+func loadOf[T any](st *store.Store, r *store.Resource[T]) *ui.Memo[loadState] {
+	return ui.NewMemo(store.Get(st, func() loadState {
+		if r.Err != nil {
+			return loadState{failed: true, notFound: api.IsStatus(r.Err, http.StatusNotFound), err: l10n.ErrorText(r.Err)}
+		}
+		return loadState{loaded: r.Loaded}
+	}))
+}
 
-func (d *Page) plugins(c *ui.Context, tk theme.Tokens) {
-	if d.pluginID != "" {
-		d.pluginDetail(c, tk, d.pluginID)
+func loading[T any](st *store.Store, r *store.Resource[T]) func() bool {
+	return store.Get(st, func() bool { return r.Loading })
+}
+
+func (d *Page) plugins(tk theme.Tokens, pluginID string) {
+	if pluginID != "" {
+		d.pluginDetail(tk, pluginID)
 		return
 	}
 	p := d.s.Plugins()
-	p.List.Ensure()
-	p.Ops.Ensure()
-	root := ui.Column(c).Key(SectionPlugins).MinWidth(0).Gap(pluginsGap)
-	st := ui.Local(root, pluginsKey{}, func() pluginsState { return pluginsState{} })
-	root.Children(func() {
-		d.pluginsBar(c, tk, st)
-		ui.Column(c).Key(d.pluginsTab).MinWidth(0).Children(func() {
-			if d.pluginsTab == tabInstalled {
-				d.installedTab(c, tk)
-			} else {
-				d.marketTab(c, tk)
-			}
+	d.ensure(p.List.Ensure, p.Ops.Ensure)
+	install := newInstallState()
+	ui.Column().Style(s.MinWidth(0), s.Gap(pluginsGap)).Children(func() {
+		d.pluginsBar(tk, install)
+		ui.DynamicOn(d.pluginsTab.Get, func(tab int) {
+			ui.Column().Style(s.MinWidth(0)).Children(func() {
+				if tab == tabInstalled {
+					d.installedTab(tk)
+				} else {
+					d.marketTab(tk)
+				}
+			})
 		})
-		d.installDialog(c, tk, &st.install)
+		d.installDialog(tk, install)
 	})
 }
 
-func (d *Page) pluginsBar(c *ui.Context, tk theme.Tokens, st *pluginsState) {
+func (d *Page) pluginsBar(tk theme.Tokens, install *installState) {
 	list := d.s.Plugins().List
-	count := ""
-	if list.Loaded {
-		count = strconv.Itoa(len(list.Data))
-	}
-	ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(pluginsBarGap).Children(func() {
-		kit.CountedTabs(c, tk, &d.pluginsTab, locales.PluginsTitle(), []kit.TabItem{
-			{Text: locales.PluginsTabsMarket()},
-			{Text: locales.PluginsTabsInstalled(), Count: count},
+	count := store.Get(d.s, func() string {
+		if list.Loaded {
+			return strconv.Itoa(len(list.Data))
+		}
+		return ""
+	})
+	ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(pluginsBarGap)).Children(func() {
+		ui.DynamicOn(count, func(n string) {
+			kit.CountedTabs(tk, d.pluginsTab, locales.PluginsTitle(), []kit.TabItem{
+				{Text: locales.PluginsTabsMarket()},
+				{Text: locales.PluginsTabsInstalled(), Count: n},
+			})
 		})
-		kit.Button(c, tk, locales.PluginsInstallDialogOpen(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "package-plus"}).
-			OnClick(st.install.show)
+		kit.Button(tk, locales.PluginsInstallDialogOpen, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "package-plus"}).
+			OnClick(install.show)
 	})
 }
 
@@ -97,7 +118,7 @@ func typeName(t string, categories []api.CatalogTag) string {
 
 func (d *Page) showPlugins(tab int) {
 	d.choose(SectionPlugins)
-	d.pluginsTab = tab
+	d.pluginsTab.Set(tab)
 }
 
 func displayName(names api.LocalizedText, id string) string {

@@ -44,6 +44,7 @@ func TestDrawerDeleteFlowKeepsPanelOpen(t *testing.T) {
 	}
 	f.wantPanel("")
 	f.wantHidden(locales.WorkersDeleteDialogTitle("Alice"), locales.ArcDrawerClose(), locales.WorkerDetailEditInfo())
+	f.wantTracked()
 }
 
 func TestDrawerDeleteCancelKeepsPanelOpen(t *testing.T) {
@@ -108,12 +109,12 @@ func TestDrawerDeleteDialogScrimClosesOnlyTheDialog(t *testing.T) {
 	f := newFixture(t, drawerW, route.ChatPanel("w1", route.PanelConstraints), crew)
 	openDelete(f, "Alice")
 	f.wantShown(locales.WorkersDeleteDialogTitle("Alice"))
-	f.T.ClickAt(5, 5)
+	f.T.ClickAt(ui.Point{X: 5, Y: 5})
 	f.settle()
 	f.wantHidden(locales.WorkersDeleteDialogTitle("Alice"))
 	f.wantDrawerOpen(route.PanelConstraints)
 	f.wantShown(locales.WorkerDetailEditInfo())
-	f.T.ClickAt(5, 5)
+	f.T.ClickAt(ui.Point{X: 5, Y: 5})
 	f.settle()
 	f.wantPanel("")
 	f.wantHidden(locales.ArcDrawerClose())

@@ -21,10 +21,12 @@ func (s *Store) OnboardingPending() bool {
 }
 
 func (s *Store) FinishOnboarding() {
+	s.touch()
 	s.Onboarding.Set(api.OnboardingStatus{})
 }
 
 func (s *Store) SkipOnboarding(done func(error)) {
+	s.touch()
 	done = orNop(done)
 	s.async(func(ctx context.Context, c *api.Client) func() {
 		err := c.SkipOnboarding(ctx)

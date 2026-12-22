@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -26,136 +27,129 @@ const (
 	compactThumbShadow   = 0.08
 	compactThumbDark     = 0.2
 	compactThumbHairline = 0.5
-	compactDisabled      = 0.5
+	compactDisabled      = 0.25
 )
 
-type CompactOpts struct{ Wide, Disabled bool }
-
-func Segmented(c *ui.Context, tk theme.Tokens, selected *int, label string, items []SegmentItem) ui.Element {
-	parts := ui.SegmentedBase(c, selected, len(items))
-	radius := theme.Concentric(theme.RadiusControl, segmentTrackPadding+1)
-	track := parts.Track.Label(label).AlignSelf(ui.Start).AlignItems(ui.Stretch).MinWidth(0).Padding(segmentTrackPadding).
-		Gap(segmentGap).Radius(theme.RadiusControl).Background(tk.SurfaceMuted).Border(1, tk.Border)
-	var chosen ui.Element
-	track.Children(func() {
-		for i, it := range items {
-			on := i == *selected
-			seg := parts.Segment(i).MinHeight(theme.ControlSM).PaddingX(segmentPaddingX).Radius(radius).
-				FontSize(bodyFontSize).FontWeight(mediumWeight)
-			if on {
-				chosen = seg
-			}
-			fg := tk.TextMuted
-			if on || seg.Hovered() || seg.Pressed() {
-				fg = tk.Foreground
-			}
-			seg.TextColor(seg.AnimateColor("fg", fg, fast))
-			if it.Text == "" {
-				seg.Label(it.Tooltip)
-			}
-			Tooltip(c, tk, seg, it.Tooltip)
-			seg.Children(func() {
-				ui.Row(c).Gap(segmentLabelGap).Children(func() {
-					if it.Icon != "" {
-						ui.Icon(c, icons.Get(it.Icon)).Size(segmentIcon, segmentIcon)
-					}
-					if it.Text != "" {
-						ui.Text(c, it.Text).SingleLine()
-					}
-				})
-			})
-		}
-	})
-	if len(items) == 0 {
-		return track
-	}
-	return paintSelection(c, track, chosen, radius, paintRegularThumb(tk))
+type CompactOpts struct {
+	Wide     bool
+	Disabled func() bool
 }
 
-func SegmentedCompact(c *ui.Context, tk theme.Tokens, selected *int, label string, items []SegmentItem, o CompactOpts) ui.Element {
-	parts := ui.SegmentedBase(c, selected, len(items))
+var (
+	thumbSlide   = ui.Animate(&ui.Transition{Animation: morph, Position: true, Size: true, Colors: true, Shadow: true})
+	compactThumb = compactThumbStyle(theme.Light(), theme.Dark())
+)
+
+func compactThumbStyle(l, d theme.Tokens) s.Attr {
+	return s.Of(
+		s.Background(s.LightDark(l.SurfaceRaised, d.SurfaceRaised.Mix(d.Foreground, compactThumbDark))),
+		s.BorderWidth(compactThumbHairline),
+		s.BorderColor(s.LightDark(l.Foreground.Alpha(compactThumbLine), s.Transparent)),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 1.5, Color: s.LightDark(l.Foreground.Alpha(compactThumbShadow), s.Transparent)}),
+	)
+}
+
+func Segmented(tk theme.Tokens, selected *ui.Signal[int], label string, items []SegmentItem) ui.Element {
+	parts := ui.SegmentedBase(selected)
+	radius := theme.Concentric(theme.RadiusControl, segmentTrackPadding+1)
+	track := parts.Group.Label(label).Style(
+		s.AlignSelf(s.Start), s.Align(s.Stretch), s.MinWidth(0), s.Padding(segmentTrackPadding), s.Gap(segmentGap),
+		s.Radius(theme.RadiusControl), s.Background(tk.SurfaceMuted), s.BorderWidth(1), s.BorderColor(tk.Border),
+	)
+	track.Children(func() {
+		thumb := ui.Box().Style(
+			s.Position(s.Absolute), s.Radius(radius), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
+			theme.Resting.Constant(), thumbSlide,
+		)
+		segs := make([]ui.Element, len(items))
+		for i, it := range items {
+			seg := parts.Segment().Style(
+				s.MinHeight(theme.ControlSM), s.PaddingX(segmentPaddingX), s.Radius(radius), s.FontSize(bodyFontSize),
+				s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
+				s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), s.Checked(s.TextColor(tk.Foreground)),
+				fastColors,
+			)
+			segs[i] = seg
+			segmentContent(tk, seg, it, segmentIcon, func() {
+				ui.Row().Style(s.Gap(segmentLabelGap)).Children(func() { segmentFace(it, segmentIcon) })
+			})
+		}
+		placeThumb(thumb, segs, selected, segmentTrackPadding, segmentGap)
+	})
+	return track
+}
+
+func SegmentedCompact(tk theme.Tokens, selected *ui.Signal[int], label string, items []SegmentItem, o CompactOpts) ui.Element {
+	parts := ui.SegmentedBase(selected)
 	trackRadius := float32(theme.RadiusInset)
 	thumbRadius := theme.Concentric(trackRadius, compactTrackPadding)
 	width := float32(compactSegment)
 	if o.Wide {
 		width = compactSegmentWide
 	}
-	track := parts.Track.Label(label).AlignSelf(ui.Start).AlignItems(ui.Stretch).MinWidth(0).Height(compactTrackHeight).
-		Padding(compactTrackPadding).Radius(trackRadius).Background(tk.Foreground.Alpha(compactTrackTint))
-	var chosen ui.Element
+	track := parts.Group.Label(label).Style(
+		s.AlignSelf(s.Start), s.Align(s.Stretch), s.MinWidth(0), s.Height(compactTrackHeight),
+		s.Padding(compactTrackPadding), s.Radius(trackRadius), s.Background(tk.Foreground.Alpha(compactTrackTint)),
+		s.Disabled(s.Opacity(compactDisabled)),
+	)
+	if o.Disabled != nil {
+		track.Disabled(o.Disabled)
+	}
 	track.Children(func() {
+		thumb := ui.Box().Style(s.Position(s.Absolute), s.Radius(thumbRadius), compactThumb, thumbSlide)
+		segs := make([]ui.Element, len(items))
 		for i, it := range items {
-			on := i == *selected
-			seg := parts.Segment(i).Width(width).Shrink(0).Radius(thumbRadius).FontSize(compactFontSize).FontWeight(mediumWeight)
-			if on {
-				chosen = seg
-			}
-			fg := tk.TextMuted
-			switch {
-			case on:
-				fg = tk.Foreground
-			case seg.Hovered() || seg.Pressed():
-				fg = tk.TextSecondary
-			}
-			seg.TextColor(seg.AnimateColor("fg", fg, fast))
-			if it.Text == "" {
-				seg.Label(it.Tooltip)
-			}
-			Tooltip(c, tk, seg, it.Tooltip)
-			seg.Children(func() {
-				if it.Icon != "" {
-					ui.Icon(c, icons.Get(it.Icon)).Size(compactIcon, compactIcon)
-				}
-				if it.Text != "" {
-					ui.Text(c, it.Text).SingleLine()
-				}
-			})
+			seg := parts.Segment().Style(
+				s.Width(width), s.Shrink(0), s.Radius(thumbRadius), s.FontSize(compactFontSize),
+				s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
+				s.Hover(s.TextColor(tk.TextSecondary)), s.Pressed(s.TextColor(tk.TextSecondary)), s.Checked(s.TextColor(tk.Foreground)),
+				fastColors,
+			)
+			segs[i] = seg
+			segmentContent(tk, seg, it, compactIcon, func() { segmentFace(it, compactIcon) })
 		}
+		placeThumb(thumb, segs, selected, compactTrackPadding, 0)
 	})
-	if o.Disabled {
-		track.Disabled(true).Opacity(compactDisabled)
-	}
-	if len(items) == 0 {
-		return track
-	}
-	return paintSelection(c, track, chosen, thumbRadius, paintCompactThumb(tk))
+	return track
 }
 
-type thumbPainter func(p *ui.Painter, box ui.Rect, radius float32)
-
-func paintRegularThumb(tk theme.Tokens) thumbPainter {
-	return func(p *ui.Painter, box ui.Rect, radius float32) {
-		for _, s := range tk.ShadowResting {
-			p.Shadow(box, radius, s.X, s.Y, s.Blur, s.Spread, s.Color)
-		}
-		p.Fill(box, tk.Surface, radius)
-		p.Stroke(box, tk.Border, radius, 1)
+func segmentContent(tk theme.Tokens, seg ui.Element, it SegmentItem, icon float32, face func()) {
+	if it.Text == "" {
+		seg.Label(it.Tooltip)
 	}
+	Tooltip(tk, seg, it.Tooltip)
+	seg.Children(face)
 }
 
-func paintCompactThumb(tk theme.Tokens) thumbPainter {
-	return func(p *ui.Painter, box ui.Rect, radius float32) {
-		if tk.Dark {
-			p.Fill(box, tk.SurfaceRaised.Mix(tk.Foreground, compactThumbDark), radius)
-			return
-		}
-		p.Shadow(box, radius, 0, 1, 1.5, 0, tk.Foreground.Alpha(compactThumbShadow))
-		p.Fill(box, tk.SurfaceRaised, radius)
-		p.Stroke(box, tk.Foreground.Alpha(compactThumbLine), radius, compactThumbHairline)
+func segmentFace(it SegmentItem, icon float32) {
+	if it.Icon != "" {
+		ui.Icon(icons.Get(it.Icon)).Style(s.Width(icon), s.Height(icon))
+	}
+	if it.Text != "" {
+		ui.Text(it.Text).Style(s.SingleLine(true))
 	}
 }
 
-func paintSelection(c *ui.Context, track, chosen ui.Element, radius float32, paint thumbPainter) ui.Element {
-	at := chosen.LayoutBounds()
-	if at.W == 0 {
-		c.AnimationFrame()
-		return track
+func placeThumb(thumb ui.Element, segs []ui.Element, selected *ui.Signal[int], pad, gap float32) {
+	if len(segs) == 0 {
+		thumb.Style(s.Invisible(true))
+		return
 	}
-	origin := track.LayoutBounds()
-	x := track.AnimateTo("selection-x", at.X-origin.X, morph)
-	w := track.AnimateTo("selection-w", at.W, morph)
-	y, h := at.Y-origin.Y, at.H
-	return track.Draw(func(p *ui.Painter, r ui.Rect) {
-		paint(p, ui.Rect{X: r.X + x, Y: r.Y + y, W: w, H: h}, radius)
-	})
+	sizes := make([]ui.Reader[ui.Size], len(segs))
+	for i, seg := range segs {
+		sizes[i] = seg.Size()
+	}
+	chosen := func() int { return min(max(selected.Get(), 0), len(segs)-1) }
+	thumb.Style(
+		s.Top(pad), s.Bottom(pad),
+		s.Left(func() float32 {
+			x := pad
+			for i := range chosen() {
+				x += sizes[i].Get().Width + gap
+			}
+			return x
+		}),
+		s.Width(func() float32 { return sizes[chosen()].Get().Width }),
+		s.Invisible(func() bool { return sizes[chosen()].Get().Width == 0 }),
+	)
 }

@@ -7,6 +7,7 @@ import (
 )
 
 func (s *Store) UpdateWorker(id string, req api.UpdateWorkerRequest, done func(api.Worker, error)) {
+	s.touch()
 	if done == nil {
 		done = func(api.Worker, error) {}
 	}
@@ -25,6 +26,7 @@ func (s *Store) UpdateWorker(id string, req api.UpdateWorkerRequest, done func(a
 }
 
 func (s *Store) RandomName(done func(api.RandomName, error)) {
+	s.touch()
 	if done == nil {
 		done = func(api.RandomName, error) {}
 	}
@@ -35,6 +37,7 @@ func (s *Store) RandomName(done func(api.RandomName, error)) {
 }
 
 func (s *Store) CreateWorker(req api.CreateWorkerRequest, done func(api.Worker, error)) {
+	s.touch()
 	if done == nil {
 		done = func(api.Worker, error) {}
 	}
@@ -51,6 +54,7 @@ func (s *Store) CreateWorker(req api.CreateWorkerRequest, done func(api.Worker, 
 }
 
 func (s *Store) DeleteWorker(id string, deleteWorkDir bool, done func(error)) {
+	s.touch()
 	if done == nil {
 		done = func(error) {}
 	}

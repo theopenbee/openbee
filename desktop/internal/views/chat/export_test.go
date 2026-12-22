@@ -4,6 +4,7 @@ import (
 	"image"
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 )
@@ -20,8 +21,22 @@ func SenderOf(m api.ChatMessage, cid string, workers map[string]api.Worker) Send
 
 var TaskTypeLabel = taskTypeLabel
 
-func (v *View) List(cid string) *ui.ListState {
-	return &v.state(cid).list
+type LogList struct{ cs *convState }
+
+func (v *View) List(cid string) LogList {
+	return LogList{cs: v.state(cid)}
+}
+
+func (l LogList) AtEnd() bool {
+	return l.cs.list.AtEnd()
+}
+
+func (l LogList) ScrollTo(i int, align s.Alignment) {
+	l.cs.list.ScrollTo(i, align)
+}
+
+func (l LogList) Visible() (first, last int) {
+	return l.cs.list.Visible()
 }
 
 var (
@@ -109,8 +124,8 @@ func (ic *imageCache) LoadThumbnail(name string) (ui.ImageSource, error) {
 	return ic.loadPhoto(name, thumbSize)
 }
 
-func (v *View) LightboxInput(ev ui.InputEvent) bool {
-	return v.light.input(ev)
+func (v *View) LightboxScroll(ev ui.ScrollEvent) bool {
+	return v.light.wheel(ev)
 }
 
 func ScaledPhoto(data []byte, edge int) (*image.RGBA, error) {
@@ -149,11 +164,11 @@ func (v *View) SetFilePicker(pick func() ([]string, error)) {
 }
 
 func (v *View) Draft(cid string) string {
-	return v.state(cid).composer.draft
+	return v.state(cid).composer.draft.Peek()
 }
 
 func (v *View) Attachments(cid string) []string {
-	return slices.Clone(v.state(cid).composer.files)
+	return slices.Clone(v.state(cid).composer.files.Peek())
 }
 
 type Hint = hint

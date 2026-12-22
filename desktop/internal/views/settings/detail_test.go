@@ -68,14 +68,14 @@ func openDetail(t *testing.T, seed func(st *fakeapi.State)) *fixture {
 }
 
 func (f *fixture) scrollToTop() {
-	f.T.Scroll(paneX, paneY, 0, -topScroll)
+	f.T.Scroll(ui.Point{X: paneX, Y: paneY}, 0, -topScroll)
 	f.settle()
 }
 
 func (f *fixture) clickBeside(name string, dx float32) {
 	f.t.Helper()
 	r := f.rect(name)
-	f.T.ClickAt(r.X+r.W+dx, r.Y+r.H/2)
+	f.T.ClickAt(ui.Point{X: r.X + r.W + dx, Y: r.Y + r.H/2})
 	f.settle()
 }
 
@@ -135,18 +135,20 @@ func TestFormSendsOnlyChanged(t *testing.T) {
 		t.Fatalf("PUT bot_name = %q, want it left out", *put.BotName)
 	}
 	f.wantShown(locales.PluginsToastSavedRestarting("Telegram"), locales.PluginsDetailSaved())
+	f.T.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
+	f.T.Advance(savedFeedback - flashTolerance)
+	f.wantShown(locales.PluginsDetailSaved())
+	f.T.Advance(flashTolerance)
+	f.settle()
+	f.wantShown(locales.PluginsDetailSave())
+	f.wantHidden(locales.PluginsDetailSaved())
 	f.scrollToTop()
 	if got := f.fieldText(workspace); got != "acme-labs" {
 		t.Fatalf("workspace after save = %q, want the saved value", got)
 	}
-	f.T.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
-	f.T.Advance(savedFeedback - time.Millisecond)
-	f.settle()
-	f.wantShown(locales.PluginsDetailSaved())
-	f.T.Advance(time.Millisecond)
-	f.settle()
-	f.wantShown(locales.PluginsDetailSave())
-	f.wantHidden(locales.PluginsDetailSaved())
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
 }
 
 func TestFormEmptySecretNotSent(t *testing.T) {
@@ -247,7 +249,7 @@ func TestUninstallFinishingAfterLeavingKeepsTheChat(t *testing.T) {
 	t.Cleanup(release)
 	f.click(locales.PluginsActionUninstall())
 	cancel := f.rect(locales.CommonCancel())
-	f.T.ClickAt(cancel.X+cancel.W+confirmOffset, cancel.Y+cancel.H/2)
+	f.T.ClickAt(ui.Point{X: cancel.X + cancel.W + confirmOffset, Y: cancel.Y + cancel.H/2})
 	f.pump(func() bool { return len(f.Fake.Calls(http.MethodDelete, telegramAPI)) == 1 })
 	f.Root.OpenConversation(api.BeeConversation)
 	f.pump(func() bool { return true })

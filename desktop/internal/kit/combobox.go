@@ -1,10 +1,11 @@
 package kit
 
 import (
+	"math"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -15,10 +16,10 @@ type ComboOption struct {
 }
 
 type ComboOpts struct {
-	Options   []ComboOption
+	Options   func() []ComboOption
 	Help      string
-	Loading   string
-	Failed    string
+	Loading   func() string
+	Failed    func() string
 	NoMatches string
 	Load      func()
 }
@@ -29,130 +30,141 @@ const (
 	comboSpinner   = 12
 )
 
-type (
-	comboCaretKey  struct{}
-	comboTypingKey struct{}
-)
-
-func Combobox(c *ui.Context, tk theme.Tokens, value *string, label, placeholder string, o ComboOpts) ui.Element {
-	var in ui.Element
-	ui.Column(c).Gap(fieldGap).MinWidth(0).Children(func() {
-		in = comboInput(c, tk, value, label, placeholder, o)
+func Combobox(tk theme.Tokens, value *ui.Signal[string], label, placeholder string, o ComboOpts) *ui.TextInputElement {
+	var in *ui.TextInputElement
+	ui.Column().Style(s.Gap(fieldGap), s.MinWidth(0)).Children(func() {
+		in = comboInput(tk, value, label, placeholder, o)
 	})
 	return in
 }
 
-func comboInput(c *ui.Context, tk theme.Tokens, value *string, label, placeholder string, o ComboOpts) ui.Element {
-	var cb ui.ComboboxParts
-	var in ui.Element
-	shell := inputShell(c, tk, ui.Row(c).MinHeight(theme.ControlMD).AlignItems(ui.Stretch))
-	caretToEnd := ui.Local(shell, comboCaretKey{}, func() bool { return false })
-	typing := ui.Local(shell, comboTypingKey{}, func() bool { return false })
-	shell.Children(func() {
-		cb = ui.ComboboxBase(c, value)
-		in = editable(c, cb.Input, label, placeholder).PaddingX(inputPadding).Grow(1)
+func comboInput(tk theme.Tokens, value *ui.Signal[string], label, placeholder string, o ComboOpts) *ui.TextInputElement {
+	c := ui.Current()
+	errText := fieldErr
+	options := o.Options
+	if options == nil {
+		options = func() []ComboOption { return nil }
+	}
+	var cb *ui.ComboboxParts
+	inputShell(tk, ui.Row().Style(s.MinHeight(theme.ControlMD), s.Align(s.Stretch)), errText).Children(func() {
+		cb = ui.ComboboxBase(value)
+		cb.Input.Placeholder(placeholder)
+		editable(cb.Input.Element, label, errText).Style(s.Padding(0, inputPadding, 0, inputPadding), s.Grow(1))
 	})
-	if *caretToEnd {
-		*caretToEnd = false
-		end := utf8.RuneCountInString(*value)
-		in.SetTextSelection(end, end)
+	in := cb.Input
+	shown := ui.NewMemoFunc(func() []ComboOption {
+		if cb.Filtering() {
+			return matchOptions(options(), cb.Filter())
+		}
+		return options()
+	}, slices.Equal)
+	fresh := ui.NewSignal(false)
+	ui.WatchFunc(value.Get, func(string, string) { fresh.Set(true) }, nil)
+	typing := func() bool { return fresh.Get() && cb.Filtering() }
+	guessing := func() bool { return typing() && !exactFirst(shown.Get(), value.Get()) }
+	picked := func() string {
+		if list := shown.Get(); typing() && exactFirst(list, value.Get()) {
+			return list[0].Value
+		}
+		return ""
 	}
-	if cb.Open() && o.Load != nil {
-		o.Load()
+	in.OnKey(func(k ui.KeyEvent) bool {
+		if k.Mods != 0 || !cb.Open() {
+			return false
+		}
+		switch k.Key {
+		case ui.KeyDown:
+			if guessing() {
+				fresh.Set(false)
+				return true
+			}
+			fresh.Set(false)
+		case ui.KeyUp:
+			fresh.Set(false)
+		case ui.KeyEnter:
+			if guessing() {
+				cb.Close()
+			} else if v := ui.Untrack(picked); v != "" {
+				in.ReplaceText(0, math.MaxInt, v)
+				cb.Close()
+				return true
+			}
+		}
+		return false
+	})
+	if o.Load != nil {
+		ui.Watch(cb.Open, func(open, _ bool) {
+			if open {
+				o.Load()
+			}
+		})
 	}
-	typed := cb.Open() && in.Changed()
-	*typing = cb.Open() && (*typing || typed)
-	shown := o.Options
-	if *typing {
-		shown = matchOptions(o.Options, *value)
-	}
-	if typed && !exactFirst(shown, *value) {
-		clearHighlight(cb)
-	}
-	if cb.Open() && in.Submitted() {
-		cb.SetOpen(false)
-	}
-	w, _ := c.Size()
 	popupRadius := theme.Concentric(theme.RadiusPanel, selectPopupPadding)
 	itemRadius := theme.Concentric(theme.RadiusControl, selectItemRadiusCut)
-	current := *value
 	cb.Popup(func(panel ui.Element) {
-		floatingPanel(panel, tk, popupRadius).Margin(selectOffset, 0, 0, 0).Padding(selectPopupPadding).
-			MaxWidth(w - selectWindowEdge).MaxHeight(selectPopupMaxH).Clip()
-		appear(panel, durationStandard, selectPopupRise, popoverScale)
-		ui.Scroll(c).Shrink(1).MinHeight(0).Children(func() {
-			ui.Column(c).PaddingY(selectViewportPadY).Children(func() {
-				for _, opt := range shown {
-					comboItem(c, tk, cb, opt, opt.Value == current, itemRadius)
-				}
+		floatingPanel(panel, tk, popupRadius).Style(
+			s.Padding(selectPopupPadding), s.MaxWidth(func() float32 { return c.Size().Get().Width - selectWindowEdge }),
+			s.MaxHeight(selectPopupMaxH), s.Overflow(s.Clip), appear(durationStandard, selectPopupRise, popoverScale),
+		)
+		ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Padding(selectViewportPadY, 0, selectViewportPadY, 0)).Children(func() {
+				ui.For(shown, func(opt ComboOption) string { return opt.Value }, func(opt ComboOption) {
+					comboItem(tk, cb, opt, value, typing, picked, fresh, itemRadius)
+				})
 			})
 		})
-	})
-	if v, ok := cb.Chosen(); ok {
-		if v != *value {
-			*value = v
-			in.SetChanged()
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: selectOffset})
+	status := func() string {
+		list := shown.Get()
+		if !cb.Open() || len(list) > 0 {
+			return ""
 		}
-		*caretToEnd = true
+		switch {
+		case o.Loading != nil && o.Loading() != "":
+			return o.Loading()
+		case o.Failed != nil && o.Failed() != "":
+			return o.Failed()
+		case cb.Filtering() && strings.TrimSpace(value.Get()) != "" && len(options()) > 0:
+			return o.NoMatches
+		}
+		return ""
 	}
-	note, busy := o.Help, false
-	if status := o.status(shown, *typing, *value); cb.Open() && len(shown) == 0 && status != "" {
-		note, busy = status, status == o.Loading
+	note := func() string {
+		if t := status(); t != "" {
+			return t
+		}
+		return o.Help
 	}
-	if note != "" {
-		comboNote(c, tk, note, busy, cb.Open() && len(shown) > 0)
-	}
+	busy := func() bool { return o.Loading != nil && o.Loading() != "" && status() == o.Loading() }
+	covered := func() bool { return cb.Open() && len(shown.Get()) > 0 }
+	ui.Show(func() bool { return note() != "" }, func() {
+		ui.Row().Style(s.Gap(comboStatusGap), s.Align(s.Center), s.MinWidth(0), s.Invisible(covered)).Role(ui.RoleStatus).Children(func() {
+			ui.Show(busy, func() { Spinner(tk, comboSpinner) })
+			ui.Text(note).Style(s.FontSize(smallFontSize), s.TextColor(tk.TextMuted), s.MinWidth(0))
+		})
+	})
 	return in
 }
 
-func (o ComboOpts) status(shown []ComboOption, filtering bool, query string) string {
-	switch {
-	case o.Loading != "":
-		return o.Loading
-	case o.Failed != "":
-		return o.Failed
-	case filtering && strings.TrimSpace(query) != "" && len(o.Options) > 0 && len(shown) == 0:
-		return o.NoMatches
-	}
-	return ""
-}
-
-func comboItem(c *ui.Context, tk theme.Tokens, cb ui.ComboboxParts, opt ComboOption, chosen bool, radius float32) {
-	item := cb.Item(opt.Value).MinHeight(selectItemHeight).Padding(0, selectItemPadEnd, 0, selectItemPadStart).
-		Gap(comboDetailGap).AlignItems(ui.Center).Radius(radius).FontSize(bodyFontSize).TextColor(tk.Foreground)
-	item.Background(item.AnimateColor("bg", highlight(tk, item.Highlighted()), instant))
-	item.Children(func() {
-		ui.Text(c, opt.Value).SingleLine().MinWidth(0)
+func comboItem(tk theme.Tokens, cb *ui.ComboboxParts, opt ComboOption, value *ui.Signal[string], typing func() bool, picked func() string, fresh *ui.Signal[bool], radius float32) {
+	cb.Item(opt.Value).Style(
+		s.MinHeight(selectItemHeight), s.Padding(0, selectItemPadEnd, 0, selectItemPadStart), s.Gap(comboDetailGap),
+		s.Align(s.Center), s.Radius(radius), s.FontSize(bodyFontSize), s.TextColor(tk.Foreground),
+		s.Background(highlight(tk, false)), s.Checked(s.Background(highlight(tk, true))),
+		s.When(typing, s.Checked()), s.When(func() bool { return picked() == opt.Value }, s.Background(highlight(tk, true))), instantColors,
+	).OnHover(func(in bool) {
+		if in {
+			fresh.Set(false)
+		}
+	}).Children(func() {
+		ui.Text(opt.Value).Style(s.SingleLine(true), s.MinWidth(0))
 		if opt.Detail != "" && opt.Detail != opt.Value {
-			ui.Text(c, opt.Detail).SingleLine().MinWidth(0).MarginStart(ui.Auto).TextColor(tk.TextMuted)
+			ui.Text(opt.Detail).Style(s.SingleLine(true), s.MinWidth(0), s.MarginStart(s.AutoMargin), s.TextColor(tk.TextMuted))
 		}
-		if chosen {
-			ui.Icon(c, icons.Get("check")).Size(selectChevron, selectChevron).
-				Attach(ui.AnchorRight, ui.AnchorRight).Right(selectIndicatorEnd)
-		}
-	})
-}
-
-func comboNote(c *ui.Context, tk theme.Tokens, text string, busy, covered bool) {
-	var note ui.Element
-	if busy {
-		note = ui.Row(c).Gap(comboStatusGap).AlignItems(ui.Center).MinWidth(0)
-		note.Children(func() {
-			Spinner(c, tk, comboSpinner)
-			fieldNote(c, text, tk.TextMuted).MinWidth(0)
+		ui.Show(func() bool { return value.Get() == opt.Value }, func() {
+			ui.Icon(icons.Get("check")).Style(s.Width(selectChevron), s.Height(selectChevron), s.Attach(s.AnchorRight, s.AnchorRight), s.Right(selectIndicatorEnd))
 		})
-	} else {
-		note = fieldNote(c, text, tk.TextMuted)
-	}
-	note.Role(ui.RoleStatus)
-	if covered {
-		note.Invisible()
-	}
-}
-
-func clearHighlight(cb ui.ComboboxParts) {
-	cb.SetOpen(false)
-	cb.SetOpen(true)
+	})
 }
 
 func exactFirst(shown []ComboOption, text string) bool {

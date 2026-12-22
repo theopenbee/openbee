@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -32,35 +33,33 @@ const (
 )
 
 type fieldInput struct {
-	text   string
-	on     bool
-	reveal bool
+	text   *ui.Signal[string]
+	on     *ui.Signal[bool]
+	reveal *ui.Signal[bool]
+	input  ui.Element
 }
 
 type formState struct {
 	fields  map[string]*fieldInput
-	botName string
-	invalid []string
-	focus   string
+	botName *ui.Signal[string]
+	invalid *ui.Signal[[]string]
 }
 
-type formKey struct{}
-
-func newForm(detail api.PluginDetail) formState {
+func newForm(detail api.PluginDetail) *formState {
 	values, bools := model.InitialFieldValues(detail, nil)
 	fields := make(map[string]*fieldInput, len(detail.Fields))
 	for _, f := range detail.Fields {
-		fields[f.Key] = &fieldInput{text: values[f.Key], on: bools[f.Key]}
+		fields[f.Key] = &fieldInput{text: ui.NewSignal(values[f.Key]), on: ui.NewSignal(bools[f.Key]), reveal: ui.NewSignal(false)}
 	}
-	return formState{fields: fields, botName: detail.BotName}
+	return &formState{fields: fields, botName: ui.NewSignal(detail.BotName), invalid: ui.NewSignalFunc[[]string](nil, slices.Equal)}
 }
 
 func (fs *formState) values() (model.FieldValues, map[string]bool) {
 	values := model.FieldValues{}
 	bools := map[string]bool{}
 	for key, in := range fs.fields {
-		values[key] = in.text
-		bools[key] = in.on
+		values[key] = in.text.Peek()
+		bools[key] = in.on.Peek()
 	}
 	return values, bools
 }
@@ -71,76 +70,75 @@ func formIdentity(reset int, detail api.PluginDetail) string {
 	return strconv.Itoa(reset) + ":" + string(config) + ":" + string(fields) + ":" + detail.BotName
 }
 
-func (d *Page) settingsForm(c *ui.Context, tk theme.Tokens, st *detailState, detail api.PluginDetail, name string) {
-	form := ui.Column(c).Key(formIdentity(st.reset, detail)).MinWidth(0).Gap(formFieldGap)
-	fs := ui.Local(form, formKey{}, func() formState { return newForm(detail) })
-	submit := func() { d.saveSettings(st, fs, detail, name) }
-	form.Children(func() {
-		for _, f := range detail.Fields {
-			if in := fs.fields[f.Key]; in != nil {
-				settingsField(c, tk, fs, in, f, detail.Config, submit)
+func (d *Page) settingsForm(tk theme.Tokens, st *detailState, detail *ui.Memo[api.PluginDetail], name string) {
+	identity := func() string { return formIdentity(st.reset.Get(), detail.Get()) }
+	ui.DynamicOn(identity, func(string) {
+		current := detail.Peek()
+		fs := newForm(current)
+		submit := func() { d.saveSettings(st, fs, detail.Peek, name) }
+		ui.Column().Style(s.MinWidth(0), s.Gap(formFieldGap)).Children(func() {
+			for _, f := range current.Fields {
+				if in := fs.fields[f.Key]; in != nil {
+					settingsField(tk, fs, in, f, current.Config, submit)
+				}
 			}
-		}
-		if model.IsChannel(detail.Type) {
-			label := locales.PluginsDetailBotName()
-			kit.Field(c, tk, label, locales.PluginsDetailBotNameHelp(), "", func() {
-				kit.TextInput(c, tk, &fs.botName, label, "").OnSubmit(submit)
+			if model.IsChannel(current.Type) {
+				label := locales.PluginsDetailBotName()
+				kit.Field(tk, label, locales.PluginsDetailBotNameHelp(), "", func() {
+					kit.TextInput(tk, fs.botName, label, "").OnSubmit(submit)
+				})
+			}
+			ui.Row().Style(
+				s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(formActionsGap),
+				s.Padding(formActionsTop, 0, 0, 0), s.BorderWidth(cardBorder, 0, 0, 0), s.BorderColor(tk.BorderSubtle),
+			).Children(func() {
+				kit.Button(tk, locales.PluginsDetailReset, kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeMD, Disabled: st.saving.Get}).
+					OnClick(func() { st.reset.Set(st.reset.Peek() + 1) })
+				detailSaveButton(tk, st, submit)
 			})
-		}
-		ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Justify(ui.End).Gap(formActionsGap).
-			Padding(formActionsTop, 0, 0, 0).BorderWidth(cardBorder, 0, 0, 0).BorderColor(tk.BorderSubtle).Children(func() {
-			kit.Button(c, tk, locales.PluginsDetailReset(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeMD, Disabled: st.saving}).
-				OnClick(func() { st.reset++ })
-			saveButton(c, tk, st).OnClick(submit)
 		})
 	})
 }
 
-func saveButton(c *ui.Context, tk theme.Tokens, st *detailState) ui.Element {
-	shown := false
-	if st.saved {
-		if st.savedAt.IsZero() {
-			st.savedAt = c.Now()
+func detailSaveButton(tk theme.Tokens, st *detailState, submit func()) {
+	ui.DynamicOn(st.saved.Get, func(saved bool) {
+		opts := kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD, Loading: st.saving.Get}
+		text := locales.PluginsDetailSave
+		if saved {
+			text, opts.Icon = locales.PluginsDetailSaved, "check"
 		}
-		if left := detailSavedFlash - c.Now().Sub(st.savedAt); left > 0 {
-			shown = true
-			c.After(left)
-		} else {
-			st.saved = false
-		}
-	}
-	opts := kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD, Loading: st.saving}
-	text := locales.PluginsDetailSave()
-	if shown {
-		text, opts.Icon = locales.PluginsDetailSaved(), "check"
-	}
-	return kit.Button(c, tk, text, opts)
+		kit.Button(tk, text, opts).OnClick(submit)
+	})
 }
 
-func (d *Page) saveSettings(st *detailState, fs *formState, detail api.PluginDetail, name string) {
-	if st.saving {
+func (d *Page) saveSettings(st *detailState, fs *formState, detail func() api.PluginDetail, name string) {
+	if st.saving.Peek() {
 		return
 	}
+	current := detail()
 	values, bools := fs.values()
-	fs.invalid = model.ValidateInts(detail.Fields, values)
-	if len(fs.invalid) > 0 {
-		fs.focus = fs.invalid[0]
+	invalid := model.ValidateInts(current.Fields, values)
+	fs.invalid.Set(invalid)
+	if len(invalid) > 0 {
+		if in := fs.fields[invalid[0]]; in != nil && in.input.Valid() {
+			in.input.Focus()
+		}
 		return
 	}
-	update, changed := model.BuildSettingsPayload(detail, values, bools, fs.botName)
+	update, changed := model.BuildSettingsPayload(current, values, bools, fs.botName.Peek())
 	if !changed {
 		d.s.Toast(kit.Toast{Tone: kit.ToneInfo, Title: locales.PluginsDetailNoChanges()})
 		return
 	}
-	st.saving = true
-	enabled, channel := detail.Enabled, model.IsChannel(detail.Type)
-	d.s.Plugins().SaveSettings(detail.ID, update, func(err error) {
-		st.saving = false
+	st.saving.Set(true)
+	enabled, channel := current.Enabled, model.IsChannel(current.Type)
+	d.s.Plugins().SaveSettings(current.ID, update, func(err error) {
+		st.saving.Set(false)
 		if err != nil {
 			d.toastError(err)
 			return
 		}
-		st.saved, st.savedAt = true, time.Time{}
+		st.flash()
 		title := locales.PluginsToastSavedEnableHint()
 		switch {
 		case !channel:
@@ -152,7 +150,7 @@ func (d *Page) saveSettings(st *detailState, fs *formState, detail api.PluginDet
 	})
 }
 
-func settingsField(c *ui.Context, tk theme.Tokens, fs *formState, in *fieldInput, f api.PluginConfigField, config map[string]any, submit func()) {
+func settingsField(tk theme.Tokens, fs *formState, in *fieldInput, f api.PluginConfigField, config map[string]any, submit func()) {
 	lang := i18n.Locale()
 	label := l10n.Localized(f.Label, lang)
 	if label == "" {
@@ -167,43 +165,44 @@ func settingsField(c *ui.Context, tk theme.Tokens, fs *formState, in *fieldInput
 	if text := defaultText(f.Default); text != "" {
 		hint = locales.PluginsDetailDefaultValue(text)
 	}
-	box := ui.Column(c).Key(f.Key).MinWidth(0)
+	box := ui.Column().Style(s.MinWidth(0))
 	if f.Type == fieldBool {
-		box.Margin(0, 0, 0, -checkboxOutdent)
+		box.Style(s.Margin(0, 0, 0, -checkboxOutdent))
 	}
 	box.Children(func() {
 		switch f.Type {
 		case fieldBool:
-			kit.CheckboxRow(c, tk, &in.on, title, help)
+			kit.CheckboxRow(tk, in.on, title, help)
 		case fieldList:
 			if help == "" {
 				help = locales.PluginsDetailListHelp()
 			}
-			kit.Field(c, tk, title, help, "", func() {
-				kit.TextArea(c, tk, &in.text, title, locales.PluginsDetailListHelp(), listMinLines, listMaxLines)
+			kit.Field(tk, title, help, "", func() {
+				kit.TextArea(tk, in.text, title, locales.PluginsDetailListHelp(), listMinLines, listMaxLines)
 			})
 		case fieldSecret:
 			placeholder := hint
 			if mask, ok := config[f.Key].(string); ok && mask != "" {
 				placeholder = locales.PluginsDetailSecretSaved(mask)
 			}
-			kit.Field(c, tk, title, help, "", func() {
-				kit.PasswordInput(c, tk, &in.text, &in.reveal, title, placeholder).OnSubmit(submit)
+			kit.Field(tk, title, help, "", func() {
+				kit.PasswordInput(tk, in.text, in.reveal, title, placeholder).OnSubmit(submit)
 			})
 		default:
-			errText := ""
-			if slices.Contains(fs.invalid, f.Key) {
-				errText = locales.PluginsDetailIntInvalid(label)
+			invalid := func() bool { return slices.Contains(fs.invalid.Get(), f.Key) }
+			errText := func() string {
+				if invalid() {
+					return locales.PluginsDetailIntInvalid(label)
+				}
+				return ""
 			}
-			kit.Field(c, tk, title, help, errText, func() {
-				input := kit.TextInput(c, tk, &in.text, title, hint).OnSubmit(submit)
-				if input.Changed() && errText != "" {
-					fs.invalid = slices.DeleteFunc(fs.invalid, func(key string) bool { return key == f.Key })
-				}
-				if fs.focus == f.Key {
-					fs.focus = ""
-					input.Focus()
-				}
+			kit.Field(tk, title, help, errText, func() {
+				input := kit.TextInput(tk, in.text, title, hint).OnSubmit(submit).OnChange(func() {
+					if list := fs.invalid.Peek(); slices.Contains(list, f.Key) {
+						fs.invalid.Set(slices.DeleteFunc(slices.Clone(list), func(key string) bool { return key == f.Key }))
+					}
+				})
+				in.input = input.Element
 			})
 		}
 	})

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -42,163 +43,228 @@ const (
 	pastedName         = "pasted-%d.png"
 )
 
-type composerKey struct{}
-
-type inputRowKey struct{}
-
 type composerState struct {
-	draft     string
-	files     []string
-	failed    int
-	sending   int
-	composing bool
+	draft     *ui.Signal[string]
+	files     *ui.Signal[[]string]
+	failed    *ui.Signal[int]
+	sending   *ui.Signal[int]
 	caret     int
 	selecting bool
-	caretTo   int
-	moveCaret bool
+	focused   bool
 	focus     bool
-	mention   mentionState
+	input     *ui.TextAreaElement
+	mention   *mentionState
+}
+
+func newComposerState() *composerState {
+	return &composerState{
+		draft:   ui.NewSignal(""),
+		files:   ui.NewSignalFunc[[]string](nil, slices.Equal[[]string]),
+		failed:  ui.NewSignal(0),
+		sending: ui.NewSignal(0),
+		mention: newMentionState(),
+	}
+}
+
+func (cm *composerState) clear() {
+	cm.draft.Set("")
+	cm.files.Set(nil)
+	cm.failed.Set(0)
+	cm.sending.Set(0)
+	cm.mention.reset()
+}
+
+func (cm *composerState) focusNow() {
+	if cm.input != nil {
+		cm.input.Focus()
+		return
+	}
+	cm.focus = true
 }
 
 func (cm *composerState) canSend() bool {
-	return strings.TrimSpace(cm.draft) != "" || len(cm.files) > 0
+	return strings.TrimSpace(cm.draft.Get()) != "" || len(cm.files.Get()) > 0
 }
 
 func (cm *composerState) addFiles(paths ...string) {
+	files := slices.Clone(cm.files.Peek())
 	for _, p := range paths {
-		if !slices.Contains(cm.files, p) {
-			cm.files = append(cm.files, p)
+		if !slices.Contains(files, p) {
+			files = append(files, p)
 		}
 	}
+	cm.files.Set(files)
 }
 
 func (cm *composerState) removeFile(path string) {
-	cm.files = slices.DeleteFunc(slices.Clone(cm.files), func(p string) bool { return p == path })
+	cm.files.Set(slices.DeleteFunc(slices.Clone(cm.files.Peek()), func(p string) bool { return p == path }))
 }
 
 func (cm *composerState) restore(text string, files []string) {
-	if cm.draft != "" {
-		text += "\n" + cm.draft
+	if d := cm.draft.Peek(); d != "" {
+		text += "\n" + d
 	}
-	cm.draft = text
-	later := cm.files
-	cm.files = files
+	cm.draft.Set(text)
+	later := cm.files.Peek()
+	cm.files.Set(files)
 	cm.addFiles(later...)
 }
 
-func (cm *composerState) placeCaret(at int) {
-	cm.caretTo, cm.moveCaret = at, true
-}
-
-func composerWide(c *ui.Context) bool {
-	w, _ := c.Size()
-	return w >= theme.BreakComposer
-}
-
-func (v *View) composer(c *ui.Context, tk theme.Tokens, p pane) {
-	cm := &p.cs.composer
-	wide := composerWide(c)
-	bottom := float32(composerBottom)
-	if wide {
-		bottom = composerBottomWide
+func (cm *composerState) placeCaret(c *ui.Context, at int) {
+	ta := cm.input
+	if ta == nil {
+		return
 	}
-	ui.Column(c).Key(composerKey{}).Shrink(0).Background(tk.Background).Padding(0, 0, bottom, 0).Children(func() {
-		column(c, func() {
-			if cm.failed > 0 {
-				title := locales.ChatUploadError(cm.failed)
-				kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: title, OnDismiss: func() { cm.failed = 0 }}).
-					Margin(0, 0, composerAlertGap, 0)
-			}
-			v.composerBox(c, tk, p, wide)
-		})
+	ta.SetTextSelection(at, at)
+	c.Post(func() {
+		if cm.input == ta {
+			ta.SetTextSelection(at, at)
+		}
 	})
 }
 
-func (v *View) composerBox(c *ui.Context, tk theme.Tokens, p pane, wide bool) {
-	cm := &p.cs.composer
-	box := ui.Column(c).Radius(theme.RadiusSurface).Background(tk.Surface).Padding(composerBoxPad)
-	if files := box.DroppedFiles(); files != nil {
-		v.upload(p.cs, files)
-	}
-	border := tk.Border
-	switch {
-	case box.FileDragOver():
-		border = tk.Accent
-	case box.FocusWithin():
-		border = tk.BorderStrong
-	}
-	gap := float32(composerGap)
-	if wide {
-		gap = composerGapWide
-	}
-	box.Border(1, box.AnimateColor("border", border, colorFade)).Children(func() {
-		if len(cm.files) > 0 {
-			chips(c, tk, cm, wide)
+func composerWide() func() bool {
+	width := windowWidth()
+	return func() bool { return width() >= theme.BreakComposer }
+}
+
+func (v *View) composer(tk theme.Tokens, p pane) {
+	cm := p.cs.composer
+	wide := composerWide()
+	ui.Column().Style(s.NoShrink(true), s.Background(tk.Background), s.PaddingBottom(func() float32 {
+		if wide() {
+			return composerBottomWide
 		}
-		ui.Row(c).Key(inputRowKey{}).AlignItems(ui.End).Gap(gap).Children(func() {
-			if !wide {
-				v.attachButton(c, tk, p).Margin(0, 0, composerButtonLift, 0)
-			}
-			v.input(c, tk, p, wide)
-			if !wide {
-				v.sendButton(c, tk, p).Margin(0, 0, composerButtonLift, 0)
-			}
-		})
-		if wide {
-			ui.Row(c).AlignItems(ui.Center).Gap(gap).Children(func() {
-				v.attachButton(c, tk, p)
-				ui.Text(c, composerHint(p.cid)).FontSize(hintSize).TextColor(tk.TextMuted).SingleLine().Grow(1).MinWidth(0)
-				v.sendButton(c, tk, p)
+		return composerBottom
+	})).Children(func() {
+		column(func() {
+			ui.Show(func() bool { return cm.failed.Get() > 0 }, func() {
+				ui.DynamicOn(cm.failed.Get, func(n int) {
+					kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.ChatUploadError(n), OnDismiss: func() { cm.failed.Set(0) }}).
+						Style(s.Margin(0, 0, composerAlertGap, 0))
+				})
 			})
-		}
+			v.composerBox(tk, p, wide)
+		})
 	})
 }
 
-func (v *View) input(c *ui.Context, tk theme.Tokens, p pane, wide bool) {
-	cm, cs := &p.cs.composer, p.cs
-	font, padY, padX, minH := float32(composerFont), float32(composerPadY), float32(composerPadX), float32(composerMin)
-	if wide {
-		font, padY, padX, minH = composerFontWide, composerPadYWide, composerPadXWide, composerMinWide
+func (v *View) composerBox(tk theme.Tokens, p pane, wide func() bool) {
+	cm := p.cs.composer
+	narrow := kit.Not(wide)
+	over := ui.NewSignal(false)
+	gap := func() float32 {
+		if wide() {
+			return composerGapWide
+		}
+		return composerGap
 	}
-	svc := c.Services()
-	ta := ui.TextAreaBase(c.Key(p.cid), &cm.draft).Label(locales.ChatMessageLabel()).Placeholder(placeholder(p)).
-		FontSize(font).LineHeight(composerLine/font).TextColor(tk.Foreground).Padding(padY, padX).
-		Lines(1, composerMaxLines).MinHeight(minH).MaxHeight(composerMax).Grow(1).MinWidth(0).FocusRing(false).
-		OnTextKey(func(k ui.TextKey) bool { return v.composerKey(p, k) }).
-		OnPaste(func(text string) bool { return v.paste(cs, svc, text) })
-	if cm.moveCaret {
-		ta.SetTextSelection(cm.caretTo, cm.caretTo)
-		cm.moveCaret = false
+	box := ui.Column()
+	box.Style(s.Radius(theme.RadiusSurface), s.Background(tk.Surface), s.Padding(composerBoxPad), s.BorderWidth(1), s.BorderColor(func() s.Color {
+		switch {
+		case over.Get():
+			return tk.Accent
+		case box.FocusWithin():
+			return tk.BorderStrong
+		}
+		return tk.Border
+	}), fadeColors).OnFileDragOver(over.Set).OnFileDrop(func(files []string) {
+		v.upload(p.cs, files)
+	}).Children(func() {
+		ui.Show(func() bool { return len(cm.files.Get()) > 0 }, func() {
+			chips(tk, cm, wide)
+		})
+		ui.Row().Style(s.Align(s.End), s.Gap(gap)).Children(func() {
+			ui.Show(narrow, func() {
+				v.attachButton(tk, p).Style(s.Margin(0, 0, composerButtonLift, 0))
+			})
+			v.input(tk, p, wide)
+			ui.Show(narrow, func() {
+				v.sendButton(tk, p).Style(s.Margin(0, 0, composerButtonLift, 0))
+			})
+		})
+		ui.Show(wide, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(gap)).Children(func() {
+				v.attachButton(tk, p)
+				ui.Text(composerHint(p.cid)).Style(s.FontSize(hintSize), s.TextColor(tk.TextMuted), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				v.sendButton(tk, p)
+			})
+		})
+	})
+}
+
+func (v *View) input(tk theme.Tokens, p pane, wide func() bool) {
+	c := ui.Current()
+	cm, cs := p.cs.composer, p.cs
+	pick := func(narrow, wideValue float32) func() float32 {
+		return func() float32 {
+			if wide() {
+				return wideValue
+			}
+			return narrow
+		}
 	}
+	font := pick(composerFont, composerFontWide)
+	var ta *ui.TextAreaElement
+	track := func() {
+		if isBee(p.cid) && cm.input == ta {
+			v.trackMention(cm)
+		}
+	}
+	ta = ui.TextAreaBase(cm.draft).Placeholder(func() string { return v.placeholder(p) }).Lines(1, composerMaxLines).
+		OnTextKey(func(k ui.TextKey) bool {
+			took := v.composerKey(c, p, ta, k)
+			c.Post(track)
+			return took
+		}).
+		OnPaste(func(text string) bool { return v.paste(c, cs, text) })
+	ta.Label(locales.ChatMessageLabel()).FocusRing(false).Style(
+		s.FontSize(font), s.LineHeight(func() float32 { return composerLine / font() }), s.TextColor(tk.Foreground),
+		s.PaddingY(pick(composerPadY, composerPadYWide)), s.PaddingX(pick(composerPadX, composerPadXWide)),
+		s.MinHeight(pick(composerMin, composerMinWide)), s.MaxHeight(composerMax), s.Grow(1), s.MinWidth(0),
+	).OnFocus(func(on bool) {
+		cm.focused = on
+		track()
+	}).OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerMove {
+			c.Post(track)
+		}
+	})
+	cm.input = ta
+	ui.OnCleanup(func() {
+		if cm.input == ta {
+			cm.input = nil
+			cm.focused = false
+		}
+	})
 	if cm.focus {
 		cm.focus = false
-		ta.Focus()
+		ta.AutoFocus()
 	}
-	start, end := ta.TextSelection()
-	cm.caret, cm.selecting, cm.composing = end, start != end, ta.Composing()
 	if isBee(p.cid) {
-		v.trackMention(cm, ta.Focused())
-		v.mentionPopup(c, tk, cm, ta)
+		ui.Watch(cm.draft.Get, func(_, _ string) { track() })
+		v.mentionPopup(tk, cm, ta.Element)
 	}
 }
 
-func (v *View) attachButton(c *ui.Context, tk theme.Tokens, p pane) ui.Element {
-	return kit.IconButton(c, tk, "paperclip", locales.ChatUploadFile(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
+func (v *View) attachButton(tk theme.Tokens, p pane) ui.Element {
+	return kit.IconButton(tk, "paperclip", locales.ChatUploadFile(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
 		OnClick(func() { v.attach(p) })
 }
 
-func (v *View) sendButton(c *ui.Context, tk theme.Tokens, p pane) ui.Element {
-	cm := &p.cs.composer
-	return kit.IconButton(c, tk, "arrow-up", locales.ChatSend(), kit.ButtonOpts{Size: kit.SizeSM, Disabled: !cm.canSend() || cm.sending > 0}).
-		OnClick(func() { v.send(p, cm.draft) })
+func (v *View) sendButton(tk theme.Tokens, p pane) ui.Element {
+	cm := p.cs.composer
+	disabled := func() bool { return !cm.canSend() || cm.sending.Get() > 0 }
+	return kit.IconButton(tk, "arrow-up", locales.ChatSend(), kit.ButtonOpts{Size: kit.SizeSM, Disabled: disabled}).
+		OnClick(func() { v.send(p, cm.draft.Peek()) })
 }
 
-func (v *View) composerKey(p pane, k ui.TextKey) bool {
-	cm := &p.cs.composer
-	if cm.composing {
+func (v *View) composerKey(c *ui.Context, p pane, ta *ui.TextAreaElement, k ui.TextKey) bool {
+	cm := p.cs.composer
+	if ta.Composing() {
 		return k.Key == ui.KeyEnter
 	}
-	if v.mentionKey(cm, k) {
+	if v.mentionKey(c, cm, ta, k) {
 		return true
 	}
 	if dir := stepOf(k); dir != 0 && v.step != nil {
@@ -215,18 +281,20 @@ func (v *View) composerKey(p pane, k ui.TextKey) bool {
 }
 
 func (v *View) send(p pane, text string) bool {
-	cm := &p.cs.composer
+	cm := p.cs.composer
 	content := strings.TrimSpace(text)
-	if content == "" && len(cm.files) == 0 {
+	files := cm.files.Peek()
+	if content == "" && len(files) == 0 {
 		return false
 	}
-	files := cm.files
-	cm.draft, cm.files, cm.failed = "", nil, 0
-	cm.mention.matches = nil
-	cm.sending++
-	p.cs.list.ScrollToEnd()
+	cm.draft.Set("")
+	cm.files.Set(nil)
+	cm.failed.Set(0)
+	cm.mention.matches.Set(nil)
+	cm.sending.Update(func(n int) int { return n + 1 })
+	p.cs.scrollToEnd()
 	p.ch.Send(content, files, func(err error) {
-		cm.sending--
+		cm.sending.Update(func(n int) int { return n - 1 })
 		if err == nil {
 			return
 		}
@@ -239,33 +307,33 @@ func (v *View) send(p pane, text string) bool {
 }
 
 func (v *View) upload(cs *convState, paths []string) {
-	cm := &cs.composer
-	cm.failed = 0
+	cm := cs.composer
+	cm.failed.Set(0)
 	v.s.Upload(paths, func(ok []string, failed int) {
 		cm.addFiles(ok...)
 		if failed > 0 {
-			cm.failed = failed
+			cm.failed.Set(failed)
 		}
 	})
 }
 
-func (v *View) paste(cs *convState, svc ui.Services, text string) bool {
+func (v *View) paste(c *ui.Context, cs *convState, text string) bool {
 	if text != "" {
 		return false
 	}
-	data, err := svc.ReadClipboardData(transfer.PNG).Read(transfer.PNG)
+	data, err := c.Clipboard().Data(transfer.PNG).Read(transfer.PNG)
 	if err != nil || len(data) == 0 {
 		return false
 	}
-	cm := &cs.composer
-	cm.failed = 0
+	cm := cs.composer
+	cm.failed.Set(0)
 	v.s.UploadBytes(fmt.Sprintf(pastedName, time.Now().Unix()), data, func(path string, err error) {
 		if errors.Is(err, context.Canceled) {
 			return
 		}
 		if err != nil {
 			log.Printf("chat: upload pasted image: %v", err)
-			cm.failed = 1
+			cm.failed.Set(1)
 			return
 		}
 		cm.addFiles(path)
@@ -292,11 +360,11 @@ func pickWithDialog() ([]string, error) {
 	return mygo.Dialog.Open(mygo.OpenDialogOptions{Multiple: true})
 }
 
-func placeholder(p pane) string {
-	if p.worker == nil {
+func (v *View) placeholder(p pane) string {
+	if p.bee() {
 		return locales.ChatMessagePlaceholder(locales.ChatBeeLabel())
 	}
-	return locales.ChatMessagePlaceholder(p.worker.Name)
+	return locales.ChatMessagePlaceholder(p.worker.Get().Name)
 }
 
 func composerHint(cid string) string {

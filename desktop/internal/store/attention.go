@@ -15,6 +15,9 @@ const confirmationID = "notifications-enabled"
 var ErrNotificationsDenied = errors.New("notifications are not allowed")
 
 func (s *Store) SetActive(conversationID string) {
+	if s.active != conversationID {
+		s.touch()
+	}
 	s.active = conversationID
 	if s.o.Notifier.Foreground() {
 		s.closeActive()
@@ -26,6 +29,9 @@ func (s *Store) Active() string {
 }
 
 func (s *Store) SetDetached(conversationID string, open bool) {
+	if s.detached[conversationID] != open {
+		s.touch()
+	}
 	if open {
 		if s.detached == nil {
 			s.detached = map[string]bool{}
@@ -46,6 +52,7 @@ func (s *Store) FocusDetached(conversationID string) {
 	if s.focused == conversationID {
 		return
 	}
+	s.touch()
 	s.focused = conversationID
 	if !s.foreground || s.Phase != PhaseReady {
 		return
@@ -141,6 +148,7 @@ func (s *Store) NotificationsSupported() bool {
 }
 
 func (s *Store) SetNotifications(on bool) {
+	s.touch()
 	choice := prefs.NotificationsOff
 	if on {
 		choice = prefs.NotificationsOn
@@ -153,6 +161,7 @@ func (s *Store) SetNotifications(on bool) {
 }
 
 func (s *Store) DismissNotificationsHint() {
+	s.touch()
 	s.Prefs.NotificationsHintDismissed = true
 	s.savePrefs()
 }

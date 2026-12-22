@@ -39,8 +39,8 @@ func (s Shortcut) Text() string {
 	return text(s, runtime.GOOS)
 }
 
-func (s Shortcut) Register(c *ui.Context, fn func()) {
-	c.OnShortcut(s.Mods, s.Key, fn)
+func (s Shortcut) Register(fn func()) {
+	ui.Shortcut(s.Mods, s.Key, fn)
 }
 
 func (s Shortcut) On(e ui.Element, fn func()) ui.Element {

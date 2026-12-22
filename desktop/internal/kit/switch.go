@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -25,7 +26,7 @@ const (
 	checkFillFrom     = 0.6
 	checkCopyStart    = 1
 	checkCopyTop      = (theme.ControlMD - bodyFontSize*theme.BodyLineHeight) / 2
-	switchDisabled    = 0.5
+	switchDisabled    = 0.25
 )
 
 var (
@@ -33,123 +34,107 @@ var (
 	checkPath   = [...]ui.Point{{X: 4.25, Y: 9.25}, {X: 7.25, Y: 12.25}, {X: 13.75, Y: 5.75}}
 )
 
-func SwitchRow(c *ui.Context, tk theme.Tokens, on *bool, title, description string, disabled bool) ui.Element {
-	s := ui.SwitchBase(c, on).Disabled(disabled).Label(title).FontSize(bodyFontSize).AlignItems(ui.Center)
-	if description == "" {
-		s.MinHeight(theme.ControlMD).Gap(switchLabelGap)
-	} else {
-		s.Description(description).Justify(ui.SpaceBetween).Gap(switchRowGap)
+func SwitchRow(tk theme.Tokens, on *ui.Signal[bool], title, description string, disabled func() bool) ui.Element {
+	sw := ui.SwitchBase(on).Label(title).Group().Style(style.FontSize(bodyFontSize), style.Align(style.Center))
+	if disabled != nil {
+		sw.Disabled(disabled)
 	}
-	return s.Children(func() {
+	if description == "" {
+		sw.Style(style.MinHeight(theme.ControlMD), style.Gap(switchLabelGap))
+	} else {
+		sw.Description(description).Style(style.Justify(style.SpaceBetween), style.Gap(switchRowGap))
+	}
+	return sw.Children(func() {
 		if description == "" {
-			switchTrack(c, tk, s, *on, disabled)
+			switchTrack(tk, on)
 			if title != "" {
-				ui.Text(c, title).TextColor(tk.Foreground)
+				ui.Text(title).Style(style.TextColor(tk.Foreground))
 			}
 			return
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(rowCopyGap).Children(func() {
-			ui.Text(c, title).FontWeight(mediumWeight).TextColor(tk.Foreground)
-			ui.Text(c, description).TextColor(tk.TextSecondary)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(rowCopyGap)).Children(func() {
+			ui.Text(title).Style(style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground))
+			ui.Text(description).Style(style.TextColor(tk.TextSecondary))
 		})
-		switchTrack(c, tk, s, *on, disabled)
+		switchTrack(tk, on)
 	})
 }
 
-func Switch(c *ui.Context, tk theme.Tokens, on *bool, label string, disabled bool) ui.Element {
-	s := ui.SwitchBase(c, on).Disabled(disabled).Label(label).Shrink(0)
-	if disabled {
-		s.Opacity(switchDisabled)
+func Switch(tk theme.Tokens, on *ui.Signal[bool], label string, disabled func() bool) ui.Element {
+	sw := ui.SwitchBase(on).Label(label).Group().Style(style.NoShrink(true), style.Disabled(style.Opacity(switchDisabled)))
+	if disabled != nil {
+		sw.Disabled(disabled)
 	}
-	return s.Children(func() { switchTrack(c, tk, s, *on, disabled) })
+	return sw.Children(func() { switchTrack(tk, on) })
 }
 
-func switchTrack(c *ui.Context, tk theme.Tokens, s ui.Element, on, disabled bool) {
-	bg := tk.ControlTrack
-	switch {
-	case on:
-		bg = tk.ControlOn
-	case s.Hovered() && !disabled:
-		bg = tk.ControlTrackHover
-	}
-	stretch := float32(0)
-	if s.Pressed() && !disabled {
-		stretch = switchStretch
-	}
-	x := float32(0)
-	if on {
-		x = switchTravel - stretch
-	}
-	track := ui.Row(c).Size(switchTrackWidth, switchTrackHeight).Shrink(0).Padding(switchPadding).
-		Radius(theme.RadiusPill).Background(s.AnimateColor("track", bg, standard))
-	track.Children(func() {
-		thumb := ui.Box(c).Height(switchThumb).Radius(theme.RadiusPill).Background(tk.ControlThumb)
-		thumb.Width(thumb.AnimateTo("width", switchThumb+stretch, ui.Snappy)).
-			Translate(thumb.AnimateTo("x", x, switchGlide), 0)
-		theme.WithShadow(thumb, tk.ShadowThumb)
+var (
+	switchTrackMotion = ui.Animate(&ui.Transition{Animation: standard, Colors: true})
+	switchThumbMotion = ui.Animate(&ui.Transition{Animation: switchGlide, Pose: true, Size: true})
+)
+
+func switchTrack(tk theme.Tokens, on *ui.Signal[bool]) {
+	stretched := style.Width(switchThumb + switchStretch)
+	ui.Row().Style(
+		style.Width(switchTrackWidth), style.Height(switchTrackHeight), style.NoShrink(true), style.Padding(switchPadding),
+		style.Radius(theme.RadiusPill), style.Background(tk.ControlTrack), style.GroupHover(style.Background(tk.ControlTrackHover)),
+		style.When(on, style.Background(tk.ControlOn), style.GroupHover(style.Background(tk.ControlOn))), switchTrackMotion,
+	).Children(func() {
+		ui.Box().Style(
+			style.Width(switchThumb), style.Height(switchThumb), style.Radius(theme.RadiusPill), style.Background(tk.ControlThumb),
+			theme.Thumb.Constant(), style.GroupPressed(stretched),
+			style.When(on, style.X(switchTravel), style.GroupPressed(stretched, style.X(switchTravel-switchStretch))),
+			switchThumbMotion,
+		)
 	})
 }
 
-func CheckboxRow(c *ui.Context, tk theme.Tokens, on *bool, title, description string) ui.Element {
+var (
+	checkPress = ui.Animate(&ui.Transition{Animation: instant, Pose: true, Colors: true})
+	checkShow  = ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true, Opacity: true})
+)
+
+func CheckboxRow(tk theme.Tokens, on *ui.Signal[bool], title, description string) ui.Element {
 	name := title
 	if name == "" {
 		name = locales.ArcCheckboxLabel()
 	}
-	b := ui.CheckboxBase(c, on).Label(name).AlignItems(ui.Start)
+	b := ui.CheckboxBase(on).Label(name).Group().Style(style.Align(style.Start))
 	if description != "" {
 		b.Description(description)
 	}
-	border := tk.BorderStrong
-	switch {
-	case *on:
-		border = tk.ControlOn
-	case b.Hovered():
-		border = tk.TextMuted
-	}
-	scale := float32(1)
-	if b.Pressed() {
-		scale = checkPressScale
-	}
-	shown := float32(0)
-	if *on {
-		shown = 1
-	}
 	return b.Children(func() {
-		ui.Box(c).Size(theme.ControlMD, theme.ControlMD).Shrink(0).Center().Children(func() {
+		ui.Box().Style(style.Width(theme.ControlMD), style.Height(theme.ControlMD), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			radius := theme.Concentric(theme.RadiusControl, checkInset)
-			box := ui.Box(c).Size(checkVisual, checkVisual).Radius(radius).Background(tk.Surface).
-				Border(1, b.AnimateColor("border", border, fast))
-			pressed := box.AnimateTo("press", scale, instant)
-			box.Scale(pressed, pressed)
-			fill := box.AnimateTo("fill", shown, ui.Snappy)
-			mark := box.AnimateTo("mark", shown, ui.Snappy)
+			box := ui.Box().Style(
+				style.Width(checkVisual), style.Height(checkVisual), style.Radius(radius), style.Background(tk.Surface),
+				style.BorderWidth(1), style.BorderColor(tk.BorderStrong), style.GroupHover(style.BorderColor(tk.TextMuted)),
+				style.When(on, style.BorderColor(tk.ControlOn), style.GroupHover(style.BorderColor(tk.ControlOn))),
+				style.GroupPressed(style.Scale(checkPressScale)), checkPress,
+			)
 			glyph := tk.ControlThumb
 			box.Children(func() {
-				fillScale := checkFillFrom + (1-checkFillFrom)*fill
-				ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(radius).Background(tk.ControlOn).
-					Opacity(min(1, fill)).Scale(fillScale, fillScale)
-			})
-			box.DrawOver(func(p *ui.Painter, r ui.Rect) {
-				if mark <= 0 {
-					return
-				}
-				path := new(ui.Path).MoveTo(r.X+checkPath[0].X, r.Y+checkPath[0].Y)
-				for _, pt := range checkPath[1:] {
-					path.LineTo(r.X+pt.X, r.Y+pt.Y)
-				}
-				path.Join(ui.RoundJoin).Cap(ui.RoundCap).Trim(0, min(1, mark))
-				p.StrokePath(path, checkStroke, glyph.Alpha(min(1, mark)))
+				shown := style.Of(style.Opacity(1), style.Scale(1))
+				ui.Box().Style(fillParent, style.Radius(radius), style.Background(tk.ControlOn), style.Opacity(0), style.Scale(checkFillFrom), style.When(on, shown), checkShow)
+				ui.Box().Style(fillParent, style.Opacity(0), style.When(on, style.Opacity(1)), checkShow).Draw(func(p *ui.Painter, r ui.Rect) {
+					path := new(ui.Path).MoveTo(r.X+checkPath[0].X, r.Y+checkPath[0].Y)
+					for _, pt := range checkPath[1:] {
+						path.LineTo(r.X+pt.X, r.Y+pt.Y)
+					}
+					path.Join(ui.RoundJoin).Cap(ui.RoundCap)
+					p.StrokePath(path, checkStroke, glyph)
+				})
 			})
 		})
 		if title == "" && description == "" {
 			return
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(rowCopyGap).Padding(checkCopyTop, 0, 0, checkCopyStart).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(rowCopyGap), style.Padding(checkCopyTop, 0, 0, checkCopyStart)).Children(func() {
 			if title != "" {
-				ui.Text(c, title).FontSize(bodyFontSize).FontWeight(mediumWeight).TextColor(tk.Foreground)
+				ui.Text(title).Style(style.FontSize(bodyFontSize), style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground))
 			}
 			if description != "" {
-				ui.Text(c, description).FontSize(smallFontSize).TextColor(tk.TextMuted)
+				ui.Text(description).Style(style.FontSize(smallFontSize), style.TextColor(tk.TextMuted))
 			}
 		})
 	})

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/prefs"
@@ -124,6 +125,11 @@ type Store struct {
 	media   map[string]*mediaFetch
 	streams *mediaStreams
 	avatars *avatarImages
+
+	rev     *ui.Signal[uint64]
+	post    func(func())
+	pending bool
+	queued  bool
 }
 
 type writer struct {
@@ -156,7 +162,13 @@ func New(o Options) *Store {
 	if o.SetThemeSource == nil {
 		o.SetThemeSource = func(string) {}
 	}
-	s := &Store{o: o, foreground: true}
+	s := &Store{o: o, foreground: true, rev: ui.NewSignal(uint64(0)), post: o.Post}
+	s.o.Post = func(fn func()) {
+		s.post(func() {
+			fn()
+			s.bump()
+		})
+	}
 	if base, err := api.NormalizeBaseURL(o.LocalServer); err == nil {
 		s.local = base
 	}
@@ -192,6 +204,40 @@ func (s *Store) Busy() int {
 
 func (s *Store) Post(fn func()) {
 	s.o.Post(fn)
+}
+
+func (s *Store) Track() {
+	s.rev.Get()
+}
+
+func (s *Store) Revision() uint64 {
+	return s.rev.Peek()
+}
+
+func (s *Store) bump() {
+	s.pending = false
+	s.rev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (s *Store) touch() {
+	s.pending = true
+	if s.queued {
+		return
+	}
+	s.queued = true
+	s.post(func() {
+		s.queued = false
+		if s.pending {
+			s.bump()
+		}
+	})
+}
+
+func Get[T any](s *Store, fn func() T) func() T {
+	return func() T {
+		s.Track()
+		return fn()
+	}
 }
 
 func (s *Store) async(work func(ctx context.Context, c *api.Client) func(), canceled func()) {
@@ -272,6 +318,7 @@ func (s *Store) ThemePref() string {
 }
 
 func (s *Store) SetTheme(pref string) {
+	s.touch()
 	pref = normalizeTheme(pref)
 	s.Prefs.Theme = pref
 	s.savePrefs()
@@ -279,6 +326,7 @@ func (s *Store) SetTheme(pref string) {
 }
 
 func (s *Store) SetLanguage(lang string) {
+	s.touch()
 	lang = resolveLanguage(lang)
 	s.Prefs.Language = lang
 	s.savePrefs()

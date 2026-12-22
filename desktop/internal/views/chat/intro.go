@@ -1,9 +1,11 @@
 package chat
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -17,16 +19,21 @@ const (
 	introDescLines = 4
 )
 
-func workerIntro(c *ui.Context, tk theme.Tokens, w api.Worker, img ui.ImageSource) {
-	ui.Column(c).AlignItems(ui.Center).Gap(introGap).PaddingY(introPadY).Children(func() {
-		kit.WorkerAvatar(c, tk, w.ID, w.Name, w.Status, img, kit.AvatarXL, false)
-		ui.Column(c).AlignItems(ui.Center).Gap(introTextGap).MaxWidth(introWidth).Children(func() {
-			ui.Text(c, w.Name).FontSize(introNameSize).FontWeight(mediumWeight).TextColor(tk.Foreground).TextAlign(ui.Center).
+func (v *View) workerIntro(tk theme.Tokens, worker *ui.Memo[api.Worker]) {
+	name := func() string { return worker.Get().Name }
+	description := func() string { return worker.Get().Description }
+	ui.Column().Style(s.Align(s.Center), s.Gap(introGap), s.Padding(introPadY, 0, introPadY, 0)).Children(func() {
+		kit.WorkerAvatar(tk, func() kit.AvatarData {
+			w := worker.Get()
+			return kit.AvatarData{ID: w.ID, Name: w.Name, Status: w.Status, Image: store.Get(v.s, func() ui.ImageSource { return v.s.AvatarImage(w.Avatar) })()}
+		}, kit.AvatarXL, false)
+		ui.Column().Style(s.Align(s.Center), s.Gap(introTextGap), s.MaxWidth(introWidth)).Children(func() {
+			ui.Text(name).Style(s.FontSize(introNameSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.Foreground), s.TextAlign(s.Center)).
 				Role(ui.RoleHeading).Level(2)
-			if w.Description != "" {
-				ui.Text(c, w.Description).FontSize(bodySize).TextColor(tk.TextSecondary).TextAlign(ui.Center).MaxLines(introDescLines)
-			}
+			ui.Show(func() bool { return description() != "" }, func() {
+				ui.Text(description).Style(s.FontSize(bodySize), s.TextColor(tk.TextSecondary), s.TextAlign(s.Center), s.MaxLines(introDescLines))
+			})
 		})
-		ui.Text(c, locales.ChatEmptyWorker(w.Name)).FontSize(bodySize).TextColor(tk.TextMuted).TextAlign(ui.Center).MaxWidth(introWidth)
+		ui.Text(func() string { return locales.ChatEmptyWorker(name()) }).Style(s.FontSize(bodySize), s.TextColor(tk.TextMuted), s.TextAlign(s.Center), s.MaxWidth(introWidth))
 	})
 }

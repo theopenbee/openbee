@@ -59,6 +59,7 @@ func (ch *Chat) Ensure() {
 }
 
 func (ch *Chat) Refresh() {
+	ch.s.touch()
 	ch.seq++
 	seq := ch.seq
 	ch.Loading = true
@@ -97,6 +98,7 @@ func (ch *Chat) LoadOlder() {
 	if ch.LoadingOlder {
 		return
 	}
+	ch.s.touch()
 	before := ch.s.o.Now().UnixMilli()
 	anchor := ""
 	if len(ch.List.Msgs) > 0 {
@@ -123,6 +125,7 @@ func (ch *Chat) LoadOlder() {
 }
 
 func (ch *Chat) Send(text string, media []string, done func(error)) {
+	ch.s.touch()
 	done = orNop(done)
 	if len(media) == 0 {
 		media = nil
@@ -185,6 +188,7 @@ func (ch *Chat) Choose(id string, index int, done func(error)) {
 	if _, busy := ch.choosing[id]; busy {
 		return
 	}
+	ch.s.touch()
 	if ch.choosing == nil {
 		ch.choosing = map[string]int{}
 	}
@@ -235,6 +239,7 @@ func (ch *Chat) MarkRead(ts int64) {
 }
 
 func (ch *Chat) Clear(force bool, done func(active []api.ActiveTask, err error)) {
+	ch.s.touch()
 	if done == nil {
 		done = func([]api.ActiveTask, error) {}
 	}
@@ -256,6 +261,7 @@ func (ch *Chat) Clear(force bool, done func(active []api.ActiveTask, err error))
 }
 
 func (ch *Chat) Stop(done func(error)) {
+	ch.s.touch()
 	done = orNop(done)
 	ch.Stopping = true
 	cid := ch.ID

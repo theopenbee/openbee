@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -13,14 +14,27 @@ const (
 	progressGlyph = 16
 )
 
-func OperationProgress(c *ui.Context, tk theme.Tokens, label string, started time.Time) ui.Element {
-	now := c.Now()
-	c.After(untilNextSecond(started, now))
-	return ui.Row(c).MinHeight(theme.ControlSM).AlignItems(ui.Center).Gap(progressGap).Role(ui.RoleStatus).Children(func() {
-		Spinner(c, tk, progressGlyph).TextColor(tk.Accent)
-		Shimmer(c, tk, label)
-		ui.Text(c, model.Elapsed(started, now)).FontSize(bodyFontSize).FontFeatures("tnum").TextColor(tk.TextSecondary).SingleLine()
+func OperationProgress(tk theme.Tokens, label string, started time.Time) ui.Element {
+	now := Clock(func(now time.Time) time.Duration { return untilNextSecond(started, now) })
+	return ui.Row().Style(s.MinHeight(theme.ControlSM), s.Align(s.Center), s.Gap(progressGap)).Role(ui.RoleStatus).Children(func() {
+		Spinner(tk, progressGlyph).Style(s.TextColor(tk.Accent))
+		Shimmer(label)
+		ui.Text(func() string { return model.Elapsed(started, now.Get()) }).Style(s.FontSize(bodyFontSize), s.FontFeatures("tnum"), s.TextColor(tk.TextSecondary), s.SingleLine(true))
 	})
+}
+
+func Clock(next func(now time.Time) time.Duration) *ui.Signal[time.Time] {
+	c := ui.Current()
+	now := ui.NewSignal(c.Now())
+	var cancel func()
+	var tick func()
+	tick = func() {
+		now.Set(c.Now())
+		cancel = c.After(next(c.Now()), tick)
+	}
+	cancel = c.After(next(c.Now()), tick)
+	ui.OnCleanup(func() { cancel() })
+	return now
 }
 
 func untilNextSecond(started, now time.Time) time.Duration {

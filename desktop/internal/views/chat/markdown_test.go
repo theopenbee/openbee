@@ -330,7 +330,7 @@ func TestTableFullscreen(t *testing.T) {
 func TestLinkOpensDialogNotBrowser(t *testing.T) {
 	url := "https://example.com/guide"
 	f := newFixture(t, wideW, wideH, "w1", workerSays("Read [the guide]("+url+") first."))
-	f.click("the guide")
+	f.clickLink("the guide")
 	f.wantShown(locales.ChatLinkTitle(), locales.ChatLinkDescription(), url)
 	if opened := f.T.OpenedURLs(); len(opened) != 0 {
 		t.Fatalf("opened %q before confirming", opened)
@@ -374,7 +374,7 @@ func TestFullscreenTableLinkOpens(t *testing.T) {
 func TestLinkDialogCopiesLink(t *testing.T) {
 	url := "https://example.com/a?b=c"
 	f := newFixture(t, wideW, wideH, "w1", workerSays("See <"+url+">."))
-	f.click(url)
+	f.clickLink(url)
 	f.click(locales.ChatLinkCopy())
 	if got := f.T.Clipboard(); got != url {
 		t.Fatalf("clipboard = %q, want %q", got, url)

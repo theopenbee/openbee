@@ -6,10 +6,12 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
+	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/envpanel"
@@ -26,9 +28,16 @@ const (
 	envCardPad   = 24
 )
 
+const (
+	detailLoading = iota
+	detailFailed
+	detailReady
+)
+
 var (
-	fast   = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.CubicBezier(0.22, 1, 0.36, 1)}
-	tabIDs = []string{route.PanelConstraints, route.PanelPermissions, route.PanelEnv}
+	fast       = ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.CubicBezier(0.22, 1, 0.36, 1)}
+	fastColors = ui.Animate(&ui.Transition{Animation: fast, Colors: true})
+	tabIDs     = []string{route.PanelConstraints, route.PanelPermissions, route.PanelEnv}
 )
 
 type Panel struct {
@@ -37,90 +46,143 @@ type Panel struct {
 }
 
 type panelState struct {
-	editing  bool
-	menuOpen bool
-	del      deleteState
+	editing  *ui.Signal[bool]
+	menuOpen *ui.Signal[bool]
+	del      *deleteState
 }
 
-type panelKey struct{}
-
-type tabsKey struct{}
+type engineSpec struct {
+	id, name string
+	listed   bool
+	fallback string
+}
 
 func New(s *store.Store, nav route.Nav) *Panel {
 	return &Panel{s: s, nav: nav}
 }
 
-func (p *Panel) View(c *ui.Context, conversationID string, panel route.Panel) {
-	switch panel.Mode {
+func (p *Panel) View(conversationID string, panel func() route.Panel) {
+	tk := theme.Adaptive()
+	switch ui.Untrack(panel).Mode {
 	case route.ModeNew:
-		p.createView(c)
+		p.createView(tk)
 	case route.ModeWorker:
 		if id, ok := api.ConversationWorkerID(conversationID); ok {
-			p.workerView(c, theme.Apply(c), id, panel.Tab)
+			p.workerView(tk, id, func() string { return panel().Tab })
 		}
 	}
 }
 
-func (p *Panel) workerView(c *ui.Context, tk theme.Tokens, id, tab string) {
-	detail := p.s.WorkerDetail(id)
-	detail.Ensure()
-	root := ui.Column(c).Key(id).MinWidth(0).Gap(sectionGap)
-	st := ui.Local(root, panelKey{}, func() panelState { return panelState{} })
-	root.Children(func() {
-		switch {
-		case detail.Err != nil && !detail.Loaded:
-			kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.WorkerDetailLoadError(), Body: l10n.ErrorText(detail.Err),
-				ActionLabel: locales.CommonRetry(), OnAction: detail.Invalidate})
-		case !detail.Loaded:
-			skeleton(c, tk)
-		default:
-			w := detail.Data
-			p.header(c, tk, st, w)
-			if st.editing {
-				p.editForm(c, tk, st, w)
-			} else {
-				p.tabs(c, tk, w, tab)
-			}
-			p.deleteDialog(c, tk, &st.del)
+func ensure(s *store.Store, loads ...func()) {
+	ui.Watch(func() uint64 {
+		s.Track()
+		return s.Revision()
+	}, func(uint64, uint64) {
+		for _, load := range loads {
+			load()
 		}
 	})
 }
 
-func (p *Panel) tabs(c *ui.Context, tk theme.Tokens, w api.Worker, tab string) {
-	selected := max(0, slices.Index(tabIDs, tab))
-	ui.Column(c).Key(tabsKey{}).MinWidth(0).Gap(tabsGap).Children(func() {
-		labels := []string{locales.ChatPanelTabsConstraints(), locales.ChatPanelTabsPermissions(), locales.ChatPanelTabsEnv()}
-		kit.CompactTabs(c, tk, &selected, locales.WorkerDetailSectionNav(), labels).
-			OnChange(func() { p.nav.Replace(route.ChatPanel(w.ID, tabIDs[selected])) })
-		shown := tabIDs[selected]
-		ui.Column(c).Key(shown).MinWidth(0).Children(func() {
-			switch shown {
-			case route.PanelConstraints:
-				p.constraints(c, tk, w)
-			case route.PanelPermissions:
-				p.permissions(c, tk, w)
-			case route.PanelEnv:
-				p.env(c, tk, w)
+func (p *Panel) installed() []api.EngineInfo {
+	return model.EnabledEngines(p.s.Config.Data)
+}
+
+func (p *Panel) systemEngine() string {
+	return p.s.SystemConfigs.Data["default_engine"]
+}
+
+func (p *Panel) defaultModels() map[string]string {
+	return model.ParseEngineModelsConfig(p.s.SystemConfigs.Data["engine_models_global"])
+}
+
+func (p *Panel) engineSpec(id string) engineSpec {
+	if id == "" {
+		return engineSpec{}
+	}
+	installed := p.installed()
+	return engineSpec{
+		id:       id,
+		name:     l10n.EngineName(model.FindEngine(installed, id)),
+		listed:   slices.Contains(model.EngineIDs(installed), id),
+		fallback: p.defaultModels()[id],
+	}
+}
+
+func (p *Panel) workerView(tk theme.Tokens, id string, tab func() string) {
+	detail := p.s.WorkerDetail(id)
+	ensure(p.s, detail.Ensure, p.s.SystemConfigs.Ensure, p.s.Config.Ensure)
+	st := &panelState{editing: ui.NewSignal(false), menuOpen: ui.NewSignal(false), del: newDeleteState()}
+	phase := ui.NewMemo(store.Get(p.s, func() int {
+		switch {
+		case detail.Err != nil && !detail.Loaded:
+			return detailFailed
+		case !detail.Loaded:
+			return detailLoading
+		}
+		return detailReady
+	}))
+	w := store.Get(p.s, func() api.Worker { return detail.Data })
+	ui.Column().Style(style.MinWidth(0), style.Gap(sectionGap)).Children(func() {
+		ui.DynamicOn(phase.Get, func(ph int) {
+			switch ph {
+			case detailFailed:
+				ui.DynamicOn(store.Get(p.s, func() string { return l10n.ErrorText(detail.Err) }), func(text string) {
+					kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.WorkerDetailLoadError(), Body: text,
+						ActionLabel: locales.CommonRetry(), OnAction: detail.Invalidate})
+				})
+			case detailLoading:
+				skeleton(tk)
+			default:
+				p.header(tk, st, w)
+				ui.Show(st.editing, func() { p.editForm(tk, st, w) }, func() { p.tabs(tk, id, w, tab) })
+				p.deleteDialog(tk, st.del)
 			}
 		})
 	})
 }
 
-func (p *Panel) env(c *ui.Context, tk theme.Tokens, w api.Worker) {
-	ui.Column(c).MinWidth(0).Gap(sectionGap).Children(func() {
-		card(c, tk).Padding(envCardPad).Children(func() {
-			envpanel.New(p.s, "worker", w.ID, locales.EnvConfigWorkerTitle(), "", true).View(c)
+func tabIndex(tab string) int {
+	return max(0, slices.Index(tabIDs, tab))
+}
+
+func (p *Panel) tabs(tk theme.Tokens, id string, w func() api.Worker, tab func() string) {
+	selected := ui.NewSignal(tabIndex(ui.Untrack(tab)))
+	ui.Watch(func() int { return tabIndex(tab()) }, func(i, _ int) { selected.Set(i) })
+	ui.Column().Style(style.MinWidth(0), style.Gap(tabsGap)).Children(func() {
+		labels := []string{locales.ChatPanelTabsConstraints(), locales.ChatPanelTabsPermissions(), locales.ChatPanelTabsEnv()}
+		kit.CompactTabs(tk, selected, locales.WorkerDetailSectionNav(), labels).
+			OnChange(func() { p.nav.Replace(route.ChatPanel(id, tabIDs[selected.Peek()])) })
+		ui.DynamicOn(func() string { return tabIDs[selected.Get()] }, func(shown string) {
+			ui.Column().Style(style.MinWidth(0)).Children(func() {
+				switch shown {
+				case route.PanelConstraints:
+					p.constraints(tk, id, w)
+				case route.PanelPermissions:
+					p.permissions(tk, id, w)
+				case route.PanelEnv:
+					p.env(tk, id)
+				}
+			})
 		})
-		envpanel.Effective(c, p.s, w.ID)
 	})
 }
 
-func card(c *ui.Context, tk theme.Tokens) ui.Element {
-	return ui.Column(c).MinWidth(0).Clip().Radius(theme.RadiusSurface).Background(tk.Surface).Border(1, tk.Border)
+func (p *Panel) env(tk theme.Tokens, id string) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(sectionGap)).Children(func() {
+		card(tk).Style(style.Padding(envCardPad)).Children(func() {
+			envpanel.New(p.s, "worker", id, locales.EnvConfigWorkerTitle(), "", true).View()
+		})
+		envpanel.Effective(p.s, id)
+	})
 }
 
-func heading(c *ui.Context, text string, level int) ui.Element {
-	return ui.Text(c, text).FontSize(headingSize).FontWeight(mediumWeight).Role(ui.RoleHeading).Level(level)
+func card(tk theme.Tokens) ui.Element {
+	return ui.Column().Style(style.MinWidth(0), style.Overflow(style.Clip), style.Radius(theme.RadiusSurface), style.Background(tk.Surface), style.BorderWidth(1), style.BorderColor(tk.Border))
+}
+
+func heading(text string, level int) ui.Element {
+	return ui.Text(text).Style(style.FontSize(headingSize), style.FontWeight(style.Weight(mediumWeight))).Role(ui.RoleHeading).Level(level)
 }
 
 func failure(err error) error {
@@ -130,8 +192,14 @@ func failure(err error) error {
 	return err
 }
 
-func errorAlert(c *ui.Context, tk theme.Tokens, title string, err error) {
-	if err != nil {
-		kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: title, Body: l10n.ErrorText(err)})
-	}
+func newError() *ui.Signal[error] {
+	return ui.NewSignalFunc[error](nil, nil)
+}
+
+func errorAlert(tk theme.Tokens, title string, err *ui.Signal[error]) {
+	ui.Show(func() bool { return err.Get() != nil }, func() {
+		ui.DynamicOn(func() string { return l10n.ErrorText(err.Get()) }, func(text string) {
+			kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: title, Body: text})
+		})
+	})
 }

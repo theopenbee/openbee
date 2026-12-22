@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -22,8 +23,8 @@ type AlertOpts struct {
 	Title, Body    string
 	Mono           bool
 	ActionLabel    string
-	ActionLoading  bool
-	ActionDisabled bool
+	ActionLoading  func() bool
+	ActionDisabled func() bool
 	OnAction       func()
 	OnDismiss      func()
 }
@@ -38,7 +39,7 @@ const (
 	alertDismissIcon = 16
 )
 
-func (t Tone) color(tk theme.Tokens) ui.Color {
+func (t Tone) color(tk theme.Tokens) s.Color {
 	switch t {
 	case ToneInfo:
 		return tk.Accent
@@ -64,28 +65,26 @@ func (t Tone) icon() string {
 	return "info"
 }
 
-func Alert(c *ui.Context, tk theme.Tokens, o AlertOpts) ui.Element {
-	a := ui.Row(c).AlignItems(ui.Start).Gap(alertGap).Padding(alertPadding).Role(ui.RoleStatus).
-		Radius(theme.RadiusControl).Background(tk.Surface).Border(1, tk.Border)
-	theme.WithShadow(a, tk.ShadowResting)
+func Alert(tk theme.Tokens, o AlertOpts) ui.Element {
+	a := ui.Row().Style(s.Align(s.Start), s.Gap(alertGap), s.Padding(alertPadding), s.Radius(theme.RadiusControl), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border), theme.Resting.Attr()).Role(ui.RoleStatus)
 	return a.Children(func() {
-		ui.Icon(c, icons.Get(o.Tone.icon())).Size(alertGlyph, alertGlyph).TextColor(o.Tone.color(tk)).Margin(1, 0, 0, 0)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, o.Title).FontSize(bodyFontSize).FontWeight(mediumWeight)
+		ui.Icon(icons.Get(o.Tone.icon())).Style(s.Width(alertGlyph), s.Height(alertGlyph), s.TextColor(o.Tone.color(tk)), s.Margin(1, 0, 0, 0), s.AlignSelf(s.Start))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(o.Title).Style(s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)))
 			if o.Body != "" {
-				body := ui.Text(c, o.Body).FontSize(smallFontSize).TextColor(tk.TextSecondary).Margin(alertBodyGap, 0, 0, 0)
+				body := ui.Text(o.Body).Style(s.FontSize(smallFontSize), s.TextColor(tk.TextSecondary), s.Margin(alertBodyGap, 0, 0, 0))
 				if o.Mono {
-					body.Font(theme.FontMono).Selectable()
+					body.Style(s.Font(theme.FontMono)).Selectable()
 				}
 			}
 			if o.ActionLabel != "" && o.OnAction != nil {
-				Button(c, tk, o.ActionLabel, ButtonOpts{Variant: Secondary, Size: SizeSM, Loading: o.ActionLoading, Disabled: o.ActionDisabled}).
-					AlignSelf(ui.Start).Margin(alertActionGap, 0, 0, 0).OnClick(o.OnAction)
+				Button(tk, o.ActionLabel, ButtonOpts{Variant: Secondary, Size: SizeSM, Loading: o.ActionLoading, Disabled: o.ActionDisabled}).
+					Style(s.AlignSelf(s.Start), s.Margin(alertActionGap, 0, 0, 0)).OnClick(o.OnAction)
 			}
 		})
 		if o.OnDismiss != nil {
-			quietButton(c, tk, "x", locales.ArcAlertDismiss(o.Title), alertDismissBox, alertDismissIcon, theme.RadiusPill, false).
-				Margin(-5, -6, -5, 0).OnClick(o.OnDismiss)
+			quietButton(tk, "x", locales.ArcAlertDismiss(o.Title), alertDismissBox, alertDismissIcon, theme.RadiusPill).
+				Style(s.Margin(-5, -6, -5, 0)).OnClick(o.OnDismiss)
 		}
 	})
 }

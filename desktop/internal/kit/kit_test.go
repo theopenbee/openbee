@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -23,14 +24,15 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func newTester(w, h int, build func(c *ui.Context, tk theme.Tokens)) *ui.Tester {
-	return calmTester(func(c *ui.Context) {
-		tk := theme.Apply(c)
-		ui.Column(c).Fill().Padding(24).Gap(12).AlignItems(ui.Start).Children(func() { build(c, tk) })
+func newTester(w, h float32, build func(tk theme.Tokens)) *ui.Tester {
+	return calmTester(func() {
+		theme.Install()
+		tk := theme.Adaptive()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(24), style.Gap(12), style.Align(style.Start)).Children(func() { build(tk) })
 	}, w, h)
 }
 
-func calmTester(view func(c *ui.Context), w, h int) *ui.Tester {
+func calmTester(view func(), w, h float32) *ui.Tester {
 	tt := ui.NewTester(view, w, h)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	return tt
@@ -43,9 +45,9 @@ func settle(tt *ui.Tester) {
 
 func TestButtonClick(t *testing.T) {
 	clicks := 0
-	var opts kit.ButtonOpts
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.Button(c, tk, "Save", opts).OnClick(func() { clicks++ })
+	disabled, loading := ui.NewSignal(false), ui.NewSignal(false)
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		kit.Button(tk, "Save", kit.ButtonOpts{Disabled: disabled.Get, Loading: loading.Get}).OnClick(func() { clicks++ })
 	})
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -58,11 +60,11 @@ func TestButtonClick(t *testing.T) {
 		t.Fatalf("clicks after Enter on the focused button = %d, want 2", clicks)
 	}
 	settle(tt)
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Error("an idle button keeps asking for frames")
 	}
 
-	opts.Disabled = true
+	disabled.Set(true)
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -71,13 +73,14 @@ func TestButtonClick(t *testing.T) {
 		t.Errorf("disabled button fired: clicks = %d, want 2", clicks)
 	}
 
-	opts.Disabled, opts.Loading = false, true
+	disabled.Set(false)
+	loading.Set(true)
 	tt.Frame()
 	r, ok := tt.Find("Save")
 	if !ok {
 		t.Fatal("loading button is gone")
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if !tt.Focused("Save") {
 		t.Fatal("loading button does not keep the keyboard focus")
 	}
@@ -88,21 +91,25 @@ func TestButtonClick(t *testing.T) {
 	}
 	settle(tt)
 	tt.Advance(100 * time.Millisecond)
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Error("loading button shows no turning spinner")
 	}
+}
 
-	opts.Loading, opts.Inert = false, true
-	tt.Frame()
-	r, ok = tt.Find("Save")
+func TestInertButtonSwallowsClicks(t *testing.T) {
+	clicks := 0
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		kit.Button(tk, "Save", kit.ButtonOpts{Inert: true}).OnClick(func() { clicks++ })
+	})
+	r, ok := tt.Find("Save")
 	if !ok {
 		t.Fatal("inert button is gone")
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeySpace)
-	if clicks != 2 {
-		t.Errorf("inert button fired: clicks = %d, want 2", clicks)
+	if clicks != 0 {
+		t.Errorf("inert button fired: clicks = %d, want 0", clicks)
 	}
 	if !tt.HasText("Save") {
 		t.Error("inert button hides its label")
@@ -111,10 +118,10 @@ func TestButtonClick(t *testing.T) {
 
 func TestButtonWrapKeepsToItsColumn(t *testing.T) {
 	long := strings.Repeat("Roll the release back ", 6)
-	tt := newTester(400, 300, func(c *ui.Context, tk theme.Tokens) {
-		ui.Column(c).Width(240).AlignItems(ui.Start).Children(func() {
-			kit.Button(c, tk, long, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Wrap: true}).MaxWidthPercent(100)
-			kit.Button(c, tk, "Keep", kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Wrap: true})
+	tt := newTester(400, 300, func(tk theme.Tokens) {
+		ui.Column().Style(style.Width(240), style.Align(style.Start)).Children(func() {
+			kit.Button(tk, long, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Wrap: true}).Style(style.MaxWidth(style.Percent(100)))
+			kit.Button(tk, "Keep", kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Wrap: true})
 		})
 	})
 	settle(tt)
@@ -130,8 +137,8 @@ func TestButtonWrapKeepsToItsColumn(t *testing.T) {
 
 func TestIconButtonHasLabel(t *testing.T) {
 	clicks := 0
-	tt := newTester(300, 160, func(c *ui.Context, tk theme.Tokens) {
-		kit.IconButton(c, tk, "plus", "New worker", kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).OnClick(func() { clicks++ })
+	tt := newTester(300, 160, func(tk theme.Tokens) {
+		kit.IconButton(tk, "plus", "New worker", kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).OnClick(func() { clicks++ })
 	})
 	r, ok := tt.Find("New worker")
 	if !ok {
@@ -149,8 +156,8 @@ func TestIconButtonHasLabel(t *testing.T) {
 }
 
 func TestCopyIconButtonCopies(t *testing.T) {
-	tt := newTester(300, 160, func(c *ui.Context, tk theme.Tokens) {
-		kit.CopyIconButton(c, tk, "hello there", "Copy message")
+	tt := newTester(300, 160, func(tk theme.Tokens) {
+		kit.CopyIconButton(tk, "hello there", "Copy message")
 	})
 	r, ok := tt.Find("Copy message")
 	if !ok {
@@ -171,9 +178,9 @@ func TestCopyIconButtonCopies(t *testing.T) {
 }
 
 func TestPasswordToggle(t *testing.T) {
-	value, shown := "hunter2", false
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.PasswordInput(c, tk, &value, &shown, "Password", "Enter password")
+	value, shown := ui.NewSignal("hunter2"), ui.NewSignal(false)
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		kit.PasswordInput(tk, value, shown, "Password", "Enter password")
 	})
 	if _, ok := tt.Find("Password"); !ok {
 		t.Fatal("password input not found by its label")
@@ -181,26 +188,26 @@ func TestPasswordToggle(t *testing.T) {
 	if err := tt.Click(locales.ArcPasswordFieldShow()); err != nil {
 		t.Fatal(err)
 	}
-	if !shown {
+	if !shown.Peek() {
 		t.Fatal("show button did not reveal the password")
 	}
 	if err := tt.Click(locales.ArcPasswordFieldHide()); err != nil {
 		t.Fatal(err)
 	}
-	if shown {
+	if shown.Peek() {
 		t.Error("hide button did not hide the password")
 	}
 }
 
 func TestPasswordInputNamedToggle(t *testing.T) {
-	value, shown := "hunter2", false
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.PasswordInputNamed(c, tk, &value, &shown, "Value", "", "Show value", "Hide value")
+	value, shown := ui.NewSignal("hunter2"), ui.NewSignal(false)
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		kit.PasswordInputNamed(tk, value, shown, "Value", "", "Show value", "Hide value")
 	})
 	if err := tt.Click("Show value"); err != nil {
 		t.Fatal(err)
 	}
-	if !shown {
+	if !shown.Peek() {
 		t.Fatal("the custom show button did not reveal the value")
 	}
 	if _, ok := tt.Find(locales.ArcPasswordFieldHide()); ok {
@@ -209,17 +216,16 @@ func TestPasswordInputNamedToggle(t *testing.T) {
 	if err := tt.Click("Hide value"); err != nil {
 		t.Fatal(err)
 	}
-	if shown {
+	if shown.Peek() {
 		t.Error("the custom hide button did not hide the value")
 	}
 }
 
 func TestFieldShowsError(t *testing.T) {
-	value := ""
-	errText := ""
-	tt := newTester(400, 240, func(c *ui.Context, tk theme.Tokens) {
-		kit.Field(c, tk, "Username", "Letters and digits only", errText, func() {
-			kit.TextInput(c, tk, &value, "Username", "admin")
+	value, errText := ui.NewSignal(""), ui.NewSignal("")
+	tt := newTester(400, 240, func(tk theme.Tokens) {
+		kit.Field(tk, "Username", "Letters and digits only", errText, func() {
+			kit.TextInput(tk, value, "Username", "admin")
 		})
 	})
 	if !tt.HasText("Letters and digits only") {
@@ -228,7 +234,7 @@ func TestFieldShowsError(t *testing.T) {
 	if tt.HasText("Username is required") {
 		t.Error("error shown while valid")
 	}
-	errText = "Username is required"
+	errText.Set("Username is required")
 	tt.Frame()
 	if !tt.HasText("Username is required") {
 		t.Error("error text missing")
@@ -237,15 +243,15 @@ func TestFieldShowsError(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("ada")
-	if value != "ada" {
-		t.Errorf("typed into the field's input: value = %q, want %q", value, "ada")
+	if value.Peek() != "ada" {
+		t.Errorf("typed into the field's input: value = %q, want %q", value.Peek(), "ada")
 	}
 }
 
 func TestAlertDismiss(t *testing.T) {
 	dismissed := 0
-	tt := newTester(500, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneInfo, Title: "Turn on notifications", Body: "Get a ping on replies.", OnDismiss: func() { dismissed++ }})
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneInfo, Title: "Turn on notifications", Body: "Get a ping on replies.", OnDismiss: func() { dismissed++ }})
 	})
 	if !tt.HasText("Turn on notifications") || !tt.HasText("Get a ping on replies.") {
 		t.Fatal("alert texts missing")
@@ -260,8 +266,8 @@ func TestAlertDismiss(t *testing.T) {
 
 func TestAlertAction(t *testing.T) {
 	retried := 0
-	tt := newTester(500, 220, func(c *ui.Context, tk theme.Tokens) {
-		kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", Body: "connection refused", ActionLabel: "Retry", OnAction: func() { retried++ }})
+	tt := newTester(500, 220, func(tk theme.Tokens) {
+		kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", Body: "connection refused", ActionLabel: "Retry", OnAction: func() { retried++ }})
 	})
 	if _, ok := tt.Find(locales.ArcAlertDismiss("Could not load variables")); ok {
 		t.Error("alert without OnDismiss shows a dismiss button")
@@ -276,16 +282,16 @@ func TestAlertAction(t *testing.T) {
 
 func TestAlertActionLoadingSwallowsClicks(t *testing.T) {
 	retried := 0
-	loading := true
-	tt := newTester(500, 220, func(c *ui.Context, tk theme.Tokens) {
-		kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", ActionLabel: "Retry",
-			ActionLoading: loading, OnAction: func() { retried++ }})
+	loading := ui.NewSignal(true)
+	tt := newTester(500, 220, func(tk theme.Tokens) {
+		kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", ActionLabel: "Retry",
+			ActionLoading: loading.Get, OnAction: func() { retried++ }})
 	})
 	_ = tt.Click("Retry")
 	if retried != 0 {
 		t.Fatalf("OnAction calls = %d while the action loads, want none", retried)
 	}
-	loading = false
+	loading.Set(false)
 	tt.Frame()
 	if err := tt.Click("Retry"); err != nil {
 		t.Fatal(err)
@@ -297,9 +303,9 @@ func TestAlertActionLoadingSwallowsClicks(t *testing.T) {
 
 func TestEmptyStateAction(t *testing.T) {
 	created := 0
-	tt := newTester(500, 360, func(c *ui.Context, tk theme.Tokens) {
-		kit.EmptyState(c, tk, "bot", "No workers yet", "Create a worker to start chatting.", func() {
-			kit.Button(c, tk, "New worker", kit.ButtonOpts{Icon: "plus"}).OnClick(func() { created++ })
+	tt := newTester(500, 360, func(tk theme.Tokens) {
+		kit.EmptyState(tk, "bot", "No workers yet", "Create a worker to start chatting.", func() {
+			kit.Button(tk, "New worker", kit.ButtonOpts{Icon: "plus"}).OnClick(func() { created++ })
 		})
 	})
 	if !tt.HasText("No workers yet") || !tt.HasText("Create a worker to start chatting.") {
@@ -314,82 +320,87 @@ func TestEmptyStateAction(t *testing.T) {
 }
 
 type gallery struct {
-	name, password, notes, invalid string
-	shown                          bool
+	name, password, notes, invalid *ui.Signal[string]
+	shown                          *ui.Signal[bool]
 }
 
-func (g *gallery) view(c *ui.Context) {
-	tk := theme.Apply(c)
-	ui.Row(c).Fill().Padding(32).Gap(40).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Width(640).Gap(20).Children(func() { g.controls(c, tk) })
-		ui.Column(c).Grow(1).MinWidth(0).Gap(20).Children(func() { g.feedback(c, tk) })
+func newGallery() *gallery {
+	return &gallery{name: ui.NewSignal("Ada Lovelace"), password: ui.NewSignal("hunter2"), notes: ui.NewSignal(""), invalid: ui.NewSignal("openbee"), shown: ui.NewSignal(false)}
+}
+
+func (g *gallery) view() {
+	theme.Install()
+	tk := theme.Adaptive()
+	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(32), style.Gap(40), style.Align(style.Start)).Children(func() {
+		ui.Column().Style(style.Width(640), style.Gap(20)).Children(func() { g.controls(tk) })
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(20)).Children(func() { g.feedback(tk) })
 	})
 }
 
-func (g *gallery) controls(c *ui.Context, tk theme.Tokens) {
+func (g *gallery) controls(tk theme.Tokens) {
 	variants := []struct {
 		name string
 		v    kit.Variant
 	}{{"Primary", kit.Primary}, {"Secondary", kit.Secondary}, {"Ghost", kit.Ghost}, {"Danger", kit.Danger}}
 	for _, v := range variants {
-		ui.Row(c).Gap(12).Wrap().Children(func() {
-			kit.Button(c, tk, v.name, kit.ButtonOpts{Variant: v.v, Size: kit.SizeSM})
-			kit.Button(c, tk, v.name, kit.ButtonOpts{Variant: v.v, Icon: "plus"})
-			kit.Button(c, tk, v.name, kit.ButtonOpts{Variant: v.v, Size: kit.SizeLG})
-			kit.Button(c, tk, v.name, kit.ButtonOpts{Variant: v.v, Loading: true})
-			kit.Button(c, tk, v.name, kit.ButtonOpts{Variant: v.v, Disabled: true})
-			kit.IconButton(c, tk, "settings", v.name+" settings", kit.ButtonOpts{Variant: v.v, Size: kit.SizeSM})
+		ui.Row().Style(style.Gap(12), style.Wrap(true)).Children(func() {
+			kit.Button(tk, v.name, kit.ButtonOpts{Variant: v.v, Size: kit.SizeSM})
+			kit.Button(tk, v.name, kit.ButtonOpts{Variant: v.v, Icon: "plus"})
+			kit.Button(tk, v.name, kit.ButtonOpts{Variant: v.v, Size: kit.SizeLG})
+			kit.Button(tk, v.name, kit.ButtonOpts{Variant: v.v, Loading: kit.Flag(true)})
+			kit.Button(tk, v.name, kit.ButtonOpts{Variant: v.v, Disabled: kit.Flag(true)})
+			kit.IconButton(tk, "settings", v.name+" settings", kit.ButtonOpts{Variant: v.v, Size: kit.SizeSM})
 		})
 	}
-	kit.Field(c, tk, "Display name", "Shown in chats.", "", func() {
-		kit.TextInput(c, tk, &g.name, "Display name", "Ada Lovelace")
+	kit.Field(tk, "Display name", "Shown in chats.", "", func() {
+		kit.TextInput(tk, g.name, "Display name", "Ada Lovelace")
 	})
-	kit.Field(c, tk, "Password", "", "", func() {
-		kit.PasswordInput(c, tk, &g.password, &g.shown, "Password", "Enter password")
+	kit.Field(tk, "Password", "", "", func() {
+		kit.PasswordInput(tk, g.password, g.shown, "Password", "Enter password")
 	})
-	kit.Field(c, tk, "Server", "", "Enter a valid URL.", func() {
-		kit.TextInput(c, tk, &g.invalid, "Server", "https://openbee.example.com")
+	kit.Field(tk, "Server", "", "Enter a valid URL.", func() {
+		kit.TextInput(tk, g.invalid, "Server", "https://openbee.example.com")
 	})
-	kit.Field(c, tk, "Notes", "", "", func() {
-		kit.TextArea(c, tk, &g.notes, "Notes", "Anything the worker should know", 3, 6)
+	kit.Field(tk, "Notes", "", "", func() {
+		kit.TextArea(tk, g.notes, "Notes", "Anything the worker should know", 3, 6)
 	})
 }
 
-func (g *gallery) feedback(c *ui.Context, tk theme.Tokens) {
-	kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneInfo, Title: "Turn on notifications", Body: "Get a desktop notification when a worker replies.", OnDismiss: func() {}})
-	kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneSuccess, Title: "Password changed"})
-	kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneWarning, Title: "Connection lost", Body: "Reconnecting to the server."})
-	kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", Body: "dial tcp 127.0.0.1:8080: connection refused", ActionLabel: "Retry", OnAction: func() {}})
-	ui.Row(c).Gap(8).Children(func() {
-		kit.Badge(c, tk, "Idle", kit.ToneNeutral)
-		kit.Badge(c, tk, "3 set", kit.ToneInfo)
-		kit.Badge(c, tk, "Running", kit.ToneSuccess)
-		kit.Badge(c, tk, "Retrying", kit.ToneWarning)
-		kit.Badge(c, tk, "Failed", kit.ToneDanger)
+func (g *gallery) feedback(tk theme.Tokens) {
+	kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneInfo, Title: "Turn on notifications", Body: "Get a desktop notification when a worker replies.", OnDismiss: func() {}})
+	kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneSuccess, Title: "Password changed"})
+	kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneWarning, Title: "Connection lost", Body: "Reconnecting to the server."})
+	kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: "Could not load variables", Body: "dial tcp 127.0.0.1:8080: connection refused", ActionLabel: "Retry", OnAction: func() {}})
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		kit.Badge(tk, "Idle", kit.ToneNeutral)
+		kit.Badge(tk, "3 set", kit.ToneInfo)
+		kit.Badge(tk, "Running", kit.ToneSuccess)
+		kit.Badge(tk, "Retrying", kit.ToneWarning)
+		kit.Badge(tk, "Failed", kit.ToneDanger)
 	})
-	ui.Row(c).Gap(12).Children(func() {
-		kit.Spinner(c, tk, 16)
-		kit.Shimmer(c, tk, "Thinking about your request")
+	ui.Row().Style(style.Gap(12)).Children(func() {
+		kit.Spinner(tk, 16)
+		kit.Shimmer("Thinking about your request")
 	})
-	ui.Row(c).Gap(16).Children(func() {
-		kit.SkeletonCircle(c, tk, theme.ControlMD)
-		ui.Column(c).Grow(1).Gap(12).Children(func() {
-			kit.SkeletonBar(c, tk, 160, 16)
-			kit.SkeletonBar(c, tk, 0, 12)
-			kit.SkeletonBar(c, tk, 240, 12)
+	ui.Row().Style(style.Gap(16)).Children(func() {
+		kit.SkeletonCircle(tk, theme.ControlMD)
+		ui.Column().Style(style.Grow(1), style.Gap(12)).Children(func() {
+			kit.SkeletonBar(tk, 160, 16)
+			kit.SkeletonBar(tk, 0, 12)
+			kit.SkeletonBar(tk, 240, 12)
 		})
 	})
-	kit.Panel(c, tk, "Installed plugins", "Channels and tools running on this server.", func() {
-		kit.Button(c, tk, "Install", kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "plus"})
+	kit.Panel(tk, "Installed plugins", "Channels and tools running on this server.", func() {
+		kit.Button(tk, "Install", kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "plus"})
 	}, func() {
-		kit.EmptyState(c, tk, "puzzle", "No plugins yet", "Install a plugin to connect a channel.", func() {
-			kit.Button(c, tk, "Browse plugins", kit.ButtonOpts{Variant: kit.Secondary})
+		kit.EmptyState(tk, "puzzle", "No plugins yet", "Install a plugin to connect a channel.", func() {
+			kit.Button(tk, "Browse plugins", kit.ButtonOpts{Variant: kit.Secondary})
 		})
 	})
 }
 
 func TestKitGallery(t *testing.T) {
-	g := &gallery{name: "Ada Lovelace", password: "hunter2", invalid: "openbee"}
+	g := newGallery()
 	tt := calmTester(g.view, 1280, 1040)
 	tt.SetScale(2)
 	for _, text := range []string{"Primary", "Display name", "Turn on notifications", "Running", "Installed plugins", "No plugins yet", "Thinking about your request"} {

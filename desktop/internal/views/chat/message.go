@@ -2,15 +2,17 @@ package chat
 
 import (
 	"strings"
-	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown/parser"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -53,10 +55,8 @@ const (
 
 type rowContext struct {
 	pane
-	tk      theme.Tokens
-	workers map[string]api.Worker
-	now     time.Time
-	lang    string
+	tk   theme.Tokens
+	msgs *ui.Memo[[]model.Message]
 }
 
 type sender struct {
@@ -64,7 +64,10 @@ type sender struct {
 	viaBee               bool
 }
 
-type measureKey struct{}
+var (
+	revealed = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+	metaText = s.Of(s.FontFeatures("tnum"), s.SingleLine(true))
+)
 
 func senderDisplay(m api.ChatMessage, cid string, workers map[string]api.Worker) sender {
 	chatWorker, inWorkerChat := api.ConversationWorkerID(cid)
@@ -87,180 +90,170 @@ func senderDisplay(m api.ChatMessage, cid string, workers map[string]api.Worker)
 	return sender{kind: senderSystem, name: locales.ChatSystem()}
 }
 
-func (v *View) message(c *ui.Context, rc rowContext, i int) {
-	m := rc.cs.msgs[i]
-	who := senderDisplay(m.ChatMessage, rc.cid, rc.workers)
-	stamp := model.MessageTime(m.TS, rc.now, rc.lang)
-	if who.kind == senderUser {
-		v.userMessage(c, rc, m, stamp, model.StartsGroup(rc.cs.msgs, i))
-		return
-	}
-	v.senderMessage(c, rc, m, who, stamp)
+func stampText(ts int64) func() string {
+	c := ui.Current()
+	return func() string { return model.MessageTime(ts, c.Now(), i18n.Locale()) }
 }
 
-func (v *View) userMessage(c *ui.Context, rc rowContext, m model.Message, stamp string, starts bool) {
-	tk := rc.tk
-	group := ui.Column(c).AlignItems(ui.End).MinWidth(0)
-	reveal := group.Hovered() || group.FocusWithin()
-	group.Children(func() {
-		if starts && stamp != "" {
-			ui.Row(c).Label(locales.ChatYou()).Margin(0, 0, userMetaBelow, 0).Children(func() {
-				ui.Text(c, stamp).FontSize(metaSize).TextColor(tk.TextMuted).FontFeatures("tnum").SingleLine()
+func (v *View) message(rc rowContext, it logItem) {
+	if it.Sender.Type == senderUser {
+		v.userMessage(rc, it)
+		return
+	}
+	v.senderMessage(rc, it.Message)
+}
+
+func (v *View) userMessage(rc rowContext, it logItem) {
+	tk, m := rc.tk, it.Message
+	ui.Column().Style(s.Align(s.End), s.MinWidth(0)).Group().Children(func() {
+		if it.starts && m.TS != 0 {
+			ui.Row().Label(locales.ChatYou()).Style(s.Margin(0, 0, userMetaBelow, 0)).Children(func() {
+				ui.Text(stampText(m.TS)).Style(s.FontSize(metaSize), s.TextColor(tk.TextMuted), metaText)
 			})
 		}
-		v.attachments(c, rc.tk, m, true)
+		v.attachments(rc.tk, m, true)
 		if hasText(m.Content) {
-			ui.Column(c).MaxWidthPercent(userBubbleShare).MinWidth(0).Children(func() {
-				ui.Column(c).MaxWidth(userBubbleMax).MinWidth(0).Children(func() {
-					v.bubble(c, rc, m, reveal, userCopyGap)
+			ui.Column().Style(s.MaxWidth(s.Percent(userBubbleShare)), s.MinWidth(0)).Children(func() {
+				ui.Column().Style(s.MaxWidth(userBubbleMax), s.MinWidth(0)).Children(func() {
+					v.bubble(rc, m, userCopyGap)
 				})
 			})
 		}
 	})
 }
 
-func (v *View) senderMessage(c *ui.Context, rc rowContext, m model.Message, who sender, stamp string) {
+func (v *View) senderName(m api.ChatMessage, cid string) func() string {
+	return store.Get(v.s, func() string {
+		who := senderDisplay(m, cid, nil)
+		if who.kind != senderWorker {
+			return who.name
+		}
+		if w, ok := v.s.Worker(who.workerID); ok {
+			return w.Name
+		}
+		return who.name
+	})
+}
+
+func (v *View) senderMessage(rc rowContext, m model.Message) {
 	tk := rc.tk
-	row := ui.Row(c).AlignItems(ui.Start).Gap(avatarGap).MinWidth(0)
-	reveal := row.Hovered() || row.FocusWithin()
-	row.Children(func() {
-		ui.Box(c).Width(avatarColumn).Shrink(0).Children(func() { senderAvatar(c, tk, who, rc.workers, v.s.AvatarImage) })
-		ui.Column(c).Grow(1).MinWidth(0).AlignItems(ui.Start).Children(func() {
-			ui.Row(c).MinHeight(avatarColumn).MinWidth(0).GapX(metaGapX).GapY(metaGapY).Wrap().
-				Margin(0, 0, senderMetaBelow, 0).FontSize(metaSize).Children(func() {
-				ui.Text(c, who.name).FontWeight(mediumWeight).TextColor(tk.Foreground).SingleLine().MinWidth(0)
+	who := senderDisplay(m.ChatMessage, rc.cid, nil)
+	ui.Row().Style(s.Align(s.Start), s.Gap(avatarGap), s.MinWidth(0)).Group().Children(func() {
+		ui.Box().Style(s.Width(avatarColumn), s.NoShrink(true)).Children(func() { v.senderAvatar(tk, who) })
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
+			ui.Row().Style(s.MinHeight(avatarColumn), s.MinWidth(0), s.GapX(metaGapX), s.GapY(metaGapY), s.Wrap(true), s.Margin(0, 0, senderMetaBelow, 0), s.FontSize(metaSize)).Children(func() {
+				ui.Text(v.senderName(m.ChatMessage, rc.cid)).Style(s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.Foreground), s.SingleLine(true), s.MinWidth(0))
 				if who.viaBee {
-					kit.SmallBadge(c, tk, locales.ChatFromBee(), kit.ToneNeutral)
+					kit.SmallBadge(tk, locales.ChatFromBee(), kit.ToneNeutral)
 				}
-				if stamp != "" {
-					ui.Text(c, stamp).TextColor(tk.TextMuted).FontFeatures("tnum").SingleLine()
+				if m.TS != 0 {
+					ui.Text(stampText(m.TS)).Style(s.TextColor(tk.TextMuted), metaText)
 				}
 				if m.ExecutionID != "" {
-					v.processLink(c, tk, rc.cid, m.ExecutionID, reveal)
+					v.processLink(tk, rc.cid, m.ExecutionID)
 				}
 			})
 			switch {
 			case m.Kind == kindHandoff && m.Handoff != nil:
-				v.handoffCard(c, tk, rc.cid, m, rc.workers)
+				v.handoffCard(tk, rc.cid, m)
 			default:
-				v.attachments(c, tk, m, false)
+				v.attachments(tk, m, false)
 				if hasText(m.Content) {
-					ui.Column(c).MaxWidthPercent(100).MinWidth(0).Children(func() {
-						v.bubble(c, rc, m, reveal, senderCopyGap)
+					ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0)).Children(func() {
+						v.bubble(rc, m, senderCopyGap)
 					})
 				}
 			}
-			v.choices(c, tk, rc.pane, m)
+			v.choices(tk, rc.pane, m)
 		})
 	})
 }
 
-func (v *View) processLink(c *ui.Context, tk theme.Tokens, cid, executionID string, reveal bool) {
+func (v *View) processLink(tk theme.Tokens, cid, executionID string) {
 	label := locales.ExecutionShow()
-	b := ui.ButtonBase(c).Label(label).Gap(processLinkGap).AlignItems(ui.Center).Padding(processLinkPadY, processLinkPadX).
-		Radius(theme.RadiusControl)
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextSecondary
-	if b.Hovered() || b.Pressed() {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	}
-	shown := float32(0)
-	if reveal {
-		shown = 1
-	}
-	b.Background(b.AnimateColor("bg", bg, colorFade)).TextColor(b.AnimateColor("fg", fg, colorFade)).
-		Opacity(b.AnimateTo("reveal", shown, colorFade)).OnClick(func() { v.showRun(cid, executionID) }).Children(func() {
-		ui.Icon(c, icons.Get("list-tree")).Size(processLinkGlyph, processLinkGlyph)
-		ui.Text(c, label).SingleLine()
+	ui.ButtonBase().Label(label).Style(s.Gap(processLinkGap), s.Align(s.Center), s.Padding(processLinkPadY, processLinkPadX), s.Radius(theme.RadiusControl),
+		s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary),
+		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		revealed, fadeLook,
+	).OnClick(func() { v.showRun(cid, executionID) }).Children(func() {
+		ui.Icon(icons.Get("list-tree")).Style(s.Width(processLinkGlyph), s.Height(processLinkGlyph))
+		ui.Text(label).Style(s.SingleLine(true))
 	})
 }
 
-func senderAvatar(c *ui.Context, tk theme.Tokens, who sender, workers map[string]api.Worker, image func(ref string) ui.ImageSource) {
+func (v *View) senderAvatar(tk theme.Tokens, who sender) {
 	switch who.kind {
 	case senderBee:
-		kit.BeeAvatar(c, tk, kit.AvatarSM)
+		kit.BeeAvatar(tk, kit.AvatarSM)
 	case senderWorker:
-		if w, ok := workers[who.workerID]; ok {
-			kit.WorkerAvatar(c, tk, w.ID, w.Name, w.Status, image(w.Avatar), kit.AvatarSM, false)
-		} else {
-			kit.UnknownAvatar(c, tk, kit.AvatarSM)
-		}
-	default:
-		ui.Box(c).Size(avatarColumn, avatarColumn).Center().Radius(theme.RadiusPill).Background(tk.SurfaceMuted).
-			TextColor(tk.TextSecondary).Children(func() {
-			ui.Icon(c, icons.Get("info")).Size(systemGlyph, systemGlyph)
-		})
-	}
-}
-
-func (v *View) bubble(c *ui.Context, rc rowContext, m model.Message, reveal bool, copyGap float32) {
-	tk := rc.tk
-	ui.Column(c).MinWidth(0).Children(func() {
-		ui.Column(c).MinWidth(0).Radius(theme.RadiusPanel).Background(tk.SurfaceMuted).Padding(bubblePadY, bubblePadX).
-			Children(func() { v.expandable(c, rc, m) })
-		copyButton := kit.CopyIconButton(c, tk, m.Content, locales.ChatCopyMessage()).
-			Absolute().Top(copyTop).RightPercent(100).Translate(-copyGap, 0)
-		shown := float32(0)
-		if reveal {
-			shown = 1
-		}
-		copyButton.Opacity(copyButton.AnimateTo("reveal", shown, colorFade))
-	})
-}
-
-func (v *View) expandable(c *ui.Context, rc rowContext, m model.Message) {
-	tk, cs := rc.tk, rc.cs
-	expanded := cs.expanded[m.ID]
-	overflows := false
-	clip := ui.Column(c).MinWidth(0).Clip()
-	if !expanded {
-		clip.MaxHeight(collapseHeight)
-	}
-	clip.Children(func() {
-		inner := ui.Column(c).Shrink(0).MinWidth(0)
-		overflows = measuredOverflow(c, inner)
-		inner.Children(func() {
-			if v.renderBody(c, m, !expanded) {
-				overflows = true
+		known := ui.NewMemo(store.Get(v.s, func() bool {
+			_, ok := v.s.Worker(who.workerID)
+			return ok
+		}))
+		ui.DynamicOn(known.Get, func(known bool) {
+			if known {
+				kit.WorkerAvatar(tk, v.avatarData(who.workerID), kit.AvatarSM, false)
+			} else {
+				kit.UnknownAvatar(tk, kit.AvatarSM)
 			}
 		})
-		if overflows && !expanded {
-			ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(collapseFade).
-				Gradient(tk.SurfaceMuted.Alpha(0), tk.SurfaceMuted, 180)
-		}
-	})
-	if !overflows {
-		return
+	default:
+		ui.Box().Style(s.Width(avatarColumn), s.Height(avatarColumn), s.Align(s.Center), s.Justify(s.Center), s.Radius(theme.RadiusPill), s.Background(tk.SurfaceMuted), s.TextColor(tk.TextSecondary)).Children(func() {
+			ui.Icon(icons.Get("info")).Style(s.Width(systemGlyph), s.Height(systemGlyph))
+		})
 	}
-	label := locales.CommonShowMore()
-	if expanded {
-		label = locales.CommonShowLess()
-	}
-	b := ui.ButtonBase(c).Label(label).Expanded(expanded).AlignSelf(ui.Start).Margin(toggleTop, 0, 0, 0).PaddingY(togglePadY).
-		Radius(theme.RadiusControl).FontSize(metaSize).FontWeight(mediumWeight)
-	fg := tk.TextSecondary
-	if b.Hovered() || b.Pressed() {
-		fg = tk.Foreground
-	}
-	b.TextColor(b.AnimateColor("fg", fg, colorFade)).OnClick(func() {
-		if cs.list.AtEnd() && cs.scroll.Y > 0 {
-			cs.scroll.Y--
-		}
-		cs.expanded[m.ID] = !expanded
-	}).Children(func() { ui.Text(c, label).SingleLine() })
 }
 
-func measuredOverflow(c *ui.Context, inner ui.Element) bool {
-	over := ui.Local(inner, measureKey{}, func() bool { return false })
-	if b := inner.LayoutBounds(); b.H > 0 {
-		*over = b.H > collapseHeight
-	}
-	decided, services := *over, c.Services()
-	inner.Draw(func(_ *ui.Painter, r ui.Rect) {
-		if r.H > collapseHeight != decided {
-			services.Invalidate()
-		}
+func (v *View) avatarData(id string) func() kit.AvatarData {
+	return store.Get(v.s, func() kit.AvatarData {
+		w, _ := v.s.Worker(id)
+		return kit.AvatarData{ID: w.ID, Name: w.Name, Status: w.Status, Image: v.s.AvatarImage(w.Avatar)}
 	})
-	return decided
+}
+
+func (v *View) bubble(rc rowContext, m model.Message, copyGap float32) {
+	tk := rc.tk
+	ui.Column().Style(s.MinWidth(0)).Children(func() {
+		ui.Column().Style(s.MinWidth(0), s.Radius(theme.RadiusPanel), s.Background(tk.SurfaceMuted), s.Padding(bubblePadY, bubblePadX)).
+			Children(func() { v.expandable(rc, m) })
+		kit.CopyIconButton(tk, m.Content, locales.ChatCopyMessage()).
+			Style(s.Position(s.Absolute), s.Top(copyTop), s.Right(s.Percent(100)), s.X(-copyGap), revealed)
+	})
+}
+
+func (v *View) expandable(rc rowContext, m model.Message) {
+	tk, cs := rc.tk, rc.cs
+	expanded := func() bool { return cs.expanded.Has(m.ID) }
+	cut := bodyCut(m.Content)
+	var overflows *ui.Memo[bool]
+	ui.Column().Style(s.MinWidth(0), s.Overflow(s.Clip), s.When(kit.Not(expanded), s.MaxHeight(collapseHeight))).Children(func() {
+		inner := ui.Column().Style(s.NoShrink(true), s.MinWidth(0)).Children(func() {
+			ui.DynamicOn(expanded, func(open bool) { v.renderBody(m.Content, !open) })
+		})
+		size := inner.Size()
+		overflows = ui.NewMemo(func() bool { return size.Get().Height > collapseHeight || cut && !expanded() })
+		ui.Show(func() bool { return overflows.Get() && !expanded() }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(collapseFade),
+				ui.GradientFill(ui.LinearGradient{From: tk.SurfaceMuted.Alpha(0), To: tk.SurfaceMuted, Angle: 180}))
+		})
+	})
+	ui.Show(overflows.Get, func() {
+		label := func() string {
+			if expanded() {
+				return locales.CommonShowLess()
+			}
+			return locales.CommonShowMore()
+		}
+		ui.ButtonBase().Label(label).Expanded(expanded).Style(s.AlignSelf(s.Start), s.Margin(toggleTop, 0, 0, 0), s.Padding(togglePadY, 0, togglePadY, 0), s.Radius(theme.RadiusControl), s.FontSize(metaSize), s.FontWeight(s.Weight(mediumWeight)),
+			s.TextColor(tk.TextSecondary), s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), fadeColors,
+		).OnClick(func() {
+			if list, scroll := cs.list, cs.scroll; list != nil && list.AtEnd() && scroll.Y() > 0 {
+				scroll.ScrollTo(scroll.X(), scroll.Y()-1)
+			}
+			cs.expanded.Toggle(m.ID)
+		}).Children(func() { ui.Text(label).Style(s.SingleLine(true)) })
+	})
 }
 
 func hasText(s string) bool {

@@ -1,40 +1,38 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
 
 const fieldGap = 8
 
-type fieldScope struct{ err string }
+var fieldErr func() string
 
-type fieldScopeKey struct{}
-
-func scopeOf(c *ui.Context) *fieldScope {
-	return ui.Local(c.Root(), fieldScopeKey{}, func() fieldScope { return fieldScope{} })
-}
-
-func fieldError(c *ui.Context) string {
-	return scopeOf(c).err
-}
-
-func Field(c *ui.Context, tk theme.Tokens, label, help, errText string, control func()) ui.Element {
-	scope := scopeOf(c)
-	return ui.Field(c, label, func() {
-		outer := scope.err
-		scope.err = errText
+func Field[H, E ui.StringValue](tk theme.Tokens, label string, help H, errText E, control func()) ui.Element {
+	var errFn func() string
+	if t, ok := Static(errText); !ok || t != "" {
+		errFn = Str(errText)
+	}
+	return ui.Field(label, func() {
+		outer := fieldErr
+		fieldErr = errFn
 		control()
-		scope.err = outer
-		if help != "" {
-			fieldNote(c, help, tk.TextMuted)
-		}
-		if errText != "" {
-			fieldNote(c, errText, tk.Danger)
-		}
-	}).Gap(fieldGap)
+		fieldErr = outer
+		fieldNote(help, tk.TextMuted)
+		fieldNote(errText, tk.Danger)
+	}).Style(s.Gap(fieldGap)).Element
 }
 
-func fieldNote(c *ui.Context, text string, color ui.Color) ui.Element {
-	return ui.Text(c, text).FontSize(smallFontSize).TextColor(color)
+func fieldNote[T ui.StringValue](text T, color s.Color) {
+	look := s.Of(s.FontSize(smallFontSize), s.TextColor(color))
+	if t, ok := Static(text); ok {
+		if t != "" {
+			ui.Text(text).Style(look)
+		}
+		return
+	}
+	read := Str(text)
+	ui.Show(func() bool { return read() != "" }, func() { ui.Text(text).Style(look) })
 }

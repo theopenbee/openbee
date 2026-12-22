@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -42,7 +43,7 @@ func (f *fixture) ringAt(name string) color.RGBA {
 	return f.T.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+1))
 }
 
-func sameColor(got color.RGBA, want ui.Color) bool {
+func sameColor(got color.RGBA, want s.Color) bool {
 	diff := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 	return diff(got.R, want.R) <= 8 && diff(got.G, want.G) <= 8 && diff(got.B, want.B) <= 8
 }
@@ -68,6 +69,7 @@ func TestEditAvatarPickerSavesTheChoice(t *testing.T) {
 	if w := f.Fake.Snapshot().Workers[0]; w.Avatar != "mfers/00004" {
 		t.Fatalf("saved avatar = %q", w.Avatar)
 	}
+	f.wantTracked()
 }
 
 func TestEditAvatarInitialsClearsTheAvatar(t *testing.T) {
@@ -142,12 +144,13 @@ func TestPickerLoadsOnlyTheTilesItShows(t *testing.T) {
 		t.Fatal("the picker does not start at the top of a long pack")
 	}
 	r, _ := f.T.Find(locales.WorkersFormAvatarOption("00009"))
-	f.T.Scroll(r.X, r.Y, 0, 1200)
+	f.T.Scroll(ui.Point{X: r.X, Y: r.Y}, 0, 1200)
 	f.settle()
 	scrolled := len(f.Fake.Calls(http.MethodGet, "/api/avatars/mfers/"))
 	if scrolled <= opened || scrolled > opened+120 {
 		t.Fatalf("scrolling fetched %d more avatars, want the ones it showed", scrolled-opened)
 	}
+	f.wantTracked()
 }
 
 func TestEditAvatarRefreshesStalePacks(t *testing.T) {

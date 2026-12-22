@@ -66,6 +66,9 @@ func (s *Store) OnSessionReset(fn func()) (off func()) {
 }
 
 func (s *Store) SetForeground(visible bool) {
+	if s.foreground != visible {
+		s.touch()
+	}
 	s.foreground = visible
 	if !visible {
 		s.stopExecutionPoll()
@@ -88,6 +91,7 @@ func (s *Store) ReconnectNow() {
 	if s.Online || s.wake == nil {
 		return
 	}
+	s.touch()
 	if s.Offline {
 		s.retrying = true
 		if !s.Reconnecting {
@@ -139,6 +143,7 @@ func (s *Store) clearReconnect() {
 }
 
 func (s *Store) Reconnect() {
+	s.touch()
 	if s.wake == nil {
 		return
 	}

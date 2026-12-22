@@ -182,7 +182,7 @@ func TestPreviewLinkAndTableOpenAbove(t *testing.T) {
 	doc := "Read [the guide](" + url + ").\n\n| h1 | h2 |\n| --- | --- |\n| a | b |\n"
 	f := previewChat(t, map[string][]byte{"doc.md": []byte(doc)}, "doc.md")
 	f.openPreview("doc.md")
-	f.click("the guide")
+	f.clickLink("the guide")
 	f.wantShown(locales.ChatLinkTitle())
 	f.click(locales.ChatLinkOpen())
 	if opened := f.T.OpenedURLs(); len(opened) != 1 || opened[0] != url {
@@ -275,11 +275,11 @@ func TestPreviewClosesFromButtonAndBackdrop(t *testing.T) {
 	if !ok {
 		t.Fatalf("preview text not shown; texts %q", f.T.Texts())
 	}
-	f.T.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	f.T.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	f.settleMotion()
 	f.wantShown(locales.ChatClosePreview())
 
-	f.T.ClickAt(lightboxEdge, wideH/2)
+	f.T.ClickAt(ui.Point{X: lightboxEdge, Y: wideH / 2})
 	f.settleMotion()
 	f.wantHidden(locales.ChatClosePreview())
 }

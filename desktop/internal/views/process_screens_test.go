@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
@@ -182,7 +183,7 @@ func openProcess(param, run string, expand ...func() string) func(t *testing.T, 
 		for _, name := range expand {
 			clickAndSettle(t, h, name(), 0)
 		}
-		h.T.Move(1, wideH-1)
+		h.T.MoveTo(ui.Point{X: 1, Y: wideH - 1})
 		h.Settle()
 	}
 }

@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -33,17 +35,25 @@ type paneCall struct {
 
 type spyPane struct {
 	calls int
-	last  paneCall
+	cid   string
+	panel func() route.Panel
 }
 
-func (p *spyPane) View(_ *ui.Context, cid string, panel route.Panel) {
+func (p *spyPane) View(cid string, panel func() route.Panel) {
 	p.calls++
-	p.last = paneCall{cid: cid, panel: panel}
+	p.cid, p.panel = cid, panel
+}
+
+func (p *spyPane) last() paneCall {
+	if p.panel == nil {
+		return paneCall{}
+	}
+	return paneCall{cid: p.cid, panel: ui.Untrack(p.panel)}
 }
 
 type noAccount struct{}
 
-func (noAccount) View(*ui.Context) {}
+func (noAccount) View() {}
 
 type fixture struct {
 	*testkit.Harness
@@ -53,33 +63,44 @@ type fixture struct {
 	chat     *spyPane
 	panel    *spyPane
 	settings []string
+	start    time.Time
 }
 
 func newFixture(t *testing.T, w, h int, path string, seed func(st *fakeapi.State)) *fixture {
 	t.Helper()
 	hs := testkit.SignedIn(t, w, h, seed)
-	f := &fixture{Harness: hs, t: t, router: ui.NewRouter(path), chat: &spyPane{}, panel: &spyPane{}}
-	f.router.Transition = ui.TransitionNone
+	f := &fixture{Harness: hs, t: t, router: ui.NewRouter(path), chat: &spyPane{}, panel: &spyPane{}, start: time.Now()}
 	f.shell = shell.New(hs.Store, f.router, f.chat, f.panel, noAccount{}, func(section string) {
 		f.settings = append(f.settings, section)
 	})
-	hs.T = testkit.NewTester(f.view, w, h)
+	hs.T = ui.NewTesterWith(f.view, float32(w), float32(h), ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Now: f.start})
 	hs.Settle()
 	return f
 }
 
-func (f *fixture) view(c *ui.Context) {
-	tk := theme.Apply(c)
-	ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-		f.router.View(c, func(rt *ui.Route) {
-			switch {
-			case rt.Match(route.ChatPath):
-				f.shell.View(c, "")
-			case rt.Match(route.ChatPath + "/{conversation}"):
-				f.shell.View(c, rt.Param("conversation"))
-			}
-		}).Grow(1)
+func conversationParam(path string) string {
+	param, ok := strings.CutPrefix(path, route.ChatPath+"/")
+	if !ok || strings.Contains(param, "/") {
+		return ""
+	}
+	return param
+}
+
+func (f *fixture) view() {
+	theme.Install()
+	tk := theme.Adaptive()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Background), s.TextColor(tk.Foreground)).Children(func() {
+		ui.Show(func() bool { return route.IsChat(f.router.Path()) }, func() {
+			f.shell.View(func() string { return conversationParam(f.router.Path()) })
+		})
 	})
+}
+
+func (f *fixture) untracked() {
+	f.t.Helper()
+	if u := f.T.Untracked(); len(u) > 0 {
+		f.t.Fatalf("untracked: %v", u)
+	}
 }
 
 func (f *fixture) click(name string) {
@@ -211,6 +232,7 @@ func TestSearchFiltersByNameAndDescription(t *testing.T) {
 	f.wantHidden("Bob", "Carol")
 	f.click(locales.ArcSearchFieldClear())
 	f.wantShown("Alice", "Bob", "Carol")
+	f.untracked()
 }
 
 func TestRowShowsUnreadBadgeCapped(t *testing.T) {
@@ -263,8 +285,9 @@ func TestRowShowsListTime(t *testing.T) {
 		conversation("w1", said("worker", "yesterday", now.AddDate(0, 0, -1)), 0),
 		conversation("w2", said("worker", "earlier", earlier), 0),
 	))
-	want, _ := model.ListTime(earlier.UnixMilli(), f.T.Now(), "en")
+	want, _ := model.ListTime(earlier.UnixMilli(), f.start, "en")
 	f.wantShown(locales.ChatYesterday(), want)
+	f.untracked()
 }
 
 func TestClickRowOpensChat(t *testing.T) {
@@ -277,9 +300,10 @@ func TestClickRowOpensChat(t *testing.T) {
 	if got := f.Store.Active(); got != "worker:w1" {
 		t.Fatalf("active = %q, want worker:w1", got)
 	}
-	if f.chat.last.cid != "worker:w1" {
-		t.Fatalf("chat pane shows %q, want worker:w1", f.chat.last.cid)
+	if got := f.chat.last().cid; got != "worker:w1" {
+		t.Fatalf("chat pane shows %q, want worker:w1", got)
 	}
+	f.untracked()
 }
 
 func TestNarrowShowsListOnly(t *testing.T) {
@@ -293,8 +317,8 @@ func TestNarrowShowsListOnly(t *testing.T) {
 	}
 	f.click("Alice")
 	f.wantPath("/chat/w1")
-	if f.chat.last.cid != "worker:w1" {
-		t.Fatalf("chat pane shows %q, want worker:w1", f.chat.last.cid)
+	if got := f.chat.last().cid; got != "worker:w1" {
+		t.Fatalf("chat pane shows %q, want worker:w1", got)
 	}
 	f.wantHidden(locales.ChatSearch(), "Bob")
 }
@@ -349,7 +373,7 @@ func TestNoWorkersHint(t *testing.T) {
 	if !ok {
 		t.Fatalf("no workers hint missing; texts %q", f.T.Texts())
 	}
-	f.T.ClickAt(hint.X+24, hint.Y+hint.H+12+theme.ControlSM/2)
+	f.T.ClickAt(ui.Point{X: hint.X + 24, Y: hint.Y + hint.H + 12 + theme.ControlSM/2})
 	f.Settle()
 	if got := f.router.Query(route.PanelQuery); got != route.PanelNew {
 		t.Fatalf("panel = %q after the hint button, want %s", got, route.PanelNew)
@@ -377,8 +401,8 @@ func TestPlusOpensNewWorkerPanel(t *testing.T) {
 		t.Fatalf("panel = %q, want %s", got, route.PanelNew)
 	}
 	want := paneCall{cid: api.BeeConversation, panel: route.Panel{Mode: route.ModeNew}}
-	if f.panel.last != want {
-		t.Fatalf("panel pane = %+v, want %+v", f.panel.last, want)
+	if got := f.panel.last(); got != want {
+		t.Fatalf("panel pane = %+v, want %+v", got, want)
 	}
 	f.T.Advance(time.Second)
 	f.click(locales.ChatPanelClose())
@@ -386,6 +410,7 @@ func TestPlusOpensNewWorkerPanel(t *testing.T) {
 		t.Fatalf("panel = %q after closing, want none", got)
 	}
 	f.wantPath("/chat/bee")
+	f.untracked()
 }
 
 func TestSearchAndPlusShareRowBelowWindowControls(t *testing.T) {
@@ -415,8 +440,8 @@ func TestSearchAndPlusShareRowBelowWindowControls(t *testing.T) {
 func TestPanelDrawerBelowInlineBreakpoint(t *testing.T) {
 	f := newFixture(t, drawerW, wideH, route.ChatPanel("w1", route.PanelConstraints), seed(team()))
 	want := paneCall{cid: "worker:w1", panel: route.Panel{Mode: route.ModeWorker, Tab: route.PanelConstraints}}
-	if f.panel.last != want {
-		t.Fatalf("panel pane = %+v, want %+v", f.panel.last, want)
+	if got := f.panel.last(); got != want {
+		t.Fatalf("panel pane = %+v, want %+v", got, want)
 	}
 	f.wantShown(locales.ChatPanelTitle(), locales.ArcDrawerClose())
 	f.wantHidden(locales.ChatPanelClose())
@@ -436,6 +461,7 @@ func TestPanelDrawerBelowInlineBreakpoint(t *testing.T) {
 		t.Fatalf("panel = %q after the close button, want none", got)
 	}
 	f.wantHidden(locales.ArcDrawerClose())
+	f.untracked()
 }
 
 func TestRevealsActiveRow(t *testing.T) {
@@ -463,7 +489,7 @@ func TestSessionResetClearsSearchAndScroll(t *testing.T) {
 	}
 	f := newFixture(t, wideW, wideH, route.Chat("bee"), seed(workers))
 	f.search("Worker")
-	f.T.Scroll(listX, wideH/2, 0, listScroll)
+	f.T.Scroll(ui.Point{X: listX, Y: wideH / 2}, 0, listScroll)
 	f.Settle()
 	f.wantHidden("Worker 00")
 
@@ -502,11 +528,12 @@ func TestDoubleClickRowDetachesTheChat(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Alice row; texts %q", f.T.Texts())
 	}
-	f.T.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	f.T.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	f.T.ClickAt(r.Center())
+	f.T.ClickCount(r.Center(), 2)
 	f.Settle()
 	if !slices.Equal(detached, []string{"worker:w1"}) {
 		t.Fatalf("detached = %v, want worker:w1 once", detached)
 	}
 	f.wantPath("/chat/w1")
+	f.untracked()
 }

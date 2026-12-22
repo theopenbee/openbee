@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,16 +13,16 @@ func TestLightTokens(t *testing.T) {
 	if l.Dark {
 		t.Error("Light().Dark = true")
 	}
-	if l.Foreground != ui.Oklch(0.15, 0, 0) {
+	if l.Foreground != s.Oklch(0.15, 0, 0) {
 		t.Errorf("Light().Foreground = %+v", l.Foreground)
 	}
-	if l.Background != ui.Oklch(1, 0, 0) {
+	if l.Background != s.Oklch(1, 0, 0) {
 		t.Errorf("Light().Background = %+v", l.Background)
 	}
-	if l.TextSecondary != ui.Oklch(0.46, 0, 0) {
+	if l.TextSecondary != s.Oklch(0.46, 0, 0) {
 		t.Errorf("Light().TextSecondary = %+v", l.TextSecondary)
 	}
-	if l.Danger != ui.Oklch(0.54, 0.21, 25) {
+	if l.Danger != s.Oklch(0.54, 0.21, 25) {
 		t.Errorf("Light().Danger = %+v", l.Danger)
 	}
 }
@@ -31,22 +32,22 @@ func TestDarkTokens(t *testing.T) {
 	if !d.Dark {
 		t.Error("Dark().Dark = false")
 	}
-	if d.Background != ui.Oklch(0.19, 0, 0) {
+	if d.Background != s.Oklch(0.19, 0, 0) {
 		t.Errorf("Dark().Background = %+v", d.Background)
 	}
-	if d.Foreground != ui.Oklch(0.96, 0, 0) {
+	if d.Foreground != s.Oklch(0.96, 0, 0) {
 		t.Errorf("Dark().Foreground = %+v", d.Foreground)
 	}
-	if d.Success != ui.Oklch(0.78, 0.18, 150) {
+	if d.Success != s.Oklch(0.78, 0.18, 150) {
 		t.Errorf("Dark().Success = %+v", d.Success)
 	}
 }
 
 func TestAvatarPalette(t *testing.T) {
-	if got := Light().Avatars[0]; got != ui.Oklch(0.72, 0.11, 25) {
+	if got := Light().Avatars[0]; got != s.Oklch(0.72, 0.11, 25) {
 		t.Errorf("Light().Avatars[0] = %+v", got)
 	}
-	if got := Dark().Avatars[7]; got != ui.Oklch(0.58, 0.11, 330) {
+	if got := Dark().Avatars[7]; got != s.Oklch(0.58, 0.11, 330) {
 		t.Errorf("Dark().Avatars[7] = %+v", got)
 	}
 }
@@ -64,20 +65,23 @@ func TestConcentric(t *testing.T) {
 	}
 }
 
-func TestApplySetsTheme(t *testing.T) {
-	var tk Tokens
+func TestInstallSetsThemes(t *testing.T) {
 	var applied ui.Theme
-	view := func(c *ui.Context) {
-		tk = Apply(c)
-		applied = *c.Theme()
-		ui.Text(c, "probe")
+	view := func() {
+		Install()
+		c := ui.Current()
+		ui.Text(func() string {
+			applied = *c.Theme()
+			return "probe"
+		})
 	}
 	tt := ui.NewTester(view, 200, 100)
-	if tk.Dark {
-		t.Error("Apply returned dark tokens in the light tester")
+	tt.Frame()
+	if applied.Dark {
+		t.Error("Install gave a dark theme in the light tester")
 	}
-	if applied.Background != tk.Background {
-		t.Errorf("theme background = %+v, want %+v", applied.Background, tk.Background)
+	if applied.Background != Light().Background {
+		t.Errorf("theme background = %+v, want %+v", applied.Background, Light().Background)
 	}
 	if applied.Radius != RadiusControl {
 		t.Errorf("theme radius = %v, want %v", applied.Radius, RadiusControl)
@@ -85,25 +89,43 @@ func TestApplySetsTheme(t *testing.T) {
 	if !strings.HasPrefix(applied.Font, FontBody) {
 		t.Errorf("theme font = %q, want prefix %q", applied.Font, FontBody)
 	}
-	if applied.Accent != tk.ControlOn {
-		t.Errorf("theme accent = %+v, want %+v", applied.Accent, tk.ControlOn)
+	if applied.Accent != Light().ControlOn {
+		t.Errorf("theme accent = %+v, want %+v", applied.Accent, Light().ControlOn)
 	}
 	tt.SetDark(true)
 	tt.Frame()
-	if !tk.Dark {
-		t.Error("Apply returned light tokens after SetDark(true)")
-	}
-	if applied.Background != tk.Background || applied.Background != Dark().Background {
+	if !applied.Dark || applied.Background != Dark().Background {
 		t.Errorf("dark theme background = %+v, want %+v", applied.Background, Dark().Background)
 	}
 }
 
-func TestApplySetsBodyLineHeight(t *testing.T) {
-	view := func(c *ui.Context) {
-		Apply(c)
-		ui.Column(c).Padding(8).Children(func() {
-			ui.Text(c, "probe")
-			ui.Text(c, "tight").LineHeight(1)
+func TestNowFollowsTheWindow(t *testing.T) {
+	var dark bool
+	view := func() {
+		Install()
+		ui.Text(func() string {
+			dark = Now().Dark
+			return "probe"
+		})
+	}
+	tt := ui.NewTester(view, 200, 100)
+	tt.Frame()
+	if dark {
+		t.Error("Now() is dark in the light tester")
+	}
+	tt.SetDark(true)
+	tt.Frame()
+	if !dark {
+		t.Error("Now() stayed light after SetDark(true)")
+	}
+}
+
+func TestInstallSetsBodyLineHeight(t *testing.T) {
+	view := func() {
+		Install()
+		ui.Column().Style(s.Padding(8)).Children(func() {
+			ui.Text("probe")
+			ui.Text("tight").Style(s.LineHeight(1))
 		})
 	}
 	tt := ui.NewTester(view, 200, 100)

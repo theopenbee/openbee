@@ -253,7 +253,7 @@ func TestInstalledListHidesVersionAndBotName(t *testing.T) {
 	f.wantShown(locales.PluginsColumnsPlugin(), locales.PluginsColumnsStatus(), "Telegram", locales.PluginsStateRunning())
 	f.wantHidden("Version", "Bot name", "v1.2.0", "openbee_helper_bot")
 
-	f.T.SetSize(narrowW, wideH)
+	f.T.Resize(narrowW, wideH)
 	f.settle()
 	f.wantShown("Telegram", locales.PluginsStateRunning())
 	f.wantHidden("v1.2.0", "openbee_helper_bot")
@@ -305,7 +305,7 @@ func TestInstallFromPackageSuccessConfigure(t *testing.T) {
 	f.wantHidden(locales.PluginsInstallDialogTitle(), locales.PluginsTabsMarket())
 	f.wantShown("Linear", locales.PluginsDetailBack())
 	title := f.rect("Linear")
-	f.T.ClickAt(title.X+backInset, title.Y-detailGap-theme.ControlSM/2)
+	f.T.ClickAt(ui.Point{X: title.X + backInset, Y: title.Y - detailGap - theme.ControlSM/2})
 	f.settle()
 	f.wantShown(locales.PluginsInstalledTitle(), locales.PluginsInstalledSummary(5, "1"))
 }
@@ -326,7 +326,7 @@ func TestInstallDialogSurvivesResize(t *testing.T) {
 	f := open(t, wideW, settings.SectionPlugins, withPlugins)
 	f.click(locales.PluginsInstallDialogOpen())
 	f.typeInto(locales.PluginsInstallDialogSpec(), linearPkg)
-	f.T.SetSize(narrowW, wideH)
+	f.T.Resize(narrowW, wideH)
 	f.settle()
 	f.wantShown(locales.PluginsInstallDialogTitle())
 	if got := f.fieldText(locales.PluginsInstallDialogSpec()); got != linearPkg {
@@ -375,7 +375,7 @@ func TestPluginDetailWatchedOnlyWhileOpen(t *testing.T) {
 	f.advance(2*time.Second, detailPath)
 
 	title := f.rect("Telegram")
-	f.T.ClickAt(title.X+backInset, title.Y-detailGap-theme.ControlSM/2)
+	f.T.ClickAt(ui.Point{X: title.X + backInset, Y: title.Y - detailGap - theme.ControlSM/2})
 	f.settle()
 	f.wantShown(locales.PluginsInstalledTitle())
 	n := f.reads(detailPath)
@@ -432,7 +432,7 @@ func TestMarketCardsAreCompact(t *testing.T) {
 		t.Fatalf("wide market is not two columns: telegram %+v, discord %+v", telegram, discord)
 	}
 
-	f.T.SetSize(narrowW, wideH)
+	f.T.Resize(narrowW, wideH)
 	f.settle()
 	if telegram, discord := f.rect("Telegram"), f.rect("Discord"); telegram.X != discord.X || telegram.Y >= discord.Y {
 		t.Fatalf("narrow market is not one column: telegram %+v, discord %+v", telegram, discord)

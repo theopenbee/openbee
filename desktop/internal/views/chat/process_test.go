@@ -94,7 +94,7 @@ func TestWorkerMessageOpensItsProcess(t *testing.T) {
 		t.Fatal("the process link shows before the reply is hovered")
 	}
 	reply, _ := f.T.Find("Changed the install command")
-	f.T.Move(reply.X+reply.W/2, reply.Y+reply.H/2)
+	f.T.MoveTo(ui.Point{X: reply.X + reply.W/2, Y: reply.Y + reply.H/2})
 	f.settleMotion()
 	if !f.inked(link) {
 		t.Fatal("the process link stays hidden while the reply is hovered")
@@ -193,7 +193,7 @@ func TestBeeActivityBarOpensTheProcess(t *testing.T) {
 func TestBeeRunKeepsTheBarUntilItEnds(t *testing.T) {
 	f := newFixture(t, wideW, wideH, api.BeeConversation, seedChat(team(), api.BeeConversation))
 	ch := f.Store.Chat(api.BeeConversation)
-	ch.BeeBusy = true
+	f.Store.Post(func() { ch.BeeBusy = true })
 	f.settleMotion()
 	f.wantShown(locales.ChatStatusRunning())
 	f.wantHidden(locales.ExecutionShow())
@@ -220,7 +220,7 @@ func TestBeeReplyOpensItsProcess(t *testing.T) {
 	traced.ExecutionID = "be3"
 	f := newFixture(t, wideW, wideH, api.BeeConversation, seedChat(team(), api.BeeConversation, traced))
 	reply, _ := f.T.Find("Handed it to Alice")
-	f.T.Move(reply.X+reply.W/2, reply.Y+reply.H/2)
+	f.T.MoveTo(ui.Point{X: reply.X + reply.W/2, Y: reply.Y + reply.H/2})
 	f.settleMotion()
 	f.click(locales.ExecutionShow())
 	f.wantLocation(route.ChatRun(api.BeeConversation, "be3"))

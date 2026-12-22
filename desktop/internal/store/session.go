@@ -128,6 +128,7 @@ func (s *Store) LocalServer() string {
 }
 
 func (s *Store) Start() {
+	s.touch()
 	s.Prefs = s.o.Prefs.Load()
 	s.o.SetThemeSource(s.ThemePref())
 	server := cmp.Or(s.Prefs.ServerURL, s.local)
@@ -171,6 +172,7 @@ func (s *Store) Start() {
 }
 
 func (s *Store) Connect(rawURL string, done func(error)) {
+	s.touch()
 	done = orNop(done)
 	base, err := api.NormalizeBaseURL(rawURL)
 	if err != nil {
@@ -246,6 +248,7 @@ func (s *Store) checkSetup(done func(error)) {
 }
 
 func (s *Store) Login(username, password string, done func(error)) {
+	s.touch()
 	done = orNop(done)
 	s.async(func(ctx context.Context, c *api.Client) func() {
 		pair, err := c.Login(ctx, username, password)
@@ -259,6 +262,7 @@ func (s *Store) Login(username, password string, done func(error)) {
 }
 
 func (s *Store) Setup(req api.SetupRequest, done func(error)) {
+	s.touch()
 	done = orNop(done)
 	s.async(func(ctx context.Context, c *api.Client) func() {
 		pair, err := c.Setup(ctx, req)
@@ -284,10 +288,12 @@ func (s *Store) signIn(username string, pair api.TokenPair) {
 }
 
 func (s *Store) Logout() {
+	s.touch()
 	s.signOut(s.Server)
 }
 
 func (s *Store) ChangeServer() {
+	s.touch()
 	if s.Server != "" {
 		s.Prefs.LastServer = s.Server
 	}
@@ -311,6 +317,7 @@ func (s *Store) signOut(next string) {
 }
 
 func (s *Store) ChangePassword(oldPassword, newPassword string, done func(error)) {
+	s.touch()
 	done = orNop(done)
 	s.async(func(ctx context.Context, c *api.Client) func() {
 		err := c.ChangePassword(ctx, oldPassword, newPassword)

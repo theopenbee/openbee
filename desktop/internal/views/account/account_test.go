@@ -40,6 +40,13 @@ func (f *fixture) click(name string) {
 	f.Settle()
 }
 
+func (f *fixture) untracked() {
+	f.t.Helper()
+	if u := f.T.Untracked(); len(u) > 0 {
+		f.t.Fatalf("untracked: %v", u)
+	}
+}
+
 func (f *fixture) openMenu() {
 	f.t.Helper()
 	f.click(locales.ArcUserMenuTrigger(username))
@@ -136,6 +143,7 @@ func TestTriggerShowsOnlyTheUsername(t *testing.T) {
 	}
 	f.wantShown(locales.AccountChangePassword(), locales.AboutCheckUpdates(), locales.ArcUserMenuTheme(),
 		locales.ArcUserMenuLanguage(), locales.ArcUserMenuNotifications(), locales.ArcUserMenuSignOut())
+	f.untracked()
 }
 
 func TestLongUsernameKeepsFooterInSidebar(t *testing.T) {
@@ -409,6 +417,7 @@ func TestPasswordValidation(t *testing.T) {
 	if calls := f.Fake.Calls("POST", "/api/me/password"); len(calls) != 0 {
 		t.Fatalf("validation sent %d requests, want none", len(calls))
 	}
+	f.untracked()
 }
 
 func TestPasswordWrongCurrent(t *testing.T) {

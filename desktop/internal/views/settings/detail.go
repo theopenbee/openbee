@@ -1,12 +1,11 @@
 package settings
 
 import (
-	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
@@ -51,135 +50,161 @@ const (
 var linkSchemes = []string{"https://", "http://"}
 
 type detailState struct {
-	remove  uninstallState
-	reset   int
-	saving  bool
-	saved   bool
-	savedAt time.Time
+	c         *ui.Context
+	remove    *uninstallState
+	reset     *ui.Signal[int]
+	saving    *ui.Signal[bool]
+	saved     *ui.Signal[bool]
+	stopSaved func()
 }
 
-type detailKey struct{}
-
-func (d *Page) pluginDetail(c *ui.Context, tk theme.Tokens, id string) {
-	p := d.s.Plugins()
-	p.Watch(id)
-	p.List.Ensure()
-	p.Ops.Ensure()
-	p.Catalog.Ensure()
-	r := p.Detail(id)
-	root := ui.Column(c).Key(id).MinWidth(0)
-	st := ui.Local(root, detailKey{}, func() detailState {
-		if r.Err != nil {
-			r.Invalidate()
-		}
-		return detailState{}
-	})
-	r.Ensure()
-	root.Children(func() {
-		switch {
-		case r.Err != nil:
-			d.backLink(c, tk)
-			d.detailError(c, tk, r)
-		case !r.Loaded:
-			detailSkeleton(c, tk)
-		default:
-			d.detailPage(c, tk, st, r.Data)
-		}
-	})
-}
-
-func (d *Page) backLink(c *ui.Context, tk theme.Tokens) {
-	back := ui.ButtonBase(c).Label(locales.PluginsDetailBack()).Role(ui.RoleLink).AlignSelf(ui.Start).
-		MinHeight(theme.ControlSM).Gap(backGap).AlignItems(ui.Center).FontSize(textSize).Margin(0, 0, backBottom, 0)
-	fg := tk.TextSecondary
-	if back.Hovered() || back.Pressed() {
-		fg = tk.Foreground
+func newDetailState() *detailState {
+	st := &detailState{
+		c: ui.Current(), remove: newUninstallState(), reset: ui.NewSignal(0),
+		saving: ui.NewSignal(false), saved: ui.NewSignal(false), stopSaved: func() {},
 	}
-	back.TextColor(back.AnimateColor("fg", fg, navFade)).OnClick(func() { d.showPlugins(tabInstalled) }).Children(func() {
-		ui.Icon(c, icons.Get("arrow-left")).Size(backGlyph, backGlyph)
-		ui.Text(c, locales.PluginsDetailBack()).SingleLine()
+	ui.OnCleanup(func() { st.stopSaved() })
+	return st
+}
+
+func (st *detailState) flash() {
+	st.stopSaved()
+	st.saved.Set(true)
+	st.stopSaved = st.c.After(detailSavedFlash, func() { st.saved.Set(false) })
+}
+
+func (d *Page) pluginDetail(tk theme.Tokens, id string) {
+	p := d.s.Plugins()
+	r := p.Detail(id)
+	if r.Err != nil {
+		r.Invalidate()
+	}
+	d.ensure(func() { p.Watch(id) }, p.List.Ensure, p.Ops.Ensure, p.Catalog.Ensure, r.Ensure)
+	st := newDetailState()
+	load := loadOf(d.s, r)
+	ui.Column().Style(s.MinWidth(0)).Children(func() {
+		ui.DynamicOn(load.Get, func(l loadState) {
+			switch {
+			case l.failed:
+				d.backLink(tk)
+				d.detailError(tk, r, l)
+			case !l.loaded:
+				detailSkeleton(tk)
+			default:
+				d.detailPage(tk, st, r)
+			}
+		})
 	})
 }
 
-func (d *Page) detailError(c *ui.Context, tk theme.Tokens, r *store.Resource[api.PluginDetail]) {
-	if api.IsStatus(r.Err, http.StatusNotFound) {
-		insetCard(c, tk).Children(func() {
-			kit.EmptyState(c, tk, "package-x", locales.PluginsDetailNotFound(), locales.PluginsDetailNotFoundHint(), func() {
-				kit.Button(c, tk, locales.PluginsEmptyInstalledAction(), kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD}).
+func (d *Page) backLink(tk theme.Tokens) {
+	lit := s.TextColor(tk.Foreground)
+	ui.ButtonBase().Label(locales.PluginsDetailBack).Role(ui.RoleLink).Style(
+		s.AlignSelf(s.Start), s.MinHeight(theme.ControlSM), s.Gap(backGap), s.Align(s.Center), s.FontSize(textSize),
+		s.Margin(0, 0, backBottom, 0), s.TextColor(tk.TextSecondary), s.Hover(lit), s.Pressed(lit), navColors,
+	).OnClick(func() { d.showPlugins(tabInstalled) }).Children(func() {
+		ui.Icon(icons.Get("arrow-left")).Style(s.Size(backGlyph))
+		ui.Text(locales.PluginsDetailBack).Style(s.SingleLine(true))
+	})
+}
+
+func (d *Page) detailError(tk theme.Tokens, r *store.Resource[api.PluginDetail], l loadState) {
+	if l.notFound {
+		insetCard(tk).Children(func() {
+			kit.EmptyState(tk, "package-x", locales.PluginsDetailNotFound(), locales.PluginsDetailNotFoundHint(), func() {
+				kit.Button(tk, locales.PluginsEmptyInstalledAction, kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD}).
 					OnClick(func() { d.showPlugins(tabMarket) })
 			})
 		})
 		return
 	}
-	kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsDetailLoadError(), Body: l10n.ErrorText(r.Err),
-		ActionLabel: locales.CommonRetry(), ActionLoading: r.Loading, OnAction: r.Invalidate})
+	kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsDetailLoadError(), Body: l.err,
+		ActionLabel: locales.CommonRetry(), ActionLoading: loading(d.s, r), OnAction: r.Invalidate})
 }
 
-func detailSkeleton(c *ui.Context, tk theme.Tokens) {
-	ui.Column(c).MinWidth(0).Gap(detailSectionGap).Children(func() {
-		for i := range detailSkeletons {
-			insetCard(c, tk).Key(i).Padding(cardPad+skeletonLineTop, cardPad, cardPad, cardPad).Gap(skeletonLineGap).Children(func() {
-				kit.SkeletonBar(c, tk, 0, skeletonFirstH).WidthPercent(skeletonFirstW)
-				kit.SkeletonBar(c, tk, 0, skeletonRestH)
-				kit.SkeletonBar(c, tk, 0, skeletonRestH).WidthPercent(skeletonLastW)
-			})
+func detailSkeleton(tk theme.Tokens) {
+	ui.Column().Style(s.MinWidth(0), s.Gap(detailSectionGap)).Children(func() {
+		for range detailSkeletons {
+			skeletonCard(tk)
 		}
 	})
 }
 
-func (d *Page) detailPage(c *ui.Context, tk theme.Tokens, st *detailState, detail api.PluginDetail) {
-	p := d.s.Plugins()
+type detailShape struct {
+	name          string
+	kind          string
+	setup         bool
+	setupLabel    string
+	settingsShown bool
+	hint          string
+}
+
+func shapeOf(detail api.PluginDetail) detailShape {
 	name := displayName(detail.Name, detail.ID)
-	entry, listed := catalogEntry(p.Catalog.Data, detail.ID)
-	removing := p.Uninstalling(detail.ID)
 	setupLabel := l10n.Localized(detail.SetupLabel, i18n.Locale())
 	if setupLabel == "" {
 		setupLabel = locales.PluginsSetupDefaultLabel()
 	}
 	channel := model.IsChannel(detail.Type)
-	setup := detail.HasSetup && channel
-	settingsShown := channel || len(detail.Fields) > 0
 	hint := locales.PluginsDetailSettingsHint(name)
 	if !channel {
 		hint = locales.PluginsDetailSettingsHintEngine()
 	}
-	d.backLink(c, tk)
-	d.detailHeader(c, tk, st, detail, name, entry.Official, removing)
-	if showsError(detail.PluginStatus) {
-		d.detailBanner(c, tk, detail)
+	return detailShape{
+		name: name, kind: detail.Type, setup: detail.HasSetup && channel, setupLabel: setupLabel,
+		settingsShown: channel || len(detail.Fields) > 0, hint: hint,
 	}
-	hasMain := setup || settingsShown
-	wide := d.contentWidth() >= container3XL && hasMain
-	body := ui.Column(c)
-	if wide {
-		body.Row().AlignItems(ui.Start)
+}
+
+type setupDialogKey struct {
+	shown bool
+	title string
+}
+
+func (d *Page) detailPage(tk theme.Tokens, st *detailState, r *store.Resource[api.PluginDetail]) {
+	detail := ui.NewMemoFunc(store.Get(d.s, func() api.PluginDetail { return r.Data }), sameDeep)
+	shape := ui.NewMemo(func() detailShape { return shapeOf(detail.Get()) })
+	ui.DynamicOn(shape.Get, func(sh detailShape) {
+		d.detailBody(tk, st, detail, sh)
+	})
+	d.uninstallDialog(tk, st.remove)
+	setupKey := func() setupDialogKey {
+		sh := shape.Get()
+		return setupDialogKey{shown: sh.setup, title: sh.setupLabel}
 	}
-	body.MinWidth(0).Gap(detailSectionGap).Children(func() {
+	ui.DynamicOn(setupKey, func(k setupDialogKey) {
+		if k.shown {
+			d.setupDialog(tk, k.title)
+		}
+	})
+}
+
+func (d *Page) detailBody(tk theme.Tokens, st *detailState, detail *ui.Memo[api.PluginDetail], sh detailShape) {
+	p := d.s.Plugins()
+	id := detail.Peek().ID
+	removing := store.Get(d.s, func() bool { return p.Uninstalling(id) })
+	d.backLink(tk)
+	d.detailHeader(tk, st, detail, sh, removing)
+	d.detailBanner(tk, detail)
+	hasMain := sh.setup || sh.settingsShown
+	wide := func() bool { return hasMain && d.contentWidth() >= container3XL }
+	ui.Column().Style(s.MinWidth(0), s.Gap(detailSectionGap), s.When(wide, s.Direction(s.Horizontal), s.Align(s.Start))).Children(func() {
 		if hasMain {
-			main := ui.Column(c).MinWidth(0).Gap(detailSectionGap)
-			if wide {
-				main.Grow(1).Basis(0)
-			}
-			main.Children(func() {
-				if setup {
-					d.setupCard(c, tk, detail.ID, setupLabel)
+			ui.Column().Style(s.MinWidth(0), s.Gap(detailSectionGap), s.When(wide, s.Grow(1), s.Basis(0))).Children(func() {
+				if sh.setup {
+					d.setupCard(tk, id, sh.setupLabel)
 				}
-				if settingsShown {
-					kit.Panel(c, tk, locales.PluginsDetailSettings(), hint, nil, func() {
-						d.settingsForm(c, tk, st, detail, name)
-					}).Radius(theme.RadiusInset)
+				if sh.settingsShown {
+					kit.Panel(tk, locales.PluginsDetailSettings(), sh.hint, nil, func() {
+						d.settingsForm(tk, st, detail, sh.name)
+					}).Style(s.Radius(theme.RadiusInset))
 				}
 			})
 		}
-		info := d.infoPanel(c, tk, detail, entry, listed)
-		if wide {
-			info.Width(detailInfoWidth).Shrink(0)
-		}
+		ui.Column().Style(s.MinWidth(0), s.When(wide, s.Width(detailInfoWidth), s.NoShrink(true))).Children(func() {
+			d.infoPanel(tk, detail)
+		})
 	})
-	d.uninstallDialog(c, tk, &st.remove)
-	if setup {
-		d.setupDialog(c, tk, setupLabel)
-	}
 }
 
 func catalogEntry(catalog api.PluginCatalog, id string) (api.CatalogPlugin, bool) {
@@ -189,112 +214,166 @@ func catalogEntry(catalog api.PluginCatalog, id string) (api.CatalogPlugin, bool
 	return api.CatalogPlugin{}, false
 }
 
-func (d *Page) detailHeader(c *ui.Context, tk theme.Tokens, st *detailState, detail api.PluginDetail, name string, official, removing bool) {
-	meta := detail.ID
-	if detail.Package != "" {
-		meta = detail.Package + metaJoin + detail.ID
+func (d *Page) detailHeader(tk theme.Tokens, st *detailState, detail *ui.Memo[api.PluginDetail], sh detailShape, removing func() bool) {
+	p := d.s.Plugins()
+	id := detail.Peek().ID
+	meta := func() string {
+		v := detail.Get()
+		if v.Package != "" {
+			return v.Package + metaJoin + v.ID
+		}
+		return v.ID
 	}
-	ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Start).Justify(ui.SpaceBetween).GapX(detailHeadGapX).GapY(detailHeadGapY).
-		Margin(0, 0, detailSectionGap, 0).Children(func() {
-		ui.Column(c).MinWidth(0).Shrink(1).Children(func() {
-			ui.Text(c, name).FontSize(detailNameSize).FontWeight(mediumWeight).Role(ui.RoleHeading).Level(2)
-			ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Gap(detailMetaGap).Margin(detailMetaTop, 0, 0, 0).Role(ui.RoleStatus).Children(func() {
-				stateBadge(c, tk, detail.State, removing)
-				if official {
-					kit.SmallBadge(c, tk, locales.PluginsOfficial(), kit.ToneNeutral)
-				}
-				ui.Text(c, meta).Font(theme.FontMono).FontSize(metaSize).TextColor(tk.TextSecondary).MinWidth(0)
+	official := store.Get(d.s, func() bool {
+		entry, _ := catalogEntry(p.Catalog.Data, id)
+		return entry.Official
+	})
+	ui.Row().Style(
+		s.MinWidth(0), s.Wrap(true), s.Align(s.Start), s.Justify(s.SpaceBetween), s.GapX(detailHeadGapX), s.GapY(detailHeadGapY),
+		s.Margin(0, 0, detailSectionGap, 0),
+	).Children(func() {
+		ui.Column().Style(s.MinWidth(0), s.Shrink(1)).Children(func() {
+			ui.Text(sh.name).Style(s.FontSize(detailNameSize), s.FontWeight(s.Weight(mediumWeight))).Role(ui.RoleHeading).Level(2)
+			ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Gap(detailMetaGap), s.Margin(detailMetaTop, 0, 0, 0)).Role(ui.RoleStatus).Children(func() {
+				stateBadge(tk, func() string { return detail.Get().State }, removing)
+				ui.Show(official, func() { kit.SmallBadge(tk, locales.PluginsOfficial(), kit.ToneNeutral) })
+				ui.Text(meta).Style(s.Font(theme.FontMono), s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.MinWidth(0))
 			})
 		})
-		d.detailActions(c, tk, st, detail, name, removing)
+		d.detailActions(tk, st, detail, sh, removing)
 	})
 }
 
-func (d *Page) detailActions(c *ui.Context, tk theme.Tokens, st *detailState, detail api.PluginDetail, name string, removing bool) {
+func (d *Page) detailActions(tk theme.Tokens, st *detailState, detail *ui.Memo[api.PluginDetail], sh detailShape, removing func() bool) {
 	p := d.s.Plugins()
-	id := detail.ID
-	busy := p.Acting() || p.Pending[id]
-	kind := p.Action(id)
-	enabled := p.Enabled(detail.PluginStatus)
-	toggling := kind == store.ActionEnable || kind == store.ActionDisable
-	opts := func(loading, blocked bool) kit.ButtonOpts {
-		return kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Loading: loading, Disabled: removing || blocked || (busy && !loading)}
+	id := detail.Peek().ID
+	busy := store.Get(d.s, func() bool { return p.Acting() || p.Pending[id] })
+	kind := store.Get(d.s, func() string { return p.Action(id) })
+	enabled := store.Get(d.s, func() bool { return p.Enabled(detail.Get().PluginStatus) })
+	toggling := func() bool { k := kind(); return k == store.ActionEnable || k == store.ActionDisable }
+	restarting := func() bool { return kind() == store.ActionRestart }
+	opts := func(loading, blocked func() bool) kit.ButtonOpts {
+		return kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Loading: loading, Disabled: func() bool {
+			return removing() || blocked() || (busy() && !loading())
+		}}
 	}
-	ui.Row(c).Shrink(0).Wrap().AlignItems(ui.Center).Gap(detailActionsGap).Children(func() {
-		if enabled {
-			kit.Button(c, tk, locales.PluginsActionDisable(), opts(toggling, false)).OnClick(func() { p.Toggle(id, false, nil) })
-		} else {
-			kit.Button(c, tk, locales.PluginsActionEnable(), opts(toggling, detail.State == stateNoConfig)).OnClick(func() { p.Toggle(id, true, nil) })
+	toggleText := func() string {
+		if enabled() {
+			return locales.PluginsActionDisable()
 		}
-		restart := opts(kind == store.ActionRestart, !enabled)
+		return locales.PluginsActionEnable()
+	}
+	unconfigured := func() bool { return !enabled() && detail.Get().State == stateNoConfig }
+	ui.Row().Style(s.NoShrink(true), s.Wrap(true), s.Align(s.Center), s.Gap(detailActionsGap)).Children(func() {
+		kit.Button(tk, toggleText, opts(toggling, unconfigured)).OnClick(func() { p.Toggle(id, !ui.Untrack(enabled), nil) })
+		restart := opts(restarting, kit.Not(enabled))
 		restart.Icon = "rotate-cw"
-		kit.Button(c, tk, locales.PluginsActionRestart(), restart).OnClick(func() { p.Restart(id, nil) })
-		kit.Button(c, tk, locales.PluginsActionUninstall(), kit.ButtonOpts{Variant: kit.Danger, Size: kit.SizeSM, Icon: "trash-2", Disabled: removing}).
-			OnClick(func() { st.remove.showLeaving(id, name, detail.Type) })
+		kit.Button(tk, locales.PluginsActionRestart, restart).OnClick(func() { p.Restart(id, nil) })
+		kit.Button(tk, locales.PluginsActionUninstall, kit.ButtonOpts{Variant: kit.Danger, Size: kit.SizeSM, Icon: "trash-2", Disabled: removing}).
+			OnClick(func() { st.remove.showLeaving(id, sh.name, sh.kind) })
 	})
 }
 
-func (d *Page) detailBanner(c *ui.Context, tk theme.Tokens, detail api.PluginDetail) {
-	p := d.s.Plugins()
-	id := detail.ID
-	o := kit.AlertOpts{Tone: kit.ToneWarning, Title: locales.PluginsDetailRetryingTitle(), Body: detail.Error, Mono: true}
-	if detail.State == stateFailed {
-		o.Tone, o.Title = kit.ToneDanger, locales.PluginsDetailFailedTitle()
-		if p.Enabled(detail.PluginStatus) {
-			restarting := p.Action(id) == store.ActionRestart
-			o.ActionLabel, o.ActionLoading = locales.PluginsDetailRestartNow(), restarting
-			o.ActionDisabled = !restarting && (p.Acting() || p.Pending[id])
-			o.OnAction = func() { p.Restart(id, nil) }
-		}
-	}
-	kit.Alert(c, tk, o).Margin(0, 0, detailSectionGap, 0)
+type bannerKey struct {
+	shown   bool
+	failed  bool
+	enabled bool
+	err     string
 }
 
-func (d *Page) setupCard(c *ui.Context, tk theme.Tokens, id, label string) {
-	insetCard(c, tk).Padding(setupCardPadY, setupCardPadX).Children(func() {
-		ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(setupCardGap).Children(func() {
-			ui.Column(c).MinWidth(0).Shrink(1).Children(func() {
-				ui.Text(c, label).FontSize(setupTitleSize).FontWeight(mediumWeight).Role(ui.RoleHeading).Level(3)
-				ui.Text(c, locales.PluginsSetupCardHint()).TextColor(tk.TextSecondary).Margin(setupHintGap, 0, 0, 0)
+func (d *Page) detailBanner(tk theme.Tokens, detail *ui.Memo[api.PluginDetail]) {
+	p := d.s.Plugins()
+	id := detail.Peek().ID
+	key := store.Get(d.s, func() bannerKey {
+		v := detail.Get()
+		if !showsError(v.PluginStatus) {
+			return bannerKey{}
+		}
+		return bannerKey{shown: true, failed: v.State == stateFailed, enabled: p.Enabled(v.PluginStatus), err: v.Error}
+	})
+	ui.DynamicOn(key, func(k bannerKey) {
+		if !k.shown {
+			return
+		}
+		o := kit.AlertOpts{Tone: kit.ToneWarning, Title: locales.PluginsDetailRetryingTitle(), Body: k.err, Mono: true}
+		if k.failed {
+			o.Tone, o.Title = kit.ToneDanger, locales.PluginsDetailFailedTitle()
+			if k.enabled {
+				restarting := store.Get(d.s, func() bool { return p.Action(id) == store.ActionRestart })
+				o.ActionLabel, o.ActionLoading = locales.PluginsDetailRestartNow(), restarting
+				o.ActionDisabled = store.Get(d.s, func() bool { return !restarting() && (p.Acting() || p.Pending[id]) })
+				o.OnAction = func() { p.Restart(id, nil) }
+			}
+		}
+		kit.Alert(tk, o).Style(s.Margin(0, 0, detailSectionGap, 0))
+	})
+}
+
+func (d *Page) setupCard(tk theme.Tokens, id, label string) {
+	insetCard(tk).Style(s.Padding(setupCardPadY, setupCardPadX)).Children(func() {
+		ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(setupCardGap)).Children(func() {
+			ui.Column().Style(s.MinWidth(0), s.Shrink(1)).Children(func() {
+				ui.Text(label).Style(s.FontSize(setupTitleSize), s.FontWeight(s.Weight(mediumWeight))).Role(ui.RoleHeading).Level(3)
+				ui.Text(locales.PluginsSetupCardHint).Style(s.TextColor(tk.TextSecondary), s.Margin(setupHintGap, 0, 0, 0))
 			})
-			kit.Button(c, tk, locales.PluginsSetupStart(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Icon: "qr-code"}).
+			kit.Button(tk, locales.PluginsSetupStart, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Icon: "qr-code"}).
 				OnClick(func() { d.startSetup(id) })
 		})
 	})
 }
 
-func (d *Page) infoPanel(c *ui.Context, tk theme.Tokens, detail api.PluginDetail, entry api.CatalogPlugin, listed bool) ui.Element {
-	return kit.Panel(c, tk, locales.PluginsDetailInfo(), "", nil, func() {
-		ui.Column(c).MinWidth(0).Gap(infoFieldGap).Children(func() {
-			if detail.Package != "" {
-				infoField(c, tk, locales.PluginsDetailPackage(), func() { infoValue(c, tk, detail.Package, true) })
-			}
-			infoField(c, tk, locales.PluginsDetailVersion(), func() { d.versionValue(c, tk, detail, entry, listed) })
-			infoField(c, tk, locales.PluginsDetailSource(), func() { infoValue(c, tk, sourceLabel(detail.Source), false) })
-			if detail.Source == sourcePath {
-				infoField(c, tk, locales.PluginsDetailPath(), func() { infoValue(c, tk, detail.Path, true) })
-			}
-			if entry.Repository != "" {
-				infoField(c, tk, locales.PluginsDetailRepository(), func() { repositoryLink(c, tk, entry.Repository) })
-			}
-			if entry.License != "" {
-				infoField(c, tk, locales.PluginsDetailLicense(), func() { infoValue(c, tk, entry.License, false) })
-			}
-		})
-	}).Radius(theme.RadiusInset)
+type infoView struct {
+	pkg, version, source, path string
+	repository, license        string
+	listed                     bool
+	update, installable        bool
+	latest, entryPackage       string
 }
 
-func infoField(c *ui.Context, tk theme.Tokens, label string, value func()) {
-	ui.Column(c).MinWidth(0).Gap(infoLabelGap).Children(func() {
-		ui.Text(c, label).FontSize(metaSize).TextColor(tk.TextSecondary)
+func (d *Page) infoPanel(tk theme.Tokens, detail *ui.Memo[api.PluginDetail]) {
+	p := d.s.Plugins()
+	view := store.Get(d.s, func() infoView {
+		v := detail.Get()
+		entry, listed := catalogEntry(p.Catalog.Data, v.ID)
+		return infoView{
+			pkg: v.Package, version: v.Version, source: v.Source, path: v.Path,
+			repository: entry.Repository, license: entry.License, listed: listed,
+			update: entry.UpdateAvailable, installable: entry.Installable, latest: entry.Version, entryPackage: entry.Package,
+		}
+	})
+	ui.DynamicOn(view, func(v infoView) {
+		kit.Panel(tk, locales.PluginsDetailInfo(), "", nil, func() {
+			ui.Column().Style(s.MinWidth(0), s.Gap(infoFieldGap)).Children(func() {
+				if v.pkg != "" {
+					infoField(tk, locales.PluginsDetailPackage(), func() { infoValue(tk, v.pkg, true) })
+				}
+				infoField(tk, locales.PluginsDetailVersion(), func() { d.versionValue(tk, v) })
+				infoField(tk, locales.PluginsDetailSource(), func() { infoValue(tk, sourceLabel(v.source), false) })
+				if v.source == sourcePath {
+					infoField(tk, locales.PluginsDetailPath(), func() { infoValue(tk, v.path, true) })
+				}
+				if v.repository != "" {
+					infoField(tk, locales.PluginsDetailRepository(), func() { repositoryLink(tk, v.repository) })
+				}
+				if v.license != "" {
+					infoField(tk, locales.PluginsDetailLicense(), func() { infoValue(tk, v.license, false) })
+				}
+			})
+		}).Style(s.Radius(theme.RadiusInset))
+	})
+}
+
+func infoField(tk theme.Tokens, label string, value func()) {
+	ui.Column().Style(s.MinWidth(0), s.Gap(infoLabelGap)).Children(func() {
+		ui.Text(label).Style(s.FontSize(metaSize), s.TextColor(tk.TextSecondary))
 		value()
 	})
 }
 
-func infoValue(c *ui.Context, tk theme.Tokens, text string, mono bool) ui.Element {
-	t := ui.Text(c, text).FontSize(textSize).TextColor(tk.Foreground).MinWidth(0).Selectable()
+func infoValue(tk theme.Tokens, text string, mono bool) ui.Element {
+	t := ui.Text(text).Style(s.FontSize(textSize), s.TextColor(tk.Foreground), s.MinWidth(0)).Selectable()
 	if mono {
-		t.Font(theme.FontMono)
+		t.Style(s.Font(theme.FontMono))
 	}
 	return t
 }
@@ -309,37 +388,39 @@ func sourceLabel(source string) string {
 	return source
 }
 
-func (d *Page) versionValue(c *ui.Context, tk theme.Tokens, detail api.PluginDetail, entry api.CatalogPlugin, listed bool) {
+func (d *Page) versionValue(tk theme.Tokens, v infoView) {
 	p := d.s.Plugins()
-	version := detail.Version
+	version := v.version
 	if version == "" {
 		version = noValue
 	}
-	ui.Column(c).MinWidth(0).AlignItems(ui.Start).Gap(infoUpdateGap).Children(func() {
-		ui.Row(c).MinWidth(0).Wrap().AlignItems(ui.Center).Gap(infoNoteGap).Children(func() {
-			infoValue(c, tk, version, true).FontFeatures("tnum")
-			if listed && detail.Source == sourceNpm {
+	ui.Column().Style(s.MinWidth(0), s.Align(s.Start), s.Gap(infoUpdateGap)).Children(func() {
+		ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Gap(infoNoteGap)).Children(func() {
+			infoValue(tk, version, true).Style(s.FontFeatures("tnum"))
+			if v.listed && v.source == sourceNpm {
 				note := locales.PluginsDetailLatest()
-				if entry.UpdateAvailable {
-					note = locales.PluginsDetailNewer(entry.Version)
+				if v.update {
+					note = locales.PluginsDetailNewer(v.latest)
 				}
-				ui.Text(c, note).FontSize(metaSize).TextColor(tk.TextSecondary)
+				ui.Text(note).Style(s.FontSize(metaSize), s.TextColor(tk.TextSecondary))
 			}
 		})
-		if !listed || !entry.UpdateAvailable || !entry.Installable {
+		if !v.listed || !v.update || !v.installable {
 			return
 		}
-		_, pending := model.PendingInstalls(p.Ops.Data)[entry.Package]
-		spec := entry.Package + specJoin + entry.Version
-		kit.Button(c, tk, locales.PluginsActionUpdate(entry.Version), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM,
-			Loading: pending || p.Requested(entry.Package)}).
+		pending := store.Get(d.s, func() bool {
+			_, installing := model.PendingInstalls(p.Ops.Data)[v.entryPackage]
+			return installing || p.Requested(v.entryPackage)
+		})
+		spec := v.entryPackage + specJoin + v.latest
+		kit.Button(tk, locales.PluginsActionUpdate(v.latest), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Loading: pending}).
 			OnClick(func() {
 				p.Install(spec, func(_ api.PluginOperation, err error) { d.toastError(err) })
 			})
 	})
 }
 
-func repositoryLink(c *ui.Context, tk theme.Tokens, repo string) {
+func repositoryLink(tk theme.Tokens, repo string) {
 	shown := repo
 	for _, scheme := range linkSchemes {
 		if rest, ok := strings.CutPrefix(repo, scheme); ok {
@@ -348,24 +429,18 @@ func repositoryLink(c *ui.Context, tk theme.Tokens, repo string) {
 		}
 	}
 	if !ui.SafeToOpen(repo) {
-		infoValue(c, tk, shown, false)
+		infoValue(tk, shown, false)
 		return
 	}
-	externalLink(c, tk, repo, shown)
+	externalLink(tk, repo, shown)
 }
 
-func externalLink(c *ui.Context, tk theme.Tokens, url, shown string) {
-	link := ui.ButtonBase(c).Label(shown).Role(ui.RoleLink).AlignSelf(ui.Start).MinWidth(0).AlignItems(ui.Center).Gap(linkGap).
-		FontSize(textSize).TextColor(tk.AccentStrong)
-	hovered := link.Hovered()
-	if link.Clicked() {
-		c.OpenURL(url)
-	}
-	link.Children(func() {
-		text := ui.Text(c, shown).MinWidth(0)
-		if hovered {
-			text.Underline()
-		}
-		ui.Icon(c, icons.Get("external-link")).Size(linkGlyph, linkGlyph).Shrink(0)
+func externalLink(tk theme.Tokens, url, shown string) {
+	c := ui.Current()
+	ui.ButtonBase().Label(shown).Role(ui.RoleLink).Group().Style(
+		s.AlignSelf(s.Start), s.MinWidth(0), s.Align(s.Center), s.Gap(linkGap), s.FontSize(textSize), s.TextColor(tk.AccentStrong),
+	).OnClick(func() { c.OpenURL(url) }).Children(func() {
+		ui.Text(shown).Style(s.MinWidth(0), s.GroupHover(s.Underline(true)))
+		ui.Icon(icons.Get("external-link")).Style(s.Size(linkGlyph), s.NoShrink(true))
 	})
 }

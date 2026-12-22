@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
 
 var brandVar = []byte("var(--brand)")
 
-func hexOf(c ui.Color) string {
+func hexOf(c s.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 }
 

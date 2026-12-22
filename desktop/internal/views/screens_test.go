@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -297,7 +298,7 @@ func clickAndSettle(t *testing.T, h *testkit.Harness, name string, dx float32) {
 	if !ok {
 		t.Fatalf("no %q; texts %q", name, h.T.Texts())
 	}
-	h.T.ClickAt(r.X+r.W/2+dx, r.Y+r.H/2)
+	h.T.ClickAt(ui.Point{X: r.X + r.W/2 + dx, Y: r.Y + r.H/2})
 	h.Settle()
 	h.T.Advance(time.Second)
 	h.Settle()
@@ -501,7 +502,7 @@ func pendingAttachments(t *testing.T, h *testkit.Harness) {
 	paths = append(paths, filepath.Join(dir, "missing.zip"))
 	typeInComposer(t, h, "Here are the files for the March report.")
 	r, _ := h.T.Find(locales.ChatMessageLabel())
-	if !h.T.DropFiles(r.X+r.W/2, r.Y+r.H/2, paths...) {
+	if !h.T.DropFiles(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, paths...) {
 		t.Fatal("the composer did not take the files")
 	}
 	h.Settle()
@@ -546,7 +547,7 @@ func editPanel(t *testing.T, h *testkit.Harness) {
 }
 
 func drawerPanel(t *testing.T, h *testkit.Harness) {
-	h.T.SetSize(drawerW, wideH)
+	h.T.Resize(drawerW, wideH)
 	h.Settle()
 	openPanel("ada", route.PanelConstraints)(t, h)
 }
@@ -588,7 +589,7 @@ func newWorkerModels(t *testing.T, h *testkit.Harness) {
 }
 
 func fillNewWorker(t *testing.T, h *testkit.Harness) {
-	h.T.SetSize(wideW, tallH)
+	h.T.Resize(wideW, tallH)
 	openPanel(api.BeeConversation, route.PanelNew)(t, h)
 	typeInto(t, h, locales.WorkersFormName(), "Nova")
 	typeInto(t, h, locales.WorkersFormDescriptionOptional(), "Reviews pull requests and keeps the changelog tidy.")
@@ -601,14 +602,14 @@ func fillNewWorker(t *testing.T, h *testkit.Harness) {
 }
 
 func restoreWindow(h *testkit.Harness) {
-	h.T.SetSize(wideW, wideH)
+	h.T.Resize(wideW, wideH)
 	h.Settle()
 }
 
 func newWorkerAdvanced(t *testing.T, h *testkit.Harness) {
 	fillNewWorker(t, h)
 	restoreWindow(h)
-	h.T.Scroll(panelScrollX, panelScrollY, 0, panelScrollDy)
+	h.T.Scroll(ui.Point{X: panelScrollX, Y: panelScrollY}, 0, panelScrollDy)
 	h.Settle()
 }
 
@@ -692,13 +693,14 @@ func envCrew(st *fakeapi.State) {
 func envScreen(h *testkit.Harness) {
 	global := envpanel.New(h.Store, "global", "", locales.EnvConfigGlobalTitle(), locales.EnvConfigGlobalDescription(), false)
 	bee := envpanel.New(h.Store, "bee", "default", locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), false)
-	h.T = testkit.NewTester(func(c *ui.Context) {
-		tk := theme.Apply(c)
-		ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Column(c).MaxWidth(envColumnW).Padding(envPad).Gap(envGap).Children(func() {
-					global.View(c)
-					bee.View(c)
+	h.T = testkit.NewTester(func() {
+		theme.Install()
+		tk := theme.Adaptive()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Background), style.TextColor(tk.Foreground)).Children(func() {
+			ui.ScrollView().Style(style.Grow(1)).Children(func() {
+				ui.Column().Style(style.MaxWidth(envColumnW), style.Padding(envPad), style.Gap(envGap)).Children(func() {
+					global.View()
+					bee.View()
 				})
 			})
 		})
@@ -759,12 +761,12 @@ func openSettings(section string) func(t *testing.T, h *testkit.Harness) {
 }
 
 func settingsWindow(_ *testing.T, h *testkit.Harness) {
-	h.T.SetSize(settingsNarrowW, narrowH)
+	h.T.Resize(settingsNarrowW, narrowH)
 	h.Settle()
 }
 
 func scrollSettings(h *testkit.Harness, dy float32) {
-	h.T.Scroll(settingsScrollX, settingsScrollY, 0, dy)
+	h.T.Scroll(ui.Point{X: settingsScrollX, Y: settingsScrollY}, 0, dy)
 	h.Settle()
 }
 
@@ -1040,6 +1042,7 @@ func TestScreens(t *testing.T) {
 			h := open(t, wideW, wideH, s.seed, s.opts...)
 			if s.signedIn && !s.hint {
 				h.Fix.Notifier.Unsupported = true
+				h.Store.Post(func() {})
 				h.Settle()
 			}
 			if s.prepare != nil {
@@ -1054,7 +1057,7 @@ func TestScreens(t *testing.T) {
 			if s.shots == wideOnly {
 				return
 			}
-			h.T.SetSize(narrowW, narrowH)
+			h.T.Resize(narrowW, narrowH)
 			h.Settle()
 			if s.narrow != nil {
 				s.narrow(t, h)
@@ -1096,7 +1099,7 @@ func TestWideChatKeepsPanelQuery(t *testing.T) {
 	if got := nav.Query(route.PanelQuery); got != route.PanelNew {
 		t.Fatalf("panel = %q, want %s", got, route.PanelNew)
 	}
-	h.T.SetSize(wideW, wideH)
+	h.T.Resize(wideW, wideH)
 	h.Settle()
 	if got := nav.Path(); got != route.Chat("bee") {
 		t.Fatalf("wide path = %q, want /chat/bee", got)
@@ -1125,7 +1128,7 @@ func TestChatTitleTogglesPanel(t *testing.T) {
 		if !ok {
 			t.Fatalf("no subtitle line; texts %q", h.T.Texts())
 		}
-		h.T.ClickAt(subtitle.X+titleNudge, subtitle.Y-titleNudge)
+		h.T.ClickAt(ui.Point{X: subtitle.X + titleNudge, Y: subtitle.Y - titleNudge})
 		h.Settle()
 		h.T.Advance(time.Second)
 		h.Settle()

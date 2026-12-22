@@ -1,6 +1,7 @@
 package settings
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/views/envpanel"
@@ -13,9 +14,9 @@ const (
 	scopeBee    = "bee"
 )
 
-func (d *Page) env(c *ui.Context) {
-	ui.Column(c).MinWidth(0).Gap(panelsGap).Children(func() {
-		envpanel.New(d.s, scopeGlobal, "", locales.EnvConfigGlobalTitle(), locales.EnvConfigGlobalDescription(), true).View(c)
-		envpanel.New(d.s, scopeBee, api.DefaultBeeID, locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), true).View(c)
+func (d *Page) env() {
+	ui.Column().Style(s.MinWidth(0), s.Gap(panelsGap)).Children(func() {
+		envpanel.New(d.s, scopeGlobal, "", locales.EnvConfigGlobalTitle(), locales.EnvConfigGlobalDescription(), true).View()
+		envpanel.New(d.s, scopeBee, api.DefaultBeeID, locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), true).View()
 	})
 }

@@ -2,6 +2,7 @@ package search
 
 import (
 	"cmp"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -31,6 +32,8 @@ const (
 	KindSettings
 	KindPlugin
 )
+
+const idJoin = ":"
 
 type Target struct {
 	Kind  Kind
@@ -128,7 +131,16 @@ func Entries(in Input) []Entry {
 }
 
 func itemID(t Target) string {
-	return strconv.Itoa(int(t.Kind)) + ":" + t.Value
+	return strconv.Itoa(int(t.Kind)) + idJoin + t.Value
+}
+
+func targetOf(id string) (Target, bool) {
+	kind, value, ok := strings.Cut(id, idJoin)
+	n, err := strconv.Atoi(kind)
+	if !ok || err != nil {
+		return Target{}, false
+	}
+	return Target{Kind: Kind(n), Value: value}, true
 }
 
 type Actions struct {
@@ -141,66 +153,93 @@ type Actions struct {
 }
 
 type Palette struct {
-	s     *store.Store
-	act   Actions
-	open  bool
-	state kit.PaletteState
+	s    *store.Store
+	act  Actions
+	open *ui.Signal[bool]
 }
 
 func New(s *store.Store, act Actions) *Palette {
-	return &Palette{s: s, act: act}
+	return &Palette{s: s, act: act, open: ui.NewSignal(false)}
 }
 
 func (p *Palette) Open() bool {
-	return p.open
+	return p.open.Peek()
 }
 
 func (p *Palette) Toggle() {
-	if p.open {
-		p.open = false
-		return
-	}
-	p.state.Reset()
-	p.open = true
+	p.open.Set(!p.open.Peek())
 }
 
 func (p *Palette) Close() {
-	p.open = false
+	p.open.Set(false)
 }
 
-func (p *Palette) View(c *ui.Context, tk theme.Tokens, current string, canStartOver bool) {
-	if !p.open {
-		return
-	}
-	p.s.Conversations.Ensure()
-	p.s.Workers.Ensure()
-	list := p.s.Plugins().List
-	list.Ensure()
+type loadKey struct {
+	open     bool
+	revision uint64
+}
+
+func (p *Palette) input(current string, canStartOver bool) Input {
 	byID := p.s.WorkerMap()
 	in := Input{Workers: byID, Current: current, Lang: i18n.Locale(), CanStartOver: canStartOver}
 	if p.s.Conversations.Loaded {
 		in.Conversations = model.SortConversations(model.VisibleConversations(p.s.Conversations.Data, byID), byID)
 	}
-	if list.Loaded {
+	if list := p.s.Plugins().List; list.Loaded {
 		in.Plugins = list.Data
 	}
 	if catalog := p.s.Plugins().Catalog; catalog.Loaded {
 		in.Catalog = catalog.Data.Plugins
 	}
-	entries := Entries(in)
-	items := make([]kit.PaletteItem, len(entries))
-	targets := make(map[string]Target, len(entries))
-	for i, e := range entries {
-		items[i] = e.Item
-		targets[e.Item.ID] = e.Target
-	}
-	opts := kit.PaletteOpts{Label: locales.QuickSearchTitle(), Placeholder: locales.QuickSearchPlaceholder(), Keys: shortcuts.QuickSearch.Caps()}
-	panel := kit.CommandPalette(c, tk, &p.open, &p.state, items, opts, func(it kit.PaletteItem) { p.run(targets[it.ID]) })
-	shortcuts.QuickSearch.On(panel, p.Close)
-	shortcuts.ShowShortcuts.On(panel, func() {
-		p.Close()
-		p.act.ShowShortcuts()
+	return in
+}
+
+func (p *Palette) View(tk theme.Tokens, current func() string, canStartOver func() bool) {
+	ui.Watch(func() loadKey {
+		if !p.open.Get() {
+			return loadKey{}
+		}
+		p.s.Track()
+		return loadKey{open: true, revision: p.s.Revision()}
+	}, func(k, _ loadKey) {
+		if !k.open {
+			return
+		}
+		p.s.Conversations.Ensure()
+		p.s.Workers.Ensure()
+		p.s.Plugins().List.Ensure()
 	})
+	entries := ui.NewMemoFunc(func() []Entry {
+		if !p.open.Get() {
+			return nil
+		}
+		p.s.Track()
+		return Entries(p.input(current(), canStartOver()))
+	}, func(a, b []Entry) bool { return reflect.DeepEqual(a, b) })
+	items := func() []kit.PaletteItem {
+		list := entries.Get()
+		out := make([]kit.PaletteItem, len(list))
+		for i, e := range list {
+			out[i] = e.Item
+		}
+		return out
+	}
+	choose := func(it kit.PaletteItem) {
+		if t, ok := targetOf(it.ID); ok {
+			p.run(t)
+		}
+	}
+	opts := kit.PaletteOpts{
+		Label: locales.QuickSearchTitle(), Placeholder: locales.QuickSearchPlaceholder(), Keys: shortcuts.QuickSearch.Caps(),
+		OnPanel: func(panel ui.Element) {
+			shortcuts.QuickSearch.On(panel, p.Close)
+			shortcuts.ShowShortcuts.On(panel, func() {
+				p.Close()
+				p.act.ShowShortcuts()
+			})
+		},
+	}
+	kit.CommandPalette(tk, p.open, items, opts, choose)
 }
 
 func (p *Palette) run(t Target) {

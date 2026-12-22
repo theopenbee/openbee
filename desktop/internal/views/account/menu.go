@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -46,11 +47,13 @@ const (
 	toggleOff    = 0
 	toggleOn     = 1
 	fadeDuration = 160 * time.Millisecond
+	arrowTurn    = 180
 )
 
 var (
-	fade   = ui.Animation{Duration: fadeDuration, Ease: ui.CubicBezier(0.22, 1, 0.36, 1)}
-	themes = []string{themeLight, themeDark, themeSystem}
+	fade       = ui.Animation{Duration: fadeDuration, Ease: ui.CubicBezier(0.22, 1, 0.36, 1)}
+	fadeColors = ui.Animate(&ui.Transition{Animation: fade, Colors: true})
+	themes     = []string{themeLight, themeDark, themeSystem}
 )
 
 type entryPoint int
@@ -65,20 +68,20 @@ type Account struct {
 	s        *store.Store
 	updates  func()
 	keys     func()
-	open     bool
-	refocus  bool
+	open     *ui.Signal[bool]
 	entry    entryPoint
-	password passwordForm
+	trigger  ui.Element
+	items    map[entryPoint]ui.Element
+	password *passwordForm
 }
 
 func New(s *store.Store, updates, keys func()) *Account {
-	return &Account{s: s, updates: updates, keys: keys}
+	return &Account{s: s, updates: updates, keys: keys, open: ui.NewSignal(false), items: map[entryPoint]ui.Element{}, password: newPasswordForm()}
 }
 
 func (a *Account) Close() {
-	a.open = false
-	a.refocus = false
 	a.entry = entryNone
+	a.open.Set(false)
 	a.password.reset()
 }
 
@@ -86,168 +89,200 @@ func (a *Account) name() string {
 	return cmp.Or(a.s.Prefs.Username, defaultName)
 }
 
-func (a *Account) View(c *ui.Context) {
-	tk := theme.Apply(c)
-	name := a.name()
-	trigger := ui.ButtonBase(c).Label(locales.ArcUserMenuTrigger(name)).Role(ui.RoleMenuButton).Expanded(a.open).
-		Height(triggerHeight).MinWidth(0).Shrink(1).Gap(triggerGap).Padding(triggerPad, triggerPadEnd, triggerPad, triggerPad).
-		Radius(theme.RadiusPill)
-	bg := tk.SurfaceMuted.Alpha(0)
-	switch {
-	case trigger.Pressed():
-		bg = tk.SurfaceMuted.Mix(tk.Foreground, pressedMix)
-	case trigger.Hovered() || a.open:
-		bg = tk.SurfaceMuted
-	}
-	arrowColor := tk.TextMuted
-	if trigger.Hovered() || a.open {
-		arrowColor = tk.Foreground
-	}
-	if a.refocus {
-		a.refocus = false
-		trigger.Focus()
-	}
-	trigger.Background(trigger.AnimateColor("bg", bg, fade)).OnClick(func() { a.open = !a.open }).
-		OnShortcut(0, ui.KeyDown, func() { a.openAt(entryFirst) }).OnShortcut(0, ui.KeyUp, func() { a.openAt(entryLast) })
-	if a.open {
-		trigger.OnShortcut(0, ui.KeyTab, a.closeFromTab)
-	}
-	trigger.Children(func() {
-		kit.InitialsAvatar(c, tk, name, kit.AvatarSM).Size(triggerFace, triggerFace).TextColor(tk.TextSecondary)
-		ui.Text(c, name).FontSize(triggerSize).FontWeight(mediumWeight).SingleLine().MinWidth(0).MaxWidth(triggerName)
-		turn := float32(0)
-		if a.open {
-			turn = 180
+func (a *Account) View() {
+	tk := theme.Adaptive()
+	name := ui.NewMemo(store.Get(a.s, a.name))
+	pressed := tk.SurfaceMuted.Mix(tk.Foreground, pressedMix)
+	turn := ui.AnimateTo(func() float32 {
+		if a.open.Get() {
+			return arrowTurn
 		}
-		arrow := ui.Icon(c, icons.Get("chevron-down")).Size(triggerArrow, triggerArrow).Shrink(0).
-			TextColor(trigger.AnimateColor("arrow", arrowColor, fade))
-		arrow.Rotate(arrow.AnimateTo("turn", turn, ui.Snappy))
+		return 0
+	}, ui.Snappy)
+	a.trigger = ui.ButtonBase().Label(func() string { return locales.ArcUserMenuTrigger(name.Get()) }).Role(ui.RoleMenuButton).Expanded(a.open).
+		Style(
+			style.Height(triggerHeight), style.MinWidth(0), style.Shrink(1), style.Gap(triggerGap), style.Padding(triggerPad, triggerPadEnd, triggerPad, triggerPad), style.Radius(theme.RadiusPill),
+			style.Background(tk.SurfaceMuted.Alpha(0)), style.When(a.open, style.Background(tk.SurfaceMuted)),
+			style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(pressed)), fadeColors,
+		).Group()
+	a.trigger.OnClick(func() { a.open.Set(!a.open.Peek()) }).
+		OnShortcut(0, ui.KeyDown, func() { a.openAt(entryFirst) }).OnShortcut(0, ui.KeyUp, func() { a.openAt(entryLast) }).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyTab || !a.open.Peek() {
+				return false
+			}
+			a.closeFromTab()
+			return true
+		})
+	a.trigger.Children(func() {
+		ui.DynamicOn(name.Get, func(n string) {
+			kit.InitialsAvatar(tk, n, kit.AvatarSM).Style(style.Width(triggerFace), style.Height(triggerFace), style.TextColor(tk.TextSecondary))
+		})
+		ui.Text(name).Style(style.FontSize(triggerSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MinWidth(0), style.MaxWidth(triggerName))
+		ui.Icon(icons.Get("chevron-down")).Style(
+			style.Width(triggerArrow), style.Height(triggerArrow), style.NoShrink(true),
+			style.TextColor(tk.TextMuted), style.When(a.open, style.TextColor(tk.Foreground)), style.GroupHover(style.TextColor(tk.Foreground)),
+			style.Rotate(turn.Get), fadeColors,
+		)
 	})
-	kit.Popover(c, tk, trigger, &a.open, menuWidth, func() { a.menu(c, tk) })
+	kit.Popover(tk, a.trigger, a.open, menuWidth, func() { a.menu(tk) })
 }
 
 func (a *Account) openAt(entry entryPoint) {
-	a.open = true
+	if a.open.Peek() {
+		if item, ok := a.items[entry]; ok && item.Valid() {
+			item.Focus()
+		}
+		return
+	}
 	a.entry = entry
+	a.open.Set(true)
 }
 
 func (a *Account) closeFromTab() {
-	a.open = false
-	a.refocus = true
+	a.open.Set(false)
+	if a.trigger.Valid() {
+		a.trigger.Focus()
+	}
 }
 
-func (a *Account) menu(c *ui.Context, tk theme.Tokens) {
-	ui.Column(c).Padding(menuPad).FocusGroup(ui.Vertical).Role(ui.RoleMenu).OnShortcut(0, ui.KeyTab, a.closeFromTab).Children(func() {
-		a.item(c, tk, "key-round", locales.AccountChangePassword(), false, entryFirst, func() {
-			a.open = false
+func (a *Account) menu(tk theme.Tokens) {
+	ui.Column().Style(style.Padding(menuPad)).FocusGroup(ui.Vertical).Role(ui.RoleMenu).OnShortcut(0, ui.KeyTab, a.closeFromTab).Children(func() {
+		a.item(tk, "key-round", locales.AccountChangePassword(), false, entryFirst, func() {
+			a.open.Set(false)
 			a.password.show()
 		})
-		a.item(c, tk, "refresh-cw", locales.AboutCheckUpdates(), false, entryNone, func() {
-			a.open = false
+		a.item(tk, "refresh-cw", locales.AboutCheckUpdates(), false, entryNone, func() {
+			a.open.Set(false)
 			if a.updates != nil {
 				a.updates()
 			}
 		})
-		a.item(c, tk, "keyboard", locales.ShortcutsTitle(), false, entryNone, func() {
-			a.open = false
+		a.item(tk, "keyboard", locales.ShortcutsTitle(), false, entryNone, func() {
+			a.open.Set(false)
 			if a.keys != nil {
 				a.keys()
 			}
 		})
-		a.themeRow(c, tk)
-		a.languageRow(c, tk)
-		a.notificationsRow(c, tk)
-		a.item(c, tk, "log-out", locales.ArcUserMenuSignOut(), true, entryLast, func() {
-			a.open = false
+		a.themeRow(tk)
+		a.languageRow(tk)
+		a.notificationsRow(tk)
+		a.item(tk, "log-out", locales.ArcUserMenuSignOut(), true, entryLast, func() {
+			a.open.Set(false)
 			a.s.Logout()
 		})
 	})
 }
 
-func (a *Account) item(c *ui.Context, tk theme.Tokens, icon, text string, danger bool, entry entryPoint, onClick func()) {
-	item := ui.ButtonBase(c).Label(text).Role(ui.RoleMenuItem).MinHeight(rowHeight).PaddingX(menuPadX).Gap(menuGap).
-		AlignItems(ui.Center).Justify(ui.Start).Radius(theme.Concentric(theme.RadiusPanel, menuInset)).FontSize(menuSize)
+func (a *Account) item(tk theme.Tokens, icon, text string, danger bool, entry entryPoint, onClick func()) {
 	fg, glyph, tint := tk.Foreground, tk.TextSecondary, tk.SurfaceMuted
 	if danger {
 		fg, glyph, tint = tk.Danger, tk.Danger, tk.SurfaceRaised.Mix(tk.Danger, dangerTint)
 	}
-	bg := tint.Alpha(0)
-	if item.Hovered() || item.Pressed() || item.FocusVisible() {
-		bg = tint
+	item := ui.ButtonBase().Label(text).Role(ui.RoleMenuItem).Style(
+		style.MinHeight(rowHeight), style.Padding(0, menuPadX, 0, menuPadX), style.Gap(menuGap), style.Align(style.Center), style.Justify(style.Start),
+		style.Radius(theme.Concentric(theme.RadiusPanel, menuInset)), style.FontSize(menuSize),
+		style.Background(tint.Alpha(0)), style.TextColor(fg),
+		style.Hover(style.Background(tint)), style.Pressed(style.Background(tint)), style.FocusVisible(style.Background(tint)), fadeColors,
+	).FocusRing(false).OnClick(onClick)
+	if entry != entryNone {
+		a.items[entry] = item
+		if a.entry == entry {
+			a.entry = entryNone
+			item.AutoFocus()
+		}
 	}
-	if entry != entryNone && a.entry == entry {
-		a.entry = entryNone
-		item.Focus()
-	}
-	item.Background(item.AnimateColor("bg", bg, fade)).TextColor(fg).FocusRing(false).OnClick(onClick).Children(func() {
-		ui.Icon(c, icons.Get(icon)).Size(menuGlyph, menuGlyph).Shrink(0).TextColor(glyph)
-		ui.Text(c, text).SingleLine()
+	item.Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.Width(menuGlyph), style.Height(menuGlyph), style.NoShrink(true), style.TextColor(glyph))
+		ui.Text(text).Style(style.SingleLine(true))
 	})
 }
 
-func (a *Account) row(c *ui.Context, tk theme.Tokens, icon, label, note string, control func()) {
-	ui.Row(c).Height(rowHeight).AlignItems(ui.Center).Gap(menuGap).PaddingX(menuPadX).Children(func() {
-		ui.Icon(c, icons.Get(icon)).Size(menuGlyph, menuGlyph).Shrink(0).TextColor(tk.TextSecondary)
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, label).FontSize(menuSize).SingleLine().MinWidth(0)
-			if note != "" {
-				ui.Text(c, note).FontSize(noteSize).TextColor(tk.TextMuted).SingleLine().MinWidth(0)
+func (a *Account) row(tk theme.Tokens, icon, label string, note func() string, control func()) {
+	ui.Row().Style(style.Height(rowHeight), style.Align(style.Center), style.Gap(menuGap), style.Padding(0, menuPadX, 0, menuPadX)).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.Width(menuGlyph), style.Height(menuGlyph), style.NoShrink(true), style.TextColor(tk.TextSecondary))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			ui.Text(label).Style(style.FontSize(menuSize), style.SingleLine(true), style.MinWidth(0))
+			if note != nil {
+				ui.Show(func() bool { return note() != "" }, func() {
+					ui.Text(note).Style(style.FontSize(noteSize), style.TextColor(tk.TextMuted), style.SingleLine(true), style.MinWidth(0))
+				})
 			}
 		})
 		control()
 	})
 }
 
-func (a *Account) themeRow(c *ui.Context, tk theme.Tokens) {
-	selected := max(0, slices.Index(themes, a.s.ThemePref()))
+func follow(selected *ui.Signal[int], current func() int) {
+	ui.Watch(current, func(v, _ int) { selected.Set(v) })
+}
+
+func (a *Account) themeRow(tk theme.Tokens) {
+	current := store.Get(a.s, func() int { return max(0, slices.Index(themes, a.s.ThemePref())) })
+	selected := ui.NewSignal(ui.Untrack(current))
+	follow(selected, current)
 	items := []kit.SegmentItem{
 		{Icon: "sun", Tooltip: locales.ArcUserMenuThemesLight()},
 		{Icon: "moon", Tooltip: locales.ArcUserMenuThemesDark()},
 		{Icon: "monitor", Tooltip: locales.ArcUserMenuThemesSystem()},
 	}
-	a.row(c, tk, "sun-moon", locales.ArcUserMenuTheme(), "", func() {
-		kit.SegmentedCompact(c, tk, &selected, locales.ArcUserMenuTheme(), items, kit.CompactOpts{}).AlignSelf(ui.Center).Shrink(0).OnChange(func() {
-			a.s.SetTheme(themes[selected])
+	a.row(tk, "sun-moon", locales.ArcUserMenuTheme(), nil, func() {
+		kit.SegmentedCompact(tk, selected, locales.ArcUserMenuTheme(), items, kit.CompactOpts{}).Style(style.AlignSelf(style.Center), style.NoShrink(true)).OnChange(func() {
+			a.s.SetTheme(themes[selected.Peek()])
 		})
 	})
 }
 
-func (a *Account) languageRow(c *ui.Context, tk theme.Tokens) {
+func (a *Account) languageRow(tk theme.Tokens) {
 	codes := []string{english, chinese}
-	selected := 0
-	if i18n.Base(i18n.Locale()) == chinese {
-		selected = 1
+	current := func() int {
+		if i18n.Base(i18n.Locale()) == chinese {
+			return 1
+		}
+		return 0
 	}
+	selected := ui.NewSignal(ui.Untrack(current))
+	follow(selected, current)
 	items := []kit.SegmentItem{{Text: "EN"}, {Text: "中文"}}
-	a.row(c, tk, "languages", locales.ArcUserMenuLanguage(), "", func() {
-		kit.SegmentedCompact(c, tk, &selected, locales.ArcUserMenuLanguage(), items, kit.CompactOpts{}).AlignSelf(ui.Center).Shrink(0).OnChange(func() {
-			a.s.SetLanguage(codes[selected])
+	a.row(tk, "languages", locales.ArcUserMenuLanguage(), nil, func() {
+		kit.SegmentedCompact(tk, selected, locales.ArcUserMenuLanguage(), items, kit.CompactOpts{}).Style(style.AlignSelf(style.Center), style.NoShrink(true)).OnChange(func() {
+			a.s.SetLanguage(codes[selected.Peek()])
 		})
 	})
 }
 
-func (a *Account) notificationsRow(c *ui.Context, tk theme.Tokens) {
-	note := ""
+func (a *Account) notificationNote() string {
 	switch {
 	case !a.s.NotificationsSupported():
-		note = locales.NotificationsUnavailableDesktop()
+		return locales.NotificationsUnavailableDesktop()
 	case a.s.Prefs.NotificationsDenied:
-		note = locales.NotificationsUnavailableDeniedDesktop()
+		return locales.NotificationsUnavailableDeniedDesktop()
 	}
-	selected := toggleOff
-	if note == "" && a.s.Prefs.Notifications == prefs.NotificationsOn {
-		selected = toggleOn
-	}
+	return ""
+}
+
+func (a *Account) notificationsRow(tk theme.Tokens) {
+	note := ui.NewMemo(store.Get(a.s, a.notificationNote))
+	current := store.Get(a.s, func() int {
+		if a.notificationNote() == "" && a.s.Prefs.Notifications == prefs.NotificationsOn {
+			return toggleOn
+		}
+		return toggleOff
+	})
+	selected := ui.NewSignal(ui.Untrack(current))
+	follow(selected, current)
 	items := []kit.SegmentItem{{Text: locales.ArcUserMenuTogglesOff()}, {Text: locales.ArcUserMenuTogglesOn()}}
 	label := locales.ArcUserMenuNotifications()
-	controlLabel := label
-	if note != "" {
-		controlLabel = label + ", " + note
+	controlLabel := func() string {
+		if n := note.Get(); n != "" {
+			return locales.ArcUserMenuNotifications() + ", " + n
+		}
+		return locales.ArcUserMenuNotifications()
 	}
-	a.row(c, tk, "bell", label, note, func() {
-		kit.SegmentedCompact(c, tk, &selected, controlLabel, items, kit.CompactOpts{Wide: true, Disabled: note != ""}).
-			AlignSelf(ui.Center).Shrink(0).OnChange(func() {
-			a.s.SetNotifications(selected == toggleOn)
+	a.row(tk, "bell", label, note.Get, func() {
+		kit.SegmentedCompact(tk, selected, label, items, kit.CompactOpts{Wide: true, Disabled: func() bool { return note.Get() != "" }}).
+			Label(controlLabel).Style(style.AlignSelf(style.Center), style.NoShrink(true)).OnChange(func() {
+			a.s.SetNotifications(selected.Peek() == toggleOn)
 		})
 	})
 }

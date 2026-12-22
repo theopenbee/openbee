@@ -4,6 +4,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
@@ -33,14 +34,18 @@ const (
 	chevronGlyph    = 16
 )
 
-type constraintsState struct {
-	editing bool
-	draft   string
-	saving  bool
-	err     error
-}
+const (
+	constraintsEmptyMode = iota
+	constraintsFilledMode
+	constraintsEditingMode
+)
 
-type constraintsKey struct{}
+type constraintsState struct {
+	editing *ui.Signal[bool]
+	draft   *ui.Signal[string]
+	saving  *ui.Signal[bool]
+	err     *ui.Signal[error]
+}
 
 type template struct {
 	icon              string
@@ -64,123 +69,146 @@ func charCount(s string) int {
 	return n
 }
 
+func newConstraintsState() *constraintsState {
+	return &constraintsState{editing: ui.NewSignal(false), draft: ui.NewSignal(""), saving: ui.NewSignal(false), err: newError()}
+}
+
 func (cs *constraintsState) start(draft string) {
-	*cs = constraintsState{editing: true, draft: draft}
+	cs.draft.Set(draft)
+	cs.saving.Set(false)
+	cs.err.Set(nil)
+	cs.editing.Set(true)
 }
 
 func (cs *constraintsState) cancel() {
-	*cs = constraintsState{}
+	cs.editing.Set(false)
+	cs.draft.Set("")
+	cs.saving.Set(false)
+	cs.err.Set(nil)
 }
 
-func (p *Panel) constraints(c *ui.Context, tk theme.Tokens, w api.Worker) {
-	box := ui.Column(c).MinWidth(0).Gap(sectionGap)
-	cs := ui.Local(box, constraintsKey{}, func() constraintsState { return constraintsState{} })
-	box.Children(func() {
-		text := w.Constraints
+func (p *Panel) constraints(tk theme.Tokens, id string, w func() api.Worker) {
+	cs := newConstraintsState()
+	text := ui.NewMemo(func() string { return w().Constraints })
+	name := ui.NewMemo(func() string { return w().Name })
+	mode := ui.NewMemo(func() int {
 		switch {
-		case cs.editing:
-			p.constraintsEditor(c, tk, cs, w.ID)
-		case strings.TrimSpace(text) != "":
-			constraintsCard(c, tk, cs, text)
-		default:
-			constraintsEmpty(c, tk, cs, w.Name)
+		case cs.editing.Get():
+			return constraintsEditingMode
+		case strings.TrimSpace(text.Get()) != "":
+			return constraintsFilledMode
 		}
+		return constraintsEmptyMode
 	})
-}
-
-func constraintsCard(c *ui.Context, tk theme.Tokens, cs *constraintsState, text string) {
-	card(c, tk).Children(func() {
-		ui.Row(c).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(barGap).Padding(barPadY, barPadX).
-			BorderWidth(0, 0, 1, 0).BorderColor(tk.BorderSubtle).Children(func() {
-			ui.Text(c, locales.WorkerDetailConstraintsPanelCharCount(charCount(text))).TextColor(tk.TextSecondary).FontFeatures("tnum")
-			ui.Row(c).MarginStart(ui.Auto).AlignItems(ui.Center).Gap(buttonsGap).Children(func() {
-				kit.CopyIconButton(c, tk, text, locales.CommonCopy())
-				kit.Button(c, tk, locales.WorkerDetailEditConstraints(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil"}).
-					OnClick(func() { cs.start(text) })
-			})
-		})
-		ui.Text(c, text).LineHeight(bodyLineHeight).Padding(bodyPadY, bodyPadX)
-	})
-}
-
-func constraintsEmpty(c *ui.Context, tk theme.Tokens, cs *constraintsState, name string) {
-	card(c, tk).Children(func() {
-		kit.EmptyState(c, tk, "scroll-text", locales.WorkerDetailConstraintsPanelEmptyTitle(name),
-			locales.WorkerDetailConstraintsPanelEmptyDescription(), func() {
-				kit.Button(c, tk, locales.WorkerDetailConstraintsPanelAdd(), kit.ButtonOpts{Size: kit.SizeMD, Icon: "plus"}).
-					OnClick(func() { cs.start("") })
-			})
-	})
-	ui.Column(c).MinWidth(0).Gap(templatesGap).Children(func() {
-		heading(c, locales.WorkerDetailConstraintsPanelTemplatesLabel(), 2)
-		card(c, tk).Children(func() {
-			for i, tpl := range templates {
-				templateRow(c, tk, tpl, i > 0, cs)
+	ui.Column().Style(style.MinWidth(0), style.Gap(sectionGap)).Children(func() {
+		ui.DynamicOn(mode.Get, func(m int) {
+			switch m {
+			case constraintsEditingMode:
+				p.constraintsEditor(tk, cs, id)
+			case constraintsFilledMode:
+				constraintsCard(tk, cs, text)
+			default:
+				constraintsEmpty(tk, cs, name)
 			}
 		})
 	})
 }
 
-func templateRow(c *ui.Context, tk theme.Tokens, tpl template, divided bool, cs *constraintsState) {
-	title := tpl.title()
-	b := ui.ButtonBase(c).Label(title).MinHeight(templateMin).Gap(templateGap).Padding(templatePadY, templatePadX).AlignItems(ui.Center)
-	if divided {
-		b.BorderWidth(1, 0, 0, 0).BorderColor(tk.BorderSubtle)
-	}
-	bg := tk.SurfaceMuted.Alpha(0)
-	if b.Hovered() || b.Pressed() {
-		bg = tk.SurfaceMuted
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).OnClick(func() { cs.start(tpl.body()) }).Children(func() {
-		ui.Icon(c, icons.Get(tpl.icon)).Size(templateGlyph, templateGlyph).Shrink(0).TextColor(tk.TextSecondary)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(templateCopyGap).Children(func() {
-			ui.Text(c, title).FontWeight(mediumWeight).TextColor(tk.Foreground)
-			ui.Text(c, tpl.desc()).TextColor(tk.TextSecondary)
+func constraintsCard(tk theme.Tokens, cs *constraintsState, text *ui.Memo[string]) {
+	card(tk).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(barGap), style.Padding(barPadY, barPadX), style.BorderColor(tk.BorderSubtle), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(func() string { return locales.WorkerDetailConstraintsPanelCharCount(charCount(text.Get())) }).Style(style.TextColor(tk.TextSecondary), style.FontFeatures("tnum"))
+			ui.Row().Style(style.MarginStart(style.AutoMargin), style.Align(style.Center), style.Gap(buttonsGap)).Children(func() {
+				kit.CopyIconButton(tk, text, locales.CommonCopy())
+				kit.Button(tk, locales.WorkerDetailEditConstraints(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil"}).
+					OnClick(func() { cs.start(text.Peek()) })
+			})
 		})
-		ui.Icon(c, icons.Get("chevron-right")).Size(chevronGlyph, chevronGlyph).Shrink(0).TextColor(tk.TextMuted)
+		ui.Text(text).Style(style.LineHeight(bodyLineHeight), style.Padding(bodyPadY, bodyPadX))
 	})
 }
 
-func (p *Panel) constraintsEditor(c *ui.Context, tk theme.Tokens, cs *constraintsState, id string) {
+func constraintsEmpty(tk theme.Tokens, cs *constraintsState, name *ui.Memo[string]) {
+	card(tk).Children(func() {
+		ui.DynamicOn(name.Get, func(n string) {
+			kit.EmptyState(tk, "scroll-text", locales.WorkerDetailConstraintsPanelEmptyTitle(n),
+				locales.WorkerDetailConstraintsPanelEmptyDescription(), func() {
+					kit.Button(tk, locales.WorkerDetailConstraintsPanelAdd(), kit.ButtonOpts{Size: kit.SizeMD, Icon: "plus"}).
+						OnClick(func() { cs.start("") })
+				})
+		})
+	})
+	ui.Column().Style(style.MinWidth(0), style.Gap(templatesGap)).Children(func() {
+		heading(locales.WorkerDetailConstraintsPanelTemplatesLabel(), 2)
+		card(tk).Children(func() {
+			for i, tpl := range templates {
+				templateRow(tk, tpl, i > 0, cs)
+			}
+		})
+	})
+}
+
+func templateRow(tk theme.Tokens, tpl template, divided bool, cs *constraintsState) {
+	b := ui.ButtonBase().Label(tpl.title()).Style(
+		style.MinHeight(templateMin), style.Gap(templateGap), style.Padding(templatePadY, templatePadX), style.Align(style.Center),
+		style.When(divided, style.BorderWidth(1, 0, 0, 0), style.BorderColor(tk.BorderSubtle)),
+		style.Background(tk.SurfaceMuted.Alpha(0)), style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)),
+		fastColors,
+	)
+	b.OnClick(func() { cs.start(tpl.body()) }).Children(func() {
+		ui.Icon(icons.Get(tpl.icon)).Style(style.Width(templateGlyph), style.Height(templateGlyph), style.NoShrink(true), style.TextColor(tk.TextSecondary))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(templateCopyGap)).Children(func() {
+			ui.Text(tpl.title()).Style(style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground))
+			ui.Text(tpl.desc()).Style(style.TextColor(tk.TextSecondary))
+		})
+		ui.Icon(icons.Get("chevron-right")).Style(style.Width(chevronGlyph), style.Height(chevronGlyph), style.NoShrink(true), style.TextColor(tk.TextMuted))
+	})
+}
+
+func (p *Panel) constraintsEditor(tk theme.Tokens, cs *constraintsState, id string) {
 	save := func() { p.saveConstraints(cs, id) }
-	card(c, tk).Padding(editorPad).Gap(editorGap).Children(func() {
-		hint := locales.WorkerDetailConstraintsPanelCharCount(charCount(cs.draft)) + metaSeparator + locales.WorkerDetailConstraintsPanelShortcuts()
-		kit.Field(c, tk, locales.WorkerDetailEditConstraints(), hint, "", func() {
-			kit.TextArea(c, tk, &cs.draft, locales.WorkerDetailEditConstraints(), locales.WorkersFormConstraintsPlaceholder(), editorRows, editorRows).
-				AutoFocus().Disabled(cs.saving).OnTextKey(func(k ui.TextKey) bool {
+	hint := func() string {
+		return locales.WorkerDetailConstraintsPanelCharCount(charCount(cs.draft.Get())) + metaSeparator + locales.WorkerDetailConstraintsPanelShortcuts()
+	}
+	card(tk).Style(style.Padding(editorPad), style.Gap(editorGap)).Children(func() {
+		kit.Field(tk, locales.WorkerDetailEditConstraints(), hint, "", func() {
+			editor := kit.TextArea(tk, cs.draft, locales.WorkerDetailEditConstraints(), locales.WorkersFormConstraintsPlaceholder(), editorRows, editorRows)
+			editor.OnTextKey(func(k ui.TextKey) bool {
 				switch {
 				case k.Key == ui.KeyEscape:
 					cs.cancel()
 				case k.Key == ui.KeyEnter && k.Mods&(ui.Super|ui.Ctrl) != 0:
-					cs.draft = k.Text()
+					cs.draft.Set(k.Text())
 					save()
 				default:
 					return false
 				}
 				return true
 			})
+			editor.AutoFocus().Disabled(cs.saving)
 		})
-		errorAlert(c, tk, locales.WorkerDetailConstraintsPanelSaveError(), cs.err)
-		ui.Row(c).Justify(ui.End).Gap(buttonsGap).Children(func() {
-			kit.Button(c, tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: cs.saving}).
+		errorAlert(tk, locales.WorkerDetailConstraintsPanelSaveError(), cs.err)
+		ui.Row().Style(style.Justify(style.End), style.Gap(buttonsGap)).Children(func() {
+			kit.Button(tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: cs.saving.Get}).
 				OnClick(cs.cancel)
-			kit.Button(c, tk, locales.WorkerDetailConstraintsPanelSave(), kit.ButtonOpts{Size: kit.SizeMD, Loading: cs.saving}).OnClick(save)
+			kit.Button(tk, locales.WorkerDetailConstraintsPanelSave(), kit.ButtonOpts{Size: kit.SizeMD, Loading: cs.saving.Get}).OnClick(save)
 		})
 	})
 }
 
 func (p *Panel) saveConstraints(cs *constraintsState, id string) {
-	if cs.saving {
+	if cs.saving.Peek() {
 		return
 	}
-	draft := cs.draft
-	cs.saving, cs.err = true, nil
+	draft := cs.draft.Peek()
+	cs.saving.Set(true)
+	cs.err.Set(nil)
 	p.s.UpdateWorker(id, api.UpdateWorkerRequest{Constraints: &draft}, func(_ api.Worker, err error) {
-		cs.saving = false
+		cs.saving.Set(false)
 		if err != nil {
-			cs.err = failure(err)
+			cs.err.Set(failure(err))
 			return
 		}
-		cs.editing = false
+		cs.editing.Set(false)
 	})
 }

@@ -8,7 +8,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	nativeupdater "github.com/egoist/mygo/plugins/updater/native"
 )
 
 const windowsUninstaller = "Uninstall.exe"
@@ -18,7 +17,7 @@ func useUpdater() bool {
 	if err != nil || !SelfUpdates(runtime.GOOS, exe) || !mygo.Updater.Enabled() {
 		return false
 	}
-	mygo.Use(nativeupdater.Plugin)
+	mygo.Use(updater.Plugin)
 	return true
 }
 

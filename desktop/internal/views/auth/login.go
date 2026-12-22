@@ -7,101 +7,104 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
 
 const (
-	fieldUsername = "username"
-	fieldPassword = "password"
-	serverRowGap  = 4
-	serverSize    = 12
+	serverRowGap = 4
+	serverSize   = 12
 )
 
 type loginForm struct {
-	username, password string
-	shown              bool
-	usernameMissing    bool
-	passwordMissing    bool
-	failure            error
-	loading            bool
-	focus              string
-	selectPassword     bool
+	username, password *ui.Signal[string]
+	shown              *ui.Signal[bool]
+	usernameMissing    *ui.Signal[bool]
+	passwordMissing    *ui.Signal[bool]
+	failure            *ui.Signal[error]
+	loading            *ui.Signal[bool]
+	user, pass         *ui.TextInputElement
 }
 
-type loginKey struct{}
-
-func (a *Screens) Login(c *ui.Context, tk theme.Tokens, page ui.Element) {
-	f := ui.Local(page, loginKey{}, func() loginForm {
-		form := loginForm{username: a.s.Prefs.Username, focus: fieldUsername}
-		if form.username != "" {
-			form.focus = fieldPassword
-		}
-		return form
-	})
+func (a *Screens) Login(tk theme.Tokens, _ ui.Element) {
+	remembered := a.s.Prefs.Username
+	f := &loginForm{
+		username: ui.NewSignal(remembered), password: ui.NewSignal(""), shown: ui.NewSignal(false),
+		usernameMissing: ui.NewSignal(false), passwordMissing: ui.NewSignal(false),
+		failure: ui.NewSignalFunc[error](nil, nil), loading: ui.NewSignal(false),
+	}
 	submit := func() { a.login(f) }
-	a.layout(c, tk, columnWidth, locales.LoginTitle(), locales.LoginDescription(), func() {
-		ui.Column(c).Gap(formGap).Children(func() {
-			if f.failure != nil {
-				kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.LoginErrorTitle(), Body: loginError(f.failure)})
-			}
-			kit.Field(c, tk, locales.LoginUsername(), "", missing(f.usernameMissing, locales.LoginUsernameRequired()), func() {
-				in := kit.TextInput(c, tk, &f.username, locales.LoginUsername(), "").
-					OnChange(func() { f.usernameMissing = false }).OnSubmit(submit)
-				focusOnce(in, &f.focus, fieldUsername)
-			})
-			kit.Field(c, tk, locales.LoginPassword(), "", missing(f.passwordMissing, locales.LoginPasswordRequired()), func() {
-				in := kit.PasswordInput(c, tk, &f.password, &f.shown, locales.LoginPassword(), "").
-					OnChange(func() { f.passwordMissing = false }).OnSubmit(submit)
-				if f.selectPassword {
-					f.selectPassword = false
-					in.SetTextSelection(0, utf8.RuneCountInString(f.password))
+	a.layout(tk, columnWidth, locales.LoginTitle(), locales.LoginDescription(), func() {
+		ui.Column().Style(style.Gap(formGap)).Children(func() {
+			ui.DynamicOn(f.failure.Get, func(err error) {
+				if err != nil {
+					kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.LoginErrorTitle(), Body: loginError(err)})
 				}
-				focusOnce(in, &f.focus, fieldPassword)
 			})
-			kit.Button(c, tk, locales.LoginSubmit(), kit.ButtonOpts{Loading: f.loading}).
-				AlignSelf(ui.Stretch).Margin(submitGap, 0, 0, 0).OnClick(submit)
-			a.serverRow(c, tk)
+			kit.Field(tk, locales.LoginUsername(), "", missing(f.usernameMissing, locales.LoginUsernameRequired), func() {
+				f.user = kit.TextInput(tk, f.username, locales.LoginUsername(), "").OnSubmit(submit).
+					OnChange(func() { f.usernameMissing.Set(false) })
+				if remembered == "" {
+					f.user.AutoFocus()
+				}
+			})
+			kit.Field(tk, locales.LoginPassword(), "", missing(f.passwordMissing, locales.LoginPasswordRequired), func() {
+				f.pass = kit.PasswordInput(tk, f.password, f.shown, locales.LoginPassword(), "").OnSubmit(submit).
+					OnChange(func() { f.passwordMissing.Set(false) })
+				if remembered != "" {
+					f.pass.AutoFocus()
+				}
+			})
+			kit.Button(tk, locales.LoginSubmit(), kit.ButtonOpts{Loading: f.loading.Get}).
+				Style(style.AlignSelf(style.Stretch), style.Margin(submitGap, 0, 0, 0)).OnClick(submit)
+			a.serverRow(tk)
 		})
 	})
 }
 
 func (a *Screens) login(f *loginForm) {
-	if f.loading {
+	if f.loading.Peek() {
 		return
 	}
-	f.usernameMissing = strings.TrimSpace(f.username) == ""
-	f.passwordMissing = f.password == ""
+	username, password := f.username.Peek(), f.password.Peek()
+	usernameMissing, passwordMissing := strings.TrimSpace(username) == "", password == ""
+	f.usernameMissing.Set(usernameMissing)
+	f.passwordMissing.Set(passwordMissing)
 	switch {
-	case f.usernameMissing:
-		f.focus = fieldUsername
+	case usernameMissing:
+		focus(f.user)
 		return
-	case f.passwordMissing:
-		f.focus = fieldPassword
+	case passwordMissing:
+		focus(f.pass)
 		return
 	}
-	f.failure = nil
-	f.loading = true
-	a.s.Login(f.username, f.password, func(err error) {
-		f.loading = false
+	f.failure.Set(nil)
+	f.loading.Set(true)
+	a.s.Login(username, password, func(err error) {
+		f.loading.Set(false)
 		if err == nil || errors.Is(err, context.Canceled) {
 			return
 		}
-		f.failure = err
+		f.failure.Set(err)
 		if api.IsStatus(err, http.StatusUnauthorized) {
-			f.focus = fieldPassword
-			f.selectPassword = true
+			focus(f.pass)
+			if f.pass != nil && f.pass.Valid() {
+				f.pass.SetTextSelection(0, utf8.RuneCountInString(f.password.Peek()))
+			}
 		}
 	})
 }
 
-func (a *Screens) serverRow(c *ui.Context, tk theme.Tokens) {
-	ui.Row(c).Justify(ui.Center).AlignItems(ui.Center).Gap(serverRowGap).Wrap().Children(func() {
-		ui.Text(c, locales.LoginServer(a.s.Server)).FontSize(serverSize).TextColor(tk.TextSecondary).MinWidth(0)
-		kit.Button(c, tk, locales.LoginChangeServer(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
+func (a *Screens) serverRow(tk theme.Tokens) {
+	server := store.Get(a.s, func() string { return locales.LoginServer(a.s.Server) })
+	ui.Row().Style(style.Justify(style.Center), style.Align(style.Center), style.Gap(serverRowGap), style.Wrap(true)).Children(func() {
+		ui.Text(server).Style(style.FontSize(serverSize), style.TextColor(tk.TextSecondary), style.MinWidth(0))
+		kit.Button(tk, locales.LoginChangeServer(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
 			OnClick(a.s.ChangeServer)
 	})
 }
@@ -116,16 +119,17 @@ func loginError(err error) string {
 	return locales.LoginErrorGeneric()
 }
 
-func missing(on bool, text string) string {
-	if on {
-		return text
+func missing(on *ui.Signal[bool], text func() string) func() string {
+	return func() string {
+		if on.Get() {
+			return text()
+		}
+		return ""
 	}
-	return ""
 }
 
-func focusOnce(in ui.Element, want *string, name string) {
-	if *want == name {
-		*want = ""
+func focus(in *ui.TextInputElement) {
+	if in != nil && in.Valid() {
 		in.Focus()
 	}
 }

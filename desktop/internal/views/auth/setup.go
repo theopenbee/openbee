@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -19,81 +20,87 @@ import (
 const minPasswordLength = 6
 
 type setupForm struct {
-	username, displayName, password string
-	shown                           bool
-	usernameMissing                 bool
-	passwordShort                   bool
-	failure                         error
-	loading                         bool
-	focus                           string
+	username, displayName, password *ui.Signal[string]
+	shown                           *ui.Signal[bool]
+	usernameMissing                 *ui.Signal[bool]
+	passwordShort                   *ui.Signal[bool]
+	failure                         *ui.Signal[error]
+	loading                         *ui.Signal[bool]
+	user, pass                      *ui.TextInputElement
 }
 
-type setupKey struct{}
-
-func (a *Screens) Setup(c *ui.Context, tk theme.Tokens, page ui.Element) {
-	f := ui.Local(page, setupKey{}, func() setupForm { return setupForm{focus: fieldUsername} })
+func (a *Screens) Setup(tk theme.Tokens, _ ui.Element) {
+	f := &setupForm{
+		username: ui.NewSignal(""), displayName: ui.NewSignal(""), password: ui.NewSignal(""), shown: ui.NewSignal(false),
+		usernameMissing: ui.NewSignal(false), passwordShort: ui.NewSignal(false),
+		failure: ui.NewSignalFunc[error](nil, nil), loading: ui.NewSignal(false),
+	}
 	submit := func() { a.setup(f) }
-	a.layout(c, tk, columnWidth, locales.SetupTitle(), locales.SetupDescription(), func() {
-		ui.Column(c).Gap(formGap).Children(func() {
-			if f.failure != nil {
-				a.setupAlert(c, tk, f.failure)
-			}
-			kit.Field(c, tk, locales.SetupUsername(), "", missing(f.usernameMissing, locales.SetupUsernameRequired()), func() {
-				in := kit.TextInput(c, tk, &f.username, locales.SetupUsername(), locales.SetupUsernamePlaceholder()).
-					OnChange(func() { f.usernameMissing = false }).OnSubmit(submit)
-				focusOnce(in, &f.focus, fieldUsername)
+	hint := func() string {
+		if f.passwordShort.Get() {
+			return ""
+		}
+		return locales.SetupPasswordHint()
+	}
+	a.layout(tk, columnWidth, locales.SetupTitle(), locales.SetupDescription(), func() {
+		ui.Column().Style(style.Gap(formGap)).Children(func() {
+			ui.DynamicOn(f.failure.Get, func(err error) {
+				if err != nil {
+					a.setupAlert(tk, err)
+				}
 			})
-			kit.Field(c, tk, locales.SetupDisplayName(), locales.SetupDisplayNameOptional(), "", func() {
-				kit.TextInput(c, tk, &f.displayName, locales.SetupDisplayName(), locales.SetupDisplayNamePlaceholder()).
+			kit.Field(tk, locales.SetupUsername(), "", missing(f.usernameMissing, locales.SetupUsernameRequired), func() {
+				f.user = kit.TextInput(tk, f.username, locales.SetupUsername(), locales.SetupUsernamePlaceholder()).OnSubmit(submit).
+					OnChange(func() { f.usernameMissing.Set(false) })
+				f.user.AutoFocus()
+			})
+			kit.Field(tk, locales.SetupDisplayName(), locales.SetupDisplayNameOptional(), "", func() {
+				kit.TextInput(tk, f.displayName, locales.SetupDisplayName(), locales.SetupDisplayNamePlaceholder()).
 					OnSubmit(submit)
 			})
-			hint := locales.SetupPasswordHint()
-			if f.passwordShort {
-				hint = ""
-			}
-			kit.Field(c, tk, locales.SetupPassword(), hint, missing(f.passwordShort, locales.SetupErrorPasswordLength()), func() {
-				in := kit.PasswordInput(c, tk, &f.password, &f.shown, locales.SetupPassword(), "").
-					OnChange(func() { f.passwordShort = false }).OnSubmit(submit)
-				focusOnce(in, &f.focus, fieldPassword)
+			kit.Field(tk, locales.SetupPassword(), hint, missing(f.passwordShort, locales.SetupErrorPasswordLength), func() {
+				f.pass = kit.PasswordInput(tk, f.password, f.shown, locales.SetupPassword(), "").OnSubmit(submit).
+					OnChange(func() { f.passwordShort.Set(false) })
 			})
-			kit.Button(c, tk, locales.SetupSubmit(), kit.ButtonOpts{Loading: f.loading}).
-				AlignSelf(ui.Stretch).Margin(submitGap, 0, 0, 0).OnClick(submit)
-			a.serverRow(c, tk)
+			kit.Button(tk, locales.SetupSubmit(), kit.ButtonOpts{Loading: f.loading.Get}).
+				Style(style.AlignSelf(style.Stretch), style.Margin(submitGap, 0, 0, 0)).OnClick(submit)
+			a.serverRow(tk)
 		})
 	})
 }
 
-func (a *Screens) setupAlert(c *ui.Context, tk theme.Tokens, err error) {
+func (a *Screens) setupAlert(tk theme.Tokens, err error) {
 	o := kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.SetupErrorTitle(), Body: setupError(err)}
 	if api.IsStatus(err, http.StatusConflict) {
 		o.ActionLabel = locales.SetupGoToLogin()
 		o.OnAction = func() { a.nav.Replace(route.LoginPath) }
 	}
-	kit.Alert(c, tk, o)
+	kit.Alert(tk, o)
 }
 
 func (a *Screens) setup(f *setupForm) {
-	if f.loading {
+	if f.loading.Peek() {
 		return
 	}
-	username := strings.TrimSpace(f.username)
-	f.usernameMissing = username == ""
-	f.passwordShort = utf8.RuneCountInString(f.password) < minPasswordLength
+	username, password := strings.TrimSpace(f.username.Peek()), f.password.Peek()
+	usernameMissing, passwordShort := username == "", utf8.RuneCountInString(password) < minPasswordLength
+	f.usernameMissing.Set(usernameMissing)
+	f.passwordShort.Set(passwordShort)
 	switch {
-	case f.usernameMissing:
-		f.focus = fieldUsername
+	case usernameMissing:
+		focus(f.user)
 		return
-	case f.passwordShort:
-		f.focus = fieldPassword
+	case passwordShort:
+		focus(f.pass)
 		return
 	}
-	f.failure = nil
-	f.loading = true
-	req := api.SetupRequest{Username: username, Password: f.password, DisplayName: strings.TrimSpace(f.displayName)}
+	f.failure.Set(nil)
+	f.loading.Set(true)
+	req := api.SetupRequest{Username: username, Password: password, DisplayName: strings.TrimSpace(f.displayName.Peek())}
 	a.s.Setup(req, func(err error) {
-		f.loading = false
+		f.loading.Set(false)
 		if err != nil && !errors.Is(err, context.Canceled) {
-			f.failure = err
+			f.failure.Set(err)
 		}
 	})
 }

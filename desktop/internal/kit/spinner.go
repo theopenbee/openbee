@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -20,40 +21,50 @@ var shimmerFalloff = [...]struct{ at, strength float32 }{
 	{-1, 0}, {-0.5, 0.5}, {-0.2, 0.9}, {0, 1}, {0.2, 0.9}, {0.5, 0.5}, {1, 0},
 }
 
-func Spinner(c *ui.Context, tk theme.Tokens, size float32) ui.Element {
-	return spin(c, size, spinnerPeriod).TextColor(tk.TextMuted)
+var busyLoop = ui.KeyframeOptions{Repeat: ui.RepeatForever, NonMotion: true}
+
+func Forever(period time.Duration, ease ui.Easing) *ui.Animated {
+	return ui.Keyframes([]ui.Keyframe{{Value: 0}, {At: period, Value: 1, Ease: ease}}, busyLoop)
 }
 
-func spin(c *ui.Context, size float32, period time.Duration) ui.Element {
-	s := ui.Icon(c, icons.Get("loader-circle")).Size(size, size).Shrink(0).Role(ui.RoleProgress)
-	return s.Rotate(s.Loop("spin", period, ui.Linear) * 360)
+func Spinner(tk theme.Tokens, size float32) ui.Element {
+	return spin(size, spinnerPeriod).Style(style.TextColor(tk.TextMuted))
 }
 
-func Shimmer(c *ui.Context, tk theme.Tokens, text string) ui.Element {
-	highlight := tk.TextSecondary
-	base := tk.TextMuted.Mix(highlight, shimmerBaseMix)
-	stage := ui.Row(c).MinWidth(0)
+func spin(size float32, period time.Duration) ui.Element {
+	turn := ui.Keyframes([]ui.Keyframe{{Value: 0}, {At: period, Value: 360, Ease: ui.Linear}}, busyLoop)
+	return ui.Icon(icons.Get("loader-circle")).Role(ui.RoleProgress).
+		Style(style.Width(size), style.Height(size), style.NoShrink(true), ui.LivePose(ui.AnimatedPose{Rotate: turn}))
+}
+
+func Shimmer(text string) ui.Element {
 	period := time.Duration(float64(shimmerSweep) * (1 + shimmerRest))
-	sweep := min(1, stage.Loop("shimmer", period, ui.Linear)*(1+shimmerRest))
+	loop := Forever(period, ui.Linear)
 	runes := []rune(text)
 	widths := make([]float32, len(runes))
 	var total float32
 	for i, r := range runes {
-		w, _ := c.MeasureText(0, ui.Span{Text: string(r), Size: bodyFontSize})
-		widths[i] = w
-		total += w
+		widths[i] = ui.ShapeText(string(r), style.Of(style.Font(theme.FontStack), style.FontSize(bodyFontSize)), 0).Width
+		total += widths[i]
 	}
 	band := float32(shimmerBandEm * bodyFontSize)
-	centre := sweep*total + (2*sweep-1)*band
-	spans := make([]ui.Span, len(runes))
-	var x float32
-	for i, r := range runes {
-		mid := x + widths[i]/2
-		x += widths[i]
-		spans[i] = ui.Span{Text: string(r), Color: base.Mix(highlight, falloff((mid-centre)/band))}
+	spans := func() []ui.Span {
+		now := theme.Now()
+		highlight := now.TextSecondary
+		base := now.TextMuted.Mix(highlight, shimmerBaseMix)
+		sweep := min(1, loop.Get()*(1+shimmerRest))
+		centre := sweep*total + (2*sweep-1)*band
+		out := make([]ui.Span, len(runes))
+		var x float32
+		for i, r := range runes {
+			mid := x + widths[i]/2
+			x += widths[i]
+			out[i] = ui.Span{Text: string(r), Style: style.TextColor(base.Mix(highlight, falloff((mid-centre)/band)))}
+		}
+		return out
 	}
-	return stage.Children(func() {
-		ui.RichText(c, spans...).FontSize(bodyFontSize).SingleLine()
+	return ui.Row().Style(style.MinWidth(0)).Children(func() {
+		ui.Spans(spans).Style(style.FontSize(bodyFontSize), style.SingleLine(true))
 	})
 }
 

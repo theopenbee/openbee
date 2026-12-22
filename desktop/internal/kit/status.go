@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -18,7 +19,7 @@ const (
 
 var pingEase = ui.CubicBezier(0, 0, 0.2, 1)
 
-func statusColor(tk theme.Tokens, status string) ui.Color {
+func statusColor(tk theme.Tokens, status string) s.Color {
 	switch status {
 	case "idle":
 		return tk.Success
@@ -42,20 +43,25 @@ func statusLabel(status string) string {
 	return ""
 }
 
-func StatusDot(c *ui.Context, tk theme.Tokens, status string, d float32) ui.Element {
-	fill := statusColor(tk, status)
-	dot := ui.Box(c).Size(d, d).Shrink(0).Radius(theme.RadiusPill).Background(fill).
-		Shadow(0, 0, 0, statusRing, tk.Surface)
-	if label := statusLabel(status); label != "" {
-		Tooltip(c, tk, dot.Label(label).Role(ui.RoleImage), label)
-	}
+func StatusDot[T ui.StringValue](tk theme.Tokens, status T, d float32) ui.Element {
+	read := Str(status)
+	dot := ui.Box().Style(
+		s.Width(d), s.Height(d), s.NoShrink(true), s.Radius(theme.RadiusPill),
+		s.Background(func() s.Color { return statusColor(tk, read()) }),
+		s.Shadow(s.BoxShadow{Spread: statusRing, Color: tk.Surface}),
+	)
+	label := func() string { return statusLabel(read()) }
+	Tooltip(tk, dot.Label(label).Role(ui.RoleImage), label)
 	return dot.Children(func() {
-		if status != "working" {
-			return
-		}
-		ping := pingEase(min(1, dot.Loop("ping", statusPingPeriod, ui.Linear)/statusPingSpan))
-		scale := 1 + (statusPingScale-1)*ping
-		ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(theme.RadiusPill).Background(fill).
-			Opacity(statusPingAlpha*(1-ping)).Scale(scale, scale)
+		ui.Show(func() bool { return read() == "working" }, func() {
+			ping(statusColor(tk, "working"))
+		})
 	})
+}
+
+func ping(fill s.Color) {
+	span := time.Duration(float64(statusPingPeriod) * statusPingSpan)
+	scale := ui.Keyframes([]ui.Keyframe{{Value: 1}, {At: span, Value: statusPingScale, Ease: pingEase}, {At: statusPingPeriod, Value: statusPingScale}}, busyLoop)
+	fade := ui.Keyframes([]ui.Keyframe{{Value: statusPingAlpha}, {At: span, Value: 0, Ease: pingEase}, {At: statusPingPeriod, Value: 0}}, busyLoop)
+	ui.Box().Style(fillParent, s.Radius(theme.RadiusPill), s.Background(fill), ui.LiveOpacity(fade), ui.LivePose(ui.AnimatedPose{Scale: scale}))
 }

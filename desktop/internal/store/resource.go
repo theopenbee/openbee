@@ -56,6 +56,7 @@ func (r *Resource[T]) Invalidate() {
 }
 
 func (r *Resource[T]) Set(v T) {
+	r.s.touch()
 	r.seq++
 	r.Data = v
 	r.Loaded = true
@@ -68,6 +69,7 @@ func (r *Resource[T]) Set(v T) {
 }
 
 func (r *Resource[T]) Reset() {
+	r.s.touch()
 	var zero T
 	r.seq++
 	r.Data = zero
@@ -85,6 +87,7 @@ func (r *Resource[T]) Stale(d time.Duration) bool {
 }
 
 func (r *Resource[T]) patch(v T) {
+	r.s.touch()
 	r.Data = v
 	r.FetchedAt = r.s.o.Now()
 }
@@ -110,6 +113,7 @@ func (r *Resource[T]) flushWaiters() {
 }
 
 func (r *Resource[T]) load() {
+	r.s.touch()
 	r.seq++
 	seq := r.seq
 	r.Loading = true

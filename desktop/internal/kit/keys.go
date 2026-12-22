@@ -3,6 +3,7 @@ package kit
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -16,12 +17,11 @@ const (
 	keyCapInset    = 4
 )
 
-func Keys(c *ui.Context, tk theme.Tokens, caps []string) ui.Element {
-	return ui.Row(c).Shrink(0).Gap(keyCapGap).AlignItems(ui.Center).Label(strings.Join(caps, " ")).Children(func() {
+func Keys(tk theme.Tokens, caps []string) ui.Element {
+	return ui.Row().Style(s.NoShrink(true), s.Gap(keyCapGap), s.Align(s.Center)).Label(strings.Join(caps, " ")).Children(func() {
 		for _, key := range caps {
-			ui.Box(c).Height(keyCapHeight).MinWidth(keyCapMinWidth).PaddingX(keyCapPadX).Center().
-				Radius(theme.Concentric(theme.RadiusInset, keyCapInset)).Border(1, tk.Border).Background(tk.Surface).Children(func() {
-				ui.Text(c, key).FontSize(keyCapSize).FontWeight(mediumWeight).TextColor(tk.TextMuted).LineHeight(1).SingleLine()
+			ui.Box().Style(s.Height(keyCapHeight), s.MinWidth(keyCapMinWidth), s.Padding(0, keyCapPadX, 0, keyCapPadX), s.Align(s.Center), s.Justify(s.Center), s.Radius(theme.Concentric(theme.RadiusInset, keyCapInset)), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Surface)).Children(func() {
+				ui.Text(key).Style(s.FontSize(keyCapSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted), s.LineHeight(1), s.SingleLine(true))
 			})
 		}
 	})

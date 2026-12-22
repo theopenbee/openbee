@@ -12,6 +12,7 @@ import (
 	_ "github.com/egoist/mygo/audio/flac"
 	_ "github.com/egoist/mygo/audio/mp3"
 	_ "github.com/egoist/mygo/audio/vorbis"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
@@ -35,6 +36,10 @@ const (
 	playerNoPicture  = time.Second
 	playerLoadLimit  = 30 * time.Second
 	playerBorder     = 1
+	toggleBorder     = 1
+	toggleGlyph      = 18
+	togglePress      = 0.96
+	toggleFade       = 160 * time.Millisecond
 )
 
 type playerStatus int
@@ -46,7 +51,10 @@ const (
 	playerFailed
 )
 
-var playableAudio = map[string]bool{"mp3": true, "wav": true, "ogg": true, "flac": true}
+var (
+	playableAudio = map[string]bool{"mp3": true, "wav": true, "ogg": true, "flac": true}
+	toggleMotion  = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: toggleFade, Ease: easeStandard}, Colors: true, Opacity: true, Shadow: true, Pose: true})
+)
 
 func playerKind(name string) string {
 	switch category := fileCategory(name); category {
@@ -147,56 +155,82 @@ func openSound(path string) (*soundTrack, error) {
 }
 
 type playerState struct {
-	open    bool
-	session uint64
-	name    string
-	kind    string
-	status  playerStatus
-	track   track
-	video   *videoTrack
-	started time.Time
+	open     *ui.Signal[bool]
+	rev      *ui.Signal[uint64]
+	session  uint64
+	name     string
+	kind     string
+	status   playerStatus
+	track    track
+	video    *videoTrack
+	started  time.Time
+	after    func(d time.Duration, fn func()) func()
+	stopTick func()
 }
 
-type playerKey struct{ session uint64 }
-
-type playerLease struct {
-	v       *View
-	session uint64
+func newPlayerState() *playerState {
+	return &playerState{open: ui.NewSignal(false), rev: ui.NewSignal(uint64(0))}
 }
 
-func (l playerLease) Close() error {
-	if l.v.player.session == l.session {
-		l.v.closePlayer()
+func (p *playerState) changed() {
+	p.rev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (p *playerState) halt() {
+	if p.stopTick != nil {
+		p.stopTick()
+		p.stopTick = nil
 	}
-	return nil
+}
+
+func (p *playerState) kick() {
+	p.halt()
+	p.changed()
+	if p.track != nil && p.track.playing() && p.after != nil {
+		p.stopTick = p.after(playerTick, p.kick)
+	}
+}
+
+func (p *playerState) controllable() track {
+	p.rev.Get()
+	t := p.track
+	if t == nil || p.status != playerReady || t.failed() != nil || p.video != nil && !p.video.p.Ready() {
+		return nil
+	}
+	return t
 }
 
 func (v *View) openPlayer(name string) {
 	v.closePlayer()
 	v.playerGen++
-	v.player = playerState{open: true, session: v.playerGen, name: name, kind: playerKind(name), status: playerUnsupported}
-	if v.player.kind == categoryVideo || playableAudio[extension(name)] {
+	p := v.player
+	p.session, p.name, p.kind, p.status = v.playerGen, name, playerKind(name), playerUnsupported
+	p.open.Set(true)
+	p.changed()
+	if p.kind == categoryVideo || playableAudio[extension(name)] {
 		v.loadPlayer()
 	}
 }
 
 func (v *View) loadPlayer() {
-	p := &v.player
+	p := v.player
 	p.status, p.started = playerLoading, time.Time{}
+	p.changed()
 	v.playerGen++
 	if p.kind == categoryVideo {
 		v.streamVideo()
 		return
 	}
 	gen, mediaGen, name := v.playerGen, v.mediaGen, p.name
-	current := func() bool { return v.mediaGen == mediaGen && v.playerGen == gen && v.player.open }
+	current := func() bool { return v.mediaGen == mediaGen && v.playerGen == gen && p.open.Peek() }
 	v.s.MediaFile(name, func(localPath string, err error) {
 		if !current() {
 			return
 		}
 		if err != nil {
 			log.Printf("chat: load %s: %v", name, err)
-			v.player.status = playerFailed
+			p.status = playerFailed
+			p.changed()
 			return
 		}
 		v.s.Go(func(context.Context) {
@@ -220,7 +254,7 @@ func (v *View) loadPlayer() {
 }
 
 func (v *View) streamVideo() {
-	p := &v.player
+	p := v.player
 	src, err := v.s.MediaStreamURL(p.name)
 	if err != nil {
 		v.playbackFailed(err)
@@ -240,184 +274,244 @@ func (v *View) streamVideo() {
 }
 
 func (v *View) playbackFailed(err error) {
-	p := &v.player
+	p := v.player
 	log.Printf("chat: play %s: %v", p.name, err)
 	if p.track != nil {
 		p.track.close()
 	}
 	p.track, p.video, p.status = nil, nil, playerLoading
+	p.halt()
+	p.changed()
 	gen, mediaGen := v.playerGen, v.mediaGen
 	v.s.ProbeMedia(p.name, func(err error) {
-		if v.mediaGen != mediaGen || v.playerGen != gen || !v.player.open {
+		if v.mediaGen != mediaGen || v.playerGen != gen || !p.open.Peek() {
 			return
 		}
 		if err != nil {
-			v.player.status = playerFailed
-			return
+			p.status = playerFailed
+		} else {
+			p.status = playerUnsupported
 		}
-		v.player.status = playerUnsupported
+		p.changed()
 	})
 }
 
 func (v *View) playerOpened(t track, err error) {
+	p := v.player
 	if err != nil {
-		log.Printf("chat: play %s: %v", v.player.name, err)
-		v.player.status = playerUnsupported
+		log.Printf("chat: play %s: %v", p.name, err)
+		p.status = playerUnsupported
+		p.changed()
 		return
 	}
-	v.player.track, v.player.status = t, playerReady
+	p.track, p.status = t, playerReady
+	p.kick()
 }
 
 func (v *View) closePlayer() {
 	v.playerGen++
-	if v.player.track != nil {
-		v.player.track.close()
+	p := v.player
+	if p.track != nil {
+		p.track.close()
 	}
-	v.player = playerState{}
+	p.halt()
+	p.session, p.name, p.kind, p.status, p.track, p.video, p.started = 0, "", "", playerLoading, nil, nil, time.Time{}
+	p.open.Set(false)
+	p.changed()
 }
 
 func (v *View) StopMedia() {
 	v.closePlayer()
 }
 
-func (v *View) mediaPlayer(c *ui.Context, tk theme.Tokens) {
-	p := &v.player
-	if !p.open {
-		if p.name != "" {
+type playerView struct {
+	status playerStatus
+	track  track
+}
+
+func (v *View) mediaPlayer(tk theme.Tokens) {
+	p := v.player
+	ui.Watch(p.open.Get, func(open, _ bool) {
+		if !open && p.name != "" {
 			v.closePlayer()
 		}
-		return
-	}
-	w, h := c.Size()
-	name := p.name
-	shown := displayName(name)
-	session := p.session
-	ui.DialogBase(c, &p.open, func(backdrop, panel ui.Element) {
-		ui.Local(panel, playerKey{session}, func() playerLease { return playerLease{v: v, session: session} })
-		v.viewerFrame(tk, backdrop, panel, w, h, locales.ChatPlayMedia(shown))
-		if panel.Clicked() {
-			p.open = false
+	})
+	ui.DialogBase(p.open, func(backdrop, panel ui.Element) {
+		c := ui.Current()
+		size := c.Size()
+		name := p.name
+		shown := displayName(name)
+		p.after = c.After
+		if ui.Untrack(func() bool { return p.track != nil && p.track.playing() }) {
+			p.stopTick = c.After(playerTick, p.kick)
 		}
-		if t := p.track; t != nil && p.status == playerReady && t.failed() == nil && (p.video == nil || p.video.p.Ready()) {
-			if c.Shortcut(0, ui.KeySpace) {
-				t.toggle()
+		ui.OnCleanup(func() {
+			p.halt()
+			p.after = nil
+		})
+		ui.Watch(func() bool {
+			p.rev.Get()
+			return p.status == playerReady && p.video != nil && p.video.failed() != nil
+		}, func(broken, _ bool) {
+			if broken {
+				v.playbackFailed(p.video.failed())
 			}
-			if c.Shortcut(0, ui.KeyLeft) {
-				t.seek(max(t.position()-playerSeekStep, 0))
-			}
-			if c.Shortcut(0, ui.KeyRight) && t.duration() > 0 {
-				t.seek(min(t.position()+playerSeekStep, t.duration()))
-			}
-		}
-		labels := w >= theme.BreakTwoPane
-		v.viewerBar(c, tk, shown, w, locales.ChatClosePreview(), func() { p.open = false }, nil, func() {
-			v.viewerButton(c, tk, labels, viewerAction{
-				text:  locales.ChatDownload(),
-				icon:  "download",
-				busy:  v.downloading(name),
-				click: func() { v.downloadMedia(name) },
+		})
+		viewerFrame(tk, backdrop, panel, locales.ChatPlayMedia(shown))
+		panel.OnClick(func() { p.open.Set(false) })
+		ui.Show(func() bool { return p.controllable() != nil }, func() {
+			ui.Shortcut(0, ui.KeySpace, func() {
+				if t := p.controllable(); t != nil {
+					t.toggle()
+					p.kick()
+				}
 			})
-			v.viewerButton(c, tk, labels, viewerAction{
-				text:  locales.ChatOpenWithDefaultApp(),
-				icon:  "external-link",
-				click: func() { v.openMedia(name) },
+			ui.Shortcut(0, ui.KeyLeft, func() {
+				if t := p.controllable(); t != nil {
+					t.seek(max(t.position()-playerSeekStep, 0))
+					p.kick()
+				}
+			})
+			ui.Shortcut(0, ui.KeyRight, func() {
+				if t := p.controllable(); t != nil && t.duration() > 0 {
+					t.seek(min(t.position()+playerSeekStep, t.duration()))
+					p.kick()
+				}
 			})
 		})
-		v.playerStage(c, tk, w, h)
+		labels := func() bool { return size.Get().Width >= theme.BreakTwoPane }
+		viewerBar(tk, shown, locales.ChatClosePreview(), func() { p.open.Set(false) }, func() {
+			viewerButton(tk, labels, v.downloadAction(name))
+			viewerButton(tk, labels, plainAction(locales.ChatOpenWithDefaultApp(), "external-link", nil, func() { v.openMedia(name) }))
+		})
+		v.playerStage(tk, name)
 	})
 }
 
-func (v *View) checkPicture(c *ui.Context) {
-	p := &v.player
-	vp := p.video.p
+func (v *View) checkPicture(t *videoTrack) {
+	c := ui.Current()
+	p := v.player
 	if p.started.IsZero() {
 		p.started = c.Now()
 	}
-	switch {
-	case vp.Position() >= playerNoPicture:
-		log.Printf("chat: play %s: no picture", p.name)
-		p.track.close()
-		p.track, p.video, p.status = nil, nil, playerUnsupported
-	case c.Now().Sub(p.started) >= playerLoadLimit:
-		v.playbackFailed(errors.New("no picture in time"))
-	default:
-		c.After(playerTick)
-		return
-	}
-	c.After(0)
-}
-
-func (v *View) playerStage(c *ui.Context, tk theme.Tokens, w, h float32) {
-	p := &v.player
-	pad := viewerPad(w)
-	if p.status == playerReady && p.video != nil {
-		if err := p.video.failed(); err != nil {
-			v.playbackFailed(err)
+	var cancel func()
+	var check func()
+	check = func() {
+		cancel = nil
+		if p.video != t {
+			return
 		}
-	}
-	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(playerStageGap).Padding(0, pad, lightboxBottom, pad).Children(func() {
 		switch {
-		case p.status == playerLoading:
-			ui.Column(c).Label(locales.ChatMediaLoading()).Children(func() {
-				kit.Spinner(c, tk, lightboxSpinner)
-			})
-		case p.status == playerFailed:
-			v.playerNotice(c, tk, w, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
-				if kit.Button(c, tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).Clicked() {
-					v.loadPlayer()
-				}
-			})
-		case p.status == playerUnsupported:
-			v.playerNotice(c, tk, w, locales.ChatPreviewUnsupportedTitle(), locales.ChatMediaUnsupported(), func() {
-				if kit.Button(c, tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloading(p.name)}).Clicked() {
-					v.downloadMedia(p.name)
-				}
-			})
-		case p.video != nil:
-			v.videoStage(c, tk, w-2*pad, h)
+		case t.p.Position() >= playerNoPicture:
+			log.Printf("chat: play %s: no picture", p.name)
+			p.track.close()
+			p.track, p.video, p.status = nil, nil, playerUnsupported
+			p.halt()
+			p.changed()
+		case c.Now().Sub(p.started) >= playerLoadLimit:
+			v.playbackFailed(errors.New("no picture in time"))
 		default:
-			v.playerBar(c, tk, min(playerAudioWidth, w-2*pad), true)
+			cancel = c.After(playerTick, check)
 		}
-	})
-}
-
-func (v *View) playerNotice(c *ui.Context, tk theme.Tokens, w float32, title, body string, action func()) {
-	box := ui.Column(c).Width(min(playerNoticeW, w-2*viewerPad(w))).MinWidth(0).Padding(previewPad).
-		Radius(theme.RadiusSurface).Border(playerBorder, tk.Border).Background(tk.Surface)
-	theme.WithShadow(keepOpen(box), tk.ShadowFloating).Children(func() {
-		kit.EmptyState(c, tk, previewGlyph, title, body, action)
-	})
-}
-
-func (v *View) videoStage(c *ui.Context, tk theme.Tokens, room, h float32) {
-	t := v.player.video
-	vp := t.p
-	iw, ih := vp.Size()
-	if !vp.Ready() || iw <= 0 || ih <= 0 {
-		ui.Video(c, vp).Size(0, 0)
-		ui.Column(c).Label(locales.ChatMediaLoading()).Children(func() {
-			kit.Spinner(c, tk, lightboxSpinner)
-		})
-		v.checkPicture(c)
-		return
 	}
-	t.sync()
-	barH := float32(theme.ControlMD + 2*lightboxBarPad)
-	controlsH := float32(theme.ControlMD + 2*playerBarPad + 2*playerBorder)
-	roomH := h - barH - lightboxBottom - playerStageGap - controlsH
-	fw, fh := fitVideo(float32(iw), float32(ih), room-2*playerBorder, roomH-2*playerBorder)
-	ui.Box(c).Size(fw+2*playerBorder, fh+2*playerBorder).Shrink(0).Children(func() {
-		frame := ui.Video(c, vp).Label(displayName(v.player.name)).Fit(ui.Contain).Fill().
-			Radius(theme.RadiusPanel).Border(playerBorder, tk.Border).Background(tk.Surface).Clip()
-		theme.WithShadow(keepOpen(frame), tk.ShadowFloating)
-		if vp.Buffering() {
-			veil := ui.Column(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Center().Label(locales.ChatMediaLoading())
-			keepOpen(veil).Children(func() {
-				kit.Spinner(c, tk, lightboxSpinner)
-			})
+	cancel = c.After(playerTick, check)
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
 		}
 	})
-	v.playerBar(c, tk, min(max(fw+2*playerBorder, playerBarMin), room), false)
+}
+
+func (v *View) playerStage(tk theme.Tokens, name string) {
+	p := v.player
+	size := ui.Current().Size()
+	pad := viewerPadding()
+	room := func() float32 { return size.Get().Width - 2*pad() }
+	view := func() playerView {
+		p.rev.Get()
+		return playerView{status: p.status, track: p.track}
+	}
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Center), s.Justify(s.Center), s.Gap(playerStageGap), s.PaddingX(pad), s.PaddingBottom(lightboxBottom)).Children(func() {
+		ui.DynamicOn(view, func(pv playerView) {
+			switch {
+			case pv.status == playerLoading:
+				ui.Column().Label(locales.ChatMediaLoading()).Children(func() {
+					kit.Spinner(tk, lightboxSpinner)
+				})
+			case pv.status == playerFailed:
+				v.playerNotice(tk, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
+					kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).OnClick(v.loadPlayer)
+				})
+			case pv.status == playerUnsupported:
+				v.playerNotice(tk, locales.ChatPreviewUnsupportedTitle(), locales.ChatMediaUnsupported(), func() {
+					kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
+						v.downloadMedia(name)
+					})
+				})
+			case p.video != nil && pv.track == track(p.video):
+				v.videoStage(tk, p.video, name, room)
+			case pv.track != nil:
+				v.playerBar(tk, pv.track, func() float32 { return min(playerAudioWidth, room()) }, true)
+			}
+		})
+	})
+}
+
+func (v *View) playerNotice(tk theme.Tokens, title, body string, action func()) {
+	size := ui.Current().Size()
+	box := ui.Column().Style(s.Width(func() float32 {
+		w := size.Get().Width
+		return min(playerNoticeW, w-2*viewerPad(w))
+	}), s.MinWidth(0), s.Padding(previewPad), s.Radius(theme.RadiusSurface), s.BorderWidth(playerBorder), s.BorderColor(tk.Border), s.Background(tk.Surface))
+	theme.WithShadow(keepOpen(box), theme.Floating).Children(func() {
+		kit.EmptyState(tk, previewGlyph, title, body, action)
+	})
+}
+
+func (v *View) videoStage(tk theme.Tokens, t *videoTrack, name string, room func() float32) {
+	vp := t.p
+	ui.Watch(vp.Ready, func(ready, _ bool) {
+		if ready {
+			t.sync()
+		}
+	})
+	shown := func() bool {
+		iw, ih := vp.Size()
+		return vp.Ready() && iw > 0 && ih > 0
+	}
+	ui.Show(shown, func() {
+		v.videoFrame(tk, t, name, room)
+	}, func() {
+		ui.Video(vp).Style(s.Width(0), s.Height(0))
+		ui.Column().Label(locales.ChatMediaLoading()).Children(func() {
+			kit.Spinner(tk, lightboxSpinner)
+		})
+		v.checkPicture(t)
+	})
+}
+
+func (v *View) videoFrame(tk theme.Tokens, t *videoTrack, name string, room func() float32) {
+	vp := t.p
+	size := ui.Current().Size()
+	controlsH := float32(theme.ControlMD + 2*playerBarPad + 2*playerBorder)
+	fit := ui.NewMemo(func() [2]float32 {
+		iw, ih := vp.Size()
+		roomH := size.Get().Height - viewerBarHeight - lightboxBottom - playerStageGap - controlsH
+		fw, fh := fitVideo(float32(iw), float32(ih), room()-2*playerBorder, roomH-2*playerBorder)
+		return [2]float32{fw + 2*playerBorder, fh + 2*playerBorder}
+	})
+	ui.Box().Style(s.Width(func() float32 { return fit.Get()[0] }), s.Height(func() float32 { return fit.Get()[1] }), s.NoShrink(true)).Children(func() {
+		frame := ui.Video(vp).Fit(ui.Contain).Label(displayName(name)).Style(s.Width(s.Fill), s.Height(s.Fill),
+			s.Radius(theme.RadiusPanel), s.BorderWidth(playerBorder), s.BorderColor(tk.Border), s.Background(tk.Surface), s.Overflow(s.Clip))
+		theme.WithShadow(keepOpen(frame), theme.Floating)
+		ui.Show(vp.Buffering, func() {
+			veil := ui.Column().Style(fillParent, s.Align(s.Center), s.Justify(s.Center)).Label(locales.ChatMediaLoading())
+			keepOpen(veil).Children(func() {
+				kit.Spinner(tk, lightboxSpinner)
+			})
+		})
+	})
+	v.playerBar(tk, t, func() float32 { return min(max(fit.Get()[0], playerBarMin), room()) }, false)
 }
 
 func fitVideo(iw, ih, roomW, roomH float32) (float32, float32) {
@@ -425,53 +519,87 @@ func fitVideo(iw, ih, roomW, roomH float32) (float32, float32) {
 	return iw * scale, ih * scale
 }
 
-func (v *View) playerBar(c *ui.Context, tk theme.Tokens, width float32, withIcon bool) {
-	t := v.player.track
-	playing := t.playing()
-	if playing {
-		c.After(playerTick)
+type trackLook struct {
+	playing, muted bool
+}
+
+func (v *View) playerBar(tk theme.Tokens, t track, width func() float32, withIcon bool) {
+	p := v.player
+	look := ui.NewMemo(func() trackLook {
+		p.rev.Get()
+		return trackLook{playing: t.playing(), muted: t.muted()}
+	})
+	pos := func() time.Duration {
+		p.rev.Get()
+		return t.position()
 	}
-	bar := ui.Row(c).Width(width).MinWidth(0).AlignItems(ui.Center).Gap(playerBarGap).Padding(playerBarPad).
-		Radius(theme.RadiusPanel).Border(playerBorder, tk.Border).Background(tk.Surface)
-	theme.WithShadow(keepOpen(bar), tk.ShadowFloating).Children(func() {
+	dur := ui.NewMemo(func() time.Duration {
+		p.rev.Get()
+		return t.duration()
+	})
+	bar := ui.Row().Style(s.Width(width), s.MinWidth(0), s.Align(s.Center), s.Gap(playerBarGap), s.Padding(playerBarPad),
+		s.Radius(theme.RadiusPanel), s.BorderWidth(playerBorder), s.BorderColor(tk.Border), s.Background(tk.Surface))
+	theme.WithShadow(keepOpen(bar), theme.Floating).Children(func() {
 		if withIcon {
-			ui.Box(c).Size(playerIconBox, playerIconBox).Shrink(0).Center().Radius(theme.RadiusPill).
-				Background(tk.SurfaceMuted).TextColor(tk.TextSecondary).Children(func() {
-				ui.Icon(c, icons.Get(categoryIcons[categoryAudio])).Size(playerIconGlyph, playerIconGlyph)
+			ui.Box().Style(s.Width(playerIconBox), s.Height(playerIconBox), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+				s.Radius(theme.RadiusPill), s.Background(tk.SurfaceMuted), s.TextColor(tk.TextSecondary)).Children(func() {
+				ui.Icon(icons.Get(categoryIcons[categoryAudio])).Style(s.Width(playerIconGlyph), s.Height(playerIconGlyph))
 			})
 		}
-		icon, label := "play", locales.ChatPlay()
-		if playing {
-			icon, label = "pause", locales.ChatPause()
-		}
-		md := kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeMD}
-		if kit.IconButton(c, tk, icon, label, md).Shrink(0).Clicked() {
+		playing := func() bool { return look.Get().playing }
+		toggleButton(tk, pick(playing, "pause", "play"), pick(playing, locales.ChatPause(), locales.ChatPlay()), func() {
 			t.toggle()
-		}
-		pos, dur := t.position(), t.duration()
-		playerClock(c, tk, pos)
-		at := pos.Seconds()
-		seek := ui.Slider(c, &at, 0, max(dur.Seconds(), 0)).Label(locales.ChatSeek()).Grow(1).MinWidth(0)
-		if dur <= 0 {
-			seek.Disabled(true)
-		}
-		if seek.Changed() && dur > 0 {
-			t.seek(time.Duration(at * float64(time.Second)))
-		}
-		playerClock(c, tk, dur)
-		mute, muteLabel := "volume-2", locales.ChatMute()
-		if t.muted() {
-			mute, muteLabel = "volume-x", locales.ChatUnmute()
-		}
-		if kit.IconButton(c, tk, mute, muteLabel, md).Shrink(0).Clicked() {
+			p.kick()
+		})
+		playerClock(tk, func() string { return clockText(pos()) })
+		ui.DynamicOn(dur.Get, func(d time.Duration) {
+			at := ui.NewSignal(0.0)
+			ui.Watch(func() float64 { return pos().Seconds() }, func(sec, _ float64) { at.Set(sec) })
+			seek := ui.Slider(at, 0, max(d.Seconds(), 0)).Label(locales.ChatSeek()).Style(s.Grow(1), s.MinWidth(0))
+			if d <= 0 {
+				seek.Disabled(true)
+				return
+			}
+			seek.OnChange(func() {
+				t.seek(time.Duration(at.Peek() * float64(time.Second)))
+				p.kick()
+			})
+		})
+		playerClock(tk, func() string { return clockText(dur.Get()) })
+		muted := func() bool { return look.Get().muted }
+		toggleButton(tk, pick(muted, "volume-x", "volume-2"), pick(muted, locales.ChatUnmute(), locales.ChatMute()), func() {
 			t.setMuted(!t.muted())
-		}
+			p.kick()
+		})
 	})
 }
 
-func playerClock(c *ui.Context, tk theme.Tokens, d time.Duration) {
-	ui.Text(c, clockText(d)).FontFeatures("tnum").TextColor(tk.TextSecondary).TextAlign(ui.Center).
-		Width(playerTimeWidth).Shrink(0).SingleLine()
+func pick(on func() bool, yes, no string) func() string {
+	return func() string {
+		if on() {
+			return yes
+		}
+		return no
+	}
+}
+
+func toggleButton(tk theme.Tokens, icon, label func() string, click func()) ui.Element {
+	b := ui.ButtonBase().Label(label).Style(
+		s.Width(theme.ControlMD), s.Height(theme.ControlMD), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		s.Radius(theme.RadiusControl), s.BorderWidth(toggleBorder),
+		s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary), s.BorderColor(s.Transparent),
+		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), s.Scale(togglePress)),
+		toggleMotion,
+	).OnClick(click)
+	b.Children(func() {
+		ui.Icon(func() *ui.SVG { return icons.Get(icon()) }).Style(s.Width(toggleGlyph), s.Height(toggleGlyph))
+	})
+	return kit.Tooltip(tk, b, label)
+}
+
+func playerClock(tk theme.Tokens, text func() string) {
+	ui.Text(text).Style(s.FontFeatures("tnum"), s.TextColor(tk.TextSecondary), s.TextAlign(s.Center), s.Width(playerTimeWidth), s.NoShrink(true), s.SingleLine(true))
 }
 
 func clockText(d time.Duration) string {

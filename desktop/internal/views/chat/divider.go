@@ -1,10 +1,8 @@
 package chat
 
 import (
-	"time"
-
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -16,17 +14,16 @@ const (
 	dividerRule    = 1
 )
 
-func divider(c *ui.Context, tk theme.Tokens, ts int64, now time.Time, lang string) {
-	stamp := model.MessageTime(ts, now, lang)
-	ui.Row(c).Gap(dividerLineGap).FontSize(metaSize).TextColor(tk.TextMuted).Children(func() {
-		ui.Box(c).Height(dividerRule).Grow(1).Background(tk.Border)
-		ui.Row(c).Shrink(0).Gap(dividerDotGap).Children(func() {
-			ui.Text(c, locales.ChatNewConversation()).SingleLine()
-			if stamp != "" {
-				ui.Box(c).Size(dividerDot, dividerDot).Radius(theme.RadiusPill).Background(tk.TextMuted)
-				ui.Text(c, stamp).FontFeatures("tnum").SingleLine()
+func divider(tk theme.Tokens, ts int64) {
+	ui.Row().Style(s.Gap(dividerLineGap), s.FontSize(metaSize), s.TextColor(tk.TextMuted)).Children(func() {
+		ui.Box().Style(s.Height(dividerRule), s.Grow(1), s.Background(tk.Border))
+		ui.Row().Style(s.NoShrink(true), s.Gap(dividerDotGap)).Children(func() {
+			ui.Text(locales.ChatNewConversation()).Style(s.SingleLine(true))
+			if ts != 0 {
+				ui.Box().Style(s.Width(dividerDot), s.Height(dividerDot), s.Radius(theme.RadiusPill), s.Background(tk.TextMuted))
+				ui.Text(stampText(ts)).Style(metaText)
 			}
 		})
-		ui.Box(c).Height(dividerRule).Grow(1).Background(tk.Border)
+		ui.Box().Style(s.Height(dividerRule), s.Grow(1), s.Background(tk.Border))
 	})
 }

@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -15,7 +16,7 @@ const (
 	smallBadgeIconGap  = 4
 )
 
-func badgeColors(tk theme.Tokens, tone Tone) (fg, bg, border ui.Color) {
+func badgeColors(tk theme.Tokens, tone Tone) (fg, bg, border s.Color) {
 	switch tone {
 	case ToneInfo:
 		return tk.AccentStrong, tk.AccentSubtle, tk.Border.Mix(tk.Accent, 0.24)
@@ -29,26 +30,24 @@ func badgeColors(tk theme.Tokens, tone Tone) (fg, bg, border ui.Color) {
 	return tk.TextSecondary, tk.SurfaceMuted, tk.Border
 }
 
-func Badge(c *ui.Context, tk theme.Tokens, text string, tone Tone) ui.Element {
-	return badge(c, tk, text, tone, badgeHeight, badgePaddingX, smallFontSize, nil)
+func Badge(tk theme.Tokens, text string, tone Tone) ui.Element {
+	return badge(tk, text, tone, badgeHeight, badgePaddingX, smallFontSize, nil)
 }
 
-func SmallBadge(c *ui.Context, tk theme.Tokens, text string, tone Tone) ui.Element {
-	return badge(c, tk, text, tone, smallBadgeHeight, smallBadgePaddingX, smallBadgeFontSize, nil)
+func SmallBadge(tk theme.Tokens, text string, tone Tone) ui.Element {
+	return badge(tk, text, tone, smallBadgeHeight, smallBadgePaddingX, smallBadgeFontSize, nil)
 }
 
-func SmallBadgeIcon(c *ui.Context, tk theme.Tokens, text string, tone Tone, icon func()) ui.Element {
-	return badge(c, tk, text, tone, smallBadgeHeight, smallBadgePaddingX, smallBadgeFontSize, icon).Gap(smallBadgeIconGap)
+func SmallBadgeIcon(tk theme.Tokens, text string, tone Tone, icon func()) ui.Element {
+	return badge(tk, text, tone, smallBadgeHeight, smallBadgePaddingX, smallBadgeFontSize, icon).Style(s.Gap(smallBadgeIconGap))
 }
 
-func badge(c *ui.Context, tk theme.Tokens, text string, tone Tone, height, padX, size float32, icon func()) ui.Element {
+func badge(tk theme.Tokens, text string, tone Tone, height, padX, size float32, icon func()) ui.Element {
 	fg, bg, border := badgeColors(tk, tone)
-	return ui.Row(c).MinHeight(height).PaddingX(padX).Shrink(0).AlignItems(ui.Center).
-		Radius(theme.RadiusPill).Background(bg).Border(1, border).Children(func() {
+	return ui.Row().Style(s.MinHeight(height), s.Padding(0, padX, 0, padX), s.NoShrink(true), s.Align(s.Center), s.Radius(theme.RadiusPill), s.Background(bg), s.BorderWidth(1), s.BorderColor(border)).Children(func() {
 		if icon != nil {
 			icon()
 		}
-		ui.Text(c, text).FontSize(size).FontWeight(mediumWeight).TextColor(fg).
-			LetterSpacing(badgeTracking * size).FontFeatures("tnum").LineHeight(1).SingleLine()
+		ui.Text(text).Style(s.FontSize(size), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(fg), s.LetterSpacing(badgeTracking*size), s.FontFeatures("tnum"), s.LineHeight(1), s.SingleLine(true))
 	})
 }

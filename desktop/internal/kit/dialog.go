@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -14,7 +15,7 @@ type DialogOpts struct {
 	Width              float32
 	Height             float32
 	Flush              bool
-	Locked             bool
+	Locked             func() bool
 	Footer             func()
 }
 
@@ -36,56 +37,60 @@ const (
 	closePressedScale = 0.96
 )
 
-func DialogWidth(c *ui.Context, width float32) float32 {
+func DialogWidth(width float32) float32 {
+	c := ui.Current()
 	if width <= 0 {
 		width = theme.DialogWidth
 	}
-	w, _ := c.Size()
-	return min(width, w-2*dialogInset)
+	return min(width, c.Size().Get().Width-2*dialogInset)
 }
 
-func Dialog(c *ui.Context, tk theme.Tokens, open *bool, o DialogOpts, body func()) ui.Element {
-	_, h := c.Size()
-	width := DialogWidth(c, o.Width)
-	top := c.TitleBar().Height
-	maxHeight := h - top - 2*dialogInset
-	return ui.DialogBase(c, open, func(backdrop, panel ui.Element) {
-		if o.Locked && panel.Dismissed() {
-			*open = true
-		}
-		backdrop.Background(tk.Scrim.Alpha(fadeIn(backdrop))).Padding(top, 0, 0, 0)
-		rise := panel.Keyframes("rise", []ui.Keyframe{{At: 0, Value: 0}, {At: dialogRiseTime, Value: 1, Ease: easeEnter}})
-		scale := dialogScale + (1-dialogScale)*rise
-		frame := floatingPanel(panel, tk, theme.RadiusSurface).Label(o.Title).Description(o.Description).
-			Width(width).MaxHeight(maxHeight).Clip().
-			Opacity(panel.Keyframes("fade", []ui.Keyframe{{At: 0, Value: 0}, {At: durationFast, Value: 1, Ease: easeEnter}})).
-			Translate(0, dialogRise*(1-rise)).Scale(scale, scale)
+func Dialog(tk theme.Tokens, open *ui.Signal[bool], o DialogOpts, body func()) {
+	c := ui.Current()
+	maxHeight := func() float32 { return c.Size().Get().Height - c.TitleBar().Get().Height - 2*dialogInset }
+	if o.Locked != nil {
+		ui.Watch(open.Get, func(shown, _ bool) {
+			if !shown && o.Locked() {
+				open.Set(true)
+			}
+		})
+	}
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(tk.Scrim), s.PaddingTop(func() float32 { return c.TitleBar().Get().Height }))
+		frame := floatingPanel(panel, tk, theme.RadiusSurface).Label(o.Title).Description(o.Description).Style(
+			s.Width(func() float32 { return DialogWidth(o.Width) }), s.MaxHeight(maxHeight), s.Overflow(s.Clip),
+			s.Enter(s.Opacity(0), s.Y(dialogRise), s.Scale(dialogScale)),
+			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: dialogRiseTime, Ease: easeEnter}, Opacity: true, Pose: true, ExitDuration: -1}),
+		)
 		if o.Height > 0 {
-			frame.Height(min(o.Height, maxHeight))
+			frame.Style(s.Height(func() float32 { return min(o.Height, maxHeight()) }))
 		}
 		header := func() {
-			overlayHeader(c, tk, o.Title, o.Description, func() {
-				closeButton(c, tk, locales.ArcDialogClose(), dialogCloseRest).Disabled(o.Locked).
-					MarginY(closeOffset).OnClick(func() { *open = false })
+			overlayHeader(tk, o.Title, o.Description, func() {
+				close := closeButton(tk, locales.ArcDialogClose(), dialogCloseRest)
+				if o.Locked != nil {
+					close.Disabled(o.Locked)
+				}
+				close.Style(s.Margin(closeOffset, 0, closeOffset, 0)).OnClick(func() { open.Set(false) })
 			})
 		}
 		if o.Flush {
-			ui.Column(c).Fill().Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 				header()
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).MinHeight(0).FontSize(bodyFontSize).Children(body)
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MinHeight(0), s.FontSize(bodyFontSize)).Children(body)
 			})
 			return
 		}
-		ui.Scroll(c).Shrink(1).MinHeight(0).Children(func() {
+		ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0)).Children(func() {
 			header()
-			ui.Column(c).Padding(dialogPadding).FontSize(bodyFontSize).Children(func() {
+			ui.Column().Style(s.Padding(dialogPadding), s.FontSize(bodyFontSize)).Children(func() {
 				if body != nil {
 					body()
 				}
 				if o.Footer != nil {
-					footer := ui.Row(c).Justify(ui.End).Gap(dialogButtonGap)
+					footer := ui.Row().Style(s.Justify(s.End), s.Gap(dialogButtonGap))
 					if body != nil {
-						footer.Margin(dialogFooterGap, 0, 0, 0)
+						footer.Style(s.Margin(dialogFooterGap, 0, 0, 0))
 					}
 					footer.Children(o.Footer)
 				}
@@ -94,37 +99,26 @@ func Dialog(c *ui.Context, tk theme.Tokens, open *bool, o DialogOpts, body func(
 	})
 }
 
-func overlayHeader(c *ui.Context, tk theme.Tokens, title, description string, close func()) ui.Element {
-	return ui.Row(c).Shrink(0).AlignItems(ui.Start).Justify(ui.SpaceBetween).Gap(dialogHeaderGap).Padding(dialogPadding).
-		BorderWidth(0, 0, 1, 0).BorderColor(tk.Border).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, title).FontSize(dialogTitleSize).FontWeight(mediumWeight).Role(ui.RoleHeading).Level(2)
+func overlayHeader[T ui.StringValue](tk theme.Tokens, title T, description string, close func()) ui.Element {
+	return ui.Row().Style(s.NoShrink(true), s.Align(s.Start), s.Justify(s.SpaceBetween), s.Gap(dialogHeaderGap), s.Padding(dialogPadding), s.BorderColor(tk.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(s.FontSize(dialogTitleSize), s.FontWeight(s.Weight(mediumWeight))).Role(ui.RoleHeading).Level(2)
 			if description != "" {
-				ui.Text(c, description).FontSize(bodyFontSize).TextColor(tk.TextSecondary).Margin(dialogDescGap, 0, 0, 0)
+				ui.Text(description).Style(s.FontSize(bodyFontSize), s.TextColor(tk.TextSecondary), s.Margin(dialogDescGap, 0, 0, 0))
 			}
 		})
 		close()
 	})
 }
 
-func closeButton(c *ui.Context, tk theme.Tokens, label string, rest float32) ui.Element {
-	b := ui.ButtonBase(c).Label(label).Size(closeBox, closeBox).Shrink(0).Radius(theme.RadiusControl)
-	active := b.Hovered() || b.Pressed()
-	bg, fg := tk.SurfaceMuted.Alpha(rest), tk.TextSecondary
-	if active {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).Border(1, tk.Border).TextColor(b.AnimateColor("fg", fg, fast))
-	scale := float32(1)
-	if b.Pressed() {
-		scale = closePressedScale
-	}
-	scale = b.AnimateTo("press", scale, ui.Snappy)
-	return b.Scale(scale, scale).Children(func() {
-		ui.Icon(c, icons.Get("x")).Size(closeGlyph, closeGlyph)
+func closeButton(tk theme.Tokens, label string, rest float32) ui.Element {
+	return ui.ButtonBase().Label(label).Style(
+		s.Width(closeBox), s.Height(closeBox), s.NoShrink(true), s.Radius(theme.RadiusControl),
+		s.Background(tk.SurfaceMuted.Alpha(rest)), s.BorderWidth(1), s.BorderColor(tk.Border), s.TextColor(tk.TextSecondary),
+		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), s.Scale(closePressedScale)),
+		fastControl,
+	).Children(func() {
+		ui.Icon(icons.Get("x")).Style(s.Width(closeGlyph), s.Height(closeGlyph))
 	})
-}
-
-func fadeIn(e ui.Element) float32 {
-	return e.Keyframes("fade-in", []ui.Keyframe{{At: 0, Value: 0}, {At: durationStandard, Value: 1, Ease: easeEnter}})
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -17,60 +18,60 @@ import (
 const defaultServer = "http://localhost:19876"
 
 type connectForm struct {
-	address string
-	tried   string
-	err     error
-	loading bool
+	address *ui.Signal[string]
+	tried   *ui.Signal[string]
+	err     *ui.Signal[error]
+	loading *ui.Signal[bool]
 }
 
-type connectKey struct{}
-
-func (a *Screens) Connect(c *ui.Context, tk theme.Tokens, page ui.Element) {
+func (a *Screens) Connect(tk theme.Tokens, _ ui.Element) {
 	previous := a.s.Prefs.LastServer
-	f := ui.Local(page, connectKey{}, func() connectForm {
-		local := a.s.LocalServer()
-		if a.s.LocalErr != nil {
-			return connectForm{address: local, tried: local, err: a.s.LocalErr}
-		}
-		return connectForm{address: cmp.Or(previous, local, defaultServer)}
-	})
+	local := a.s.LocalServer()
+	address, tried, failed := cmp.Or(previous, local, defaultServer), "", error(nil)
+	if a.s.LocalErr != nil {
+		address, tried, failed = local, local, a.s.LocalErr
+	}
+	f := &connectForm{address: ui.NewSignal(address), tried: ui.NewSignal(tried), err: ui.NewSignalFunc(failed, nil), loading: ui.NewSignal(false)}
 	submit := func() { a.connect(f) }
 	back := func() {
-		f.address = previous
+		f.address.Set(previous)
 		a.connect(f)
 	}
-	a.layout(c, tk, columnWidth, locales.ConnectTitle(), locales.ConnectDescription(), func() {
-		ui.Column(c).Gap(formGap).Children(func() {
-			errText := connectError(f)
-			help := locales.ConnectServerHelp()
-			if errText != "" {
-				help = ""
-			}
-			kit.Field(c, tk, locales.ConnectServerLabel(), help, errText, func() {
-				kit.TextInput(c, tk, &f.address, locales.ConnectServerLabel(), "").AutoFocus().
-					OnChange(func() { f.err = nil }).OnSubmit(submit)
+	errText := func() string { return connectError(f.err.Get(), f.tried.Get()) }
+	help := func() string {
+		if errText() != "" {
+			return ""
+		}
+		return locales.ConnectServerHelp()
+	}
+	a.layout(tk, columnWidth, locales.ConnectTitle(), locales.ConnectDescription(), func() {
+		ui.Column().Style(style.Gap(formGap)).Children(func() {
+			kit.Field(tk, locales.ConnectServerLabel(), help, errText, func() {
+				kit.TextInput(tk, f.address, locales.ConnectServerLabel(), "").OnSubmit(submit).
+					OnChange(func() { f.err.Set(nil) }).AutoFocus()
 			})
-			kit.Button(c, tk, locales.ConnectSubmit(), kit.ButtonOpts{Loading: f.loading}).
-				AlignSelf(ui.Stretch).Margin(submitGap, 0, 0, 0).OnClick(submit)
+			kit.Button(tk, locales.ConnectSubmit(), kit.ButtonOpts{Loading: f.loading.Get}).
+				Style(style.AlignSelf(style.Stretch), style.Margin(submitGap, 0, 0, 0)).OnClick(submit)
 			if previous != "" {
-				kit.Button(c, tk, locales.ConnectBackTo(previous), kit.ButtonOpts{Variant: kit.Ghost, Disabled: f.loading}).
-					AlignSelf(ui.Stretch).OnClick(back)
+				kit.Button(tk, locales.ConnectBackTo(previous), kit.ButtonOpts{Variant: kit.Ghost, Disabled: f.loading.Get}).
+					Style(style.AlignSelf(style.Stretch)).OnClick(back)
 			}
 		})
 	})
 }
 
 func (a *Screens) connect(f *connectForm) {
-	if f.loading {
+	if f.loading.Peek() {
 		return
 	}
-	f.err = nil
-	f.loading = true
-	f.tried = shownAddress(f.address)
-	a.s.Connect(f.address, func(err error) {
-		f.loading = false
+	address := f.address.Peek()
+	f.err.Set(nil)
+	f.loading.Set(true)
+	f.tried.Set(shownAddress(address))
+	a.s.Connect(address, func(err error) {
+		f.loading.Set(false)
 		if !errors.Is(err, context.Canceled) {
-			f.err = err
+			f.err.Set(err)
 		}
 	})
 }
@@ -82,17 +83,17 @@ func shownAddress(raw string) string {
 	return strings.TrimSpace(raw)
 }
 
-func connectError(f *connectForm) string {
+func connectError(err error, tried string) string {
 	var local *store.LocalServerError
 	switch {
-	case f.err == nil:
+	case err == nil:
 		return ""
-	case errors.As(f.err, &local):
+	case errors.As(err, &local):
 		return locales.ConnectErrorLocal(local.Err.Error())
-	case errors.Is(f.err, store.ErrInvalidURL):
+	case errors.Is(err, store.ErrInvalidURL):
 		return locales.ConnectErrorInvalid()
-	case errors.Is(f.err, api.ErrNotOpenBee):
-		return locales.ConnectErrorNotOpenBee(f.tried)
+	case errors.Is(err, api.ErrNotOpenBee):
+		return locales.ConnectErrorNotOpenBee(tried)
 	}
-	return locales.ConnectErrorUnreachable(f.tried)
+	return locales.ConnectErrorUnreachable(tried)
 }

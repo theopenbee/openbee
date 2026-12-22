@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
-	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -58,23 +58,31 @@ var snippetExtensions = map[string]string{
 	"zig": "zig", "zsh": "zsh",
 }
 
-var noLigatures = []string{"liga=0", "calt=0"}
-
-type bodyKey struct{}
+const noLigatures = "liga=0,calt=0"
 
 type bodySource struct {
-	content, markdown, preview string
-	cut                        bool
+	markdown, preview string
+	cut               bool
 }
 
-func newMarkdown(v *View, loads *imageLoads) *markdown.Options {
-	return &markdown.Options{
-		Extensions: parser.GFM | parser.ExtFootnotes,
-		OnLink:     v.showLink,
-		LoadImage:  loads.track(v.images),
-		CodeBlock:  v.codeBlock,
-		Block:      v.block,
+type markdownSet struct {
+	full, collapsed *markdown.Options
+}
+
+var proseTheme = markdownTheme(theme.Adaptive())
+
+func newMarkdown(v *View, loads *imageLoads) *markdownSet {
+	options := func(rows int) *markdown.Options {
+		return &markdown.Options{
+			Theme:      proseTheme,
+			Extensions: parser.GFM | parser.ExtFootnotes,
+			OnLink:     v.showLink,
+			LoadImage:  loads.track(v.images),
+			CodeBlock:  v.codeBlock,
+			Block:      func(d *parser.Document, i int) bool { return v.block(d, i, rows) },
+		}
 	}
+	return &markdownSet{full: options(0), collapsed: options(collapsedTableRows)}
 }
 
 func ems(px float32) float32 {
@@ -92,11 +100,11 @@ func markdownTheme(tk theme.Tokens) *markdown.Theme {
 		CodeLineHeight:      codeLineHeight,
 		Text:                tk.Foreground,
 		Muted:               tk.TextMuted,
-		Link:                linkColor(tk),
+		Link:                linkColor(),
 		Strong:              tk.Foreground,
 		StrongWeight:        mediumWeight,
 		Code:                tk.Foreground,
-		CodeBackground:      codeChip(tk),
+		CodeBackground:      codeChip(),
 		CodeSize:            codeSizeEm,
 		BlockSpacing:        ems(blockGap),
 		ItemSpacing:         ems(itemGap),
@@ -121,55 +129,41 @@ func markdownTheme(tk theme.Tokens) *markdown.Theme {
 	return th
 }
 
-func codeChip(tk theme.Tokens) ui.Color {
-	if tk.Dark {
-		return tk.Surface
-	}
-	return tk.Border
+func codeChip() style.Color {
+	return style.LightDark(theme.Light().Border, theme.Dark().Surface)
 }
 
-func linkColor(tk theme.Tokens) ui.Color {
-	if tk.Dark {
-		return tk.Accent
-	}
-	return tk.AccentStrong
+func linkColor() style.Color {
+	return style.LightDark(theme.Light().AccentStrong, theme.Dark().Accent)
 }
 
-func (v *View) markdownTheme(tk theme.Tokens) *markdown.Theme {
-	k := 0
-	if tk.Dark {
-		k = 1
-	}
-	if v.themes[k] == nil {
-		v.themes[k] = markdownTheme(tk)
-	}
-	return v.themes[k]
-}
-
-func (v *View) Prose(c *ui.Context, text string) {
-	v.tk = theme.Apply(c)
-	v.md.Theme = v.markdownTheme(v.tk)
-	ui.Column(c).MinWidth(0).Children(func() { markdown.View(c, hardBreaks(text), v.md) })
-}
-
-func (v *View) renderBody(c *ui.Context, m model.Message, collapsed bool) bool {
-	box := ui.Column(c).MinWidth(0)
-	src := ui.Local(box, bodyKey{}, func() bodySource { return bodySource{} })
-	if src.content != m.Content {
-		md := hardBreaks(m.Content)
-		preview, cut := collapsedPrefix(md)
-		*src = bodySource{content: m.Content, markdown: md, preview: preview, cut: cut}
-	}
-	text, rows := src.markdown, 0
-	if collapsed {
-		text, rows = src.preview, collapsedTableRows
-	}
-	box.Children(func() {
-		v.rowLimit = rows
-		markdown.View(c, text, v.md)
-		v.rowLimit = 0
+func (v *View) Prose(text string) {
+	body := hardBreaks(text)
+	ui.Column().Style(style.MinWidth(0)).Children(func() {
+		ui.DynamicOn(v.md.Get, func(md *markdownSet) { markdown.View(body, md.full) })
 	})
-	return collapsed && src.cut
+}
+
+func (v *View) renderBody(content string, collapsed bool) {
+	md := hardBreaks(content)
+	text := md
+	if collapsed {
+		text, _ = collapsedPrefix(md)
+	}
+	ui.Column().Style(style.MinWidth(0)).Children(func() {
+		ui.DynamicOn(v.md.Get, func(set *markdownSet) {
+			o := set.full
+			if collapsed {
+				o = set.collapsed
+			}
+			markdown.View(text, o)
+		})
+	})
+}
+
+func bodyCut(content string) bool {
+	_, cut := collapsedPrefix(hardBreaks(content))
+	return cut
 }
 
 func hardBreaks(src string) string {
@@ -260,26 +254,23 @@ func closesFence(text, fence string) bool {
 	return marker != "" && marker[0] == fence[0] && len(marker) >= len(fence) && strings.TrimSpace(rest) == ""
 }
 
-func (v *View) codeBlock(c *ui.Context, b *markdown.CodeBlockView) {
-	tk := v.tk
-	code := b.Code()
+func (v *View) codeBlock(b *markdown.CodeBlockView) {
+	tk := theme.Adaptive()
 	label := locales.ArcCodeBlockSourceCode()
 	if b.Language != "" {
 		label = locales.ArcCodeBlockRegion(b.Language)
 	}
-	ui.Column(c).AlignSelf(ui.Stretch).MinWidth(0).Direction(ui.LeftToRight).Background(tk.Surface).
-		Border(1, tk.Border).Radius(theme.RadiusInset).Clip().Role(ui.RoleGroup).Label(label).Children(func() {
-		ui.Row(c).Height(codeHeaderHeight).AlignItems(ui.Center).Padding(0, codeHeaderEnd, 0, codeHeaderStart).
-			BorderWidth(0, 0, 1, 0).BorderColor(tk.BorderSubtle).Children(func() {
-			ui.Text(c, strings.ToLower(b.Language)).Font(theme.FontMono).FontSize(codeLabelSize).TextColor(tk.TextMuted).
-				SingleLine().Unselectable()
-			ui.Spacer(c)
-			copyTool(c, tk, strings.TrimSuffix(code, "\n"), locales.ArcCodeBlockCopy())
-			if toolButton(c, tk, "download", locales.CodeDownload()).Clicked() {
-				v.download(snippetName(b.Language), []byte(code))
-			}
+	ui.Column().Style(style.AlignSelf(style.Stretch), style.MinWidth(0), style.Background(tk.Surface), style.BorderWidth(1), style.BorderColor(tk.Border), style.Radius(theme.RadiusInset), style.Overflow(style.Clip)).Direction(ui.LeftToRight).
+		Role(ui.RoleGroup).Label(label).Children(func() {
+		ui.Row().Style(style.Height(codeHeaderHeight), style.Align(style.Center), style.Padding(0, codeHeaderEnd, 0, codeHeaderStart), style.BorderColor(tk.BorderSubtle), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(strings.ToLower(b.Language)).Style(style.Font(theme.FontMono), style.FontSize(codeLabelSize), style.TextColor(tk.TextMuted), style.SingleLine(true)).Unselectable()
+			ui.Spacer()
+			copyTool(tk, func() string { return strings.TrimSuffix(b.Code(), "\n") }, locales.ArcCodeBlockCopy())
+			toolButton(tk, "download", locales.CodeDownload()).OnClick(func() {
+				v.download(snippetName(b.Language), []byte(b.Code()))
+			})
 		})
-		b.Body(c).Padding(codePadY-codeChunkTop, codePadX-codeChunkPad, 0, codePadX-codeChunkPad).FontFeatures(noLigatures...)
+		b.Body().Style(style.Padding(codePadY-codeChunkTop, codePadX-codeChunkPad, 0, codePadX-codeChunkPad), style.FontFeatures(noLigatures))
 	})
 }
 
@@ -291,20 +282,18 @@ func snippetName(lang string) string {
 	return snippetBase + "." + ext
 }
 
-func toolButton(c *ui.Context, tk theme.Tokens, icon, label string) ui.Element {
-	b := ui.ButtonBase(c).Label(label).Size(toolBox, toolBox).Shrink(0).Radius(theme.RadiusControl)
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextSecondary
-	if b.Hovered() || b.Pressed() {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	}
-	b.Background(b.AnimateColor("bg", bg, colorFade)).TextColor(b.AnimateColor("fg", fg, colorFade)).Children(func() {
-		ui.Icon(c, icons.Get(icon)).Size(toolGlyph, toolGlyph)
+func toolButton(tk theme.Tokens, icon, label string) ui.Element {
+	b := ui.ButtonBase().Label(label).Style(style.Width(toolBox), style.Height(toolBox), style.NoShrink(true), style.Radius(theme.RadiusControl),
+		style.Background(tk.SurfaceMuted.Alpha(0)), style.TextColor(tk.TextSecondary),
+		style.Hover(style.Background(tk.SurfaceMuted), style.TextColor(tk.Foreground)),
+		style.Pressed(style.Background(tk.SurfaceMuted), style.TextColor(tk.Foreground)), fadeColors).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.Width(toolGlyph), style.Height(toolGlyph))
 	})
-	return kit.Tooltip(c, tk, b, label)
+	return kit.Tooltip(tk, b, label)
 }
 
-func copyTool(c *ui.Context, tk theme.Tokens, text, label string) ui.Element {
-	return kit.Tooltip(c, tk, kit.CopyIconButton(c, tk, text, label).Size(toolBox, toolBox), label)
+func copyTool[T ui.StringValue](tk theme.Tokens, text T, label string) ui.Element {
+	return kit.Tooltip(tk, kit.CopyIconButton(tk, text, label).Style(style.Width(toolBox), style.Height(toolBox)), label)
 }
 
 func (v *View) download(name string, data []byte) {

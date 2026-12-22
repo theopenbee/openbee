@@ -1,9 +1,11 @@
 package chat
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -14,36 +16,40 @@ const (
 	activityButton = 4
 )
 
-type activityKey struct{}
+type activityState struct {
+	chatStatus
+	run string
+}
 
 func isBusy(kind model.StatusKind) bool {
 	return kind == model.StatusRunning || kind == model.StatusQueued
 }
 
-func (v *View) activityBar(c *ui.Context, tk theme.Tokens, p pane) {
-	act := v.activity(p.cid)
-	kind, ahead := model.ChatStatus(act, p.worker)
-	if !isBusy(kind) {
-		return
-	}
-	run := ""
-	if act.State == stateRunning && !v.detached {
-		run = act.ExecutionID
-	}
-	ui.Column(c).Key(activityKey{}).Shrink(0).Background(tk.Background).Children(func() {
-		column(c, func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(activityGap).Padding(0, 0, activityGap, 0).Children(func() {
-				if p.worker == nil {
-					kit.BeeAvatar(c, tk, kit.AvatarSM)
-				} else {
-					kit.WorkerAvatar(c, tk, p.worker.ID, p.worker.Name, p.worker.Status, v.s.AvatarImage(p.worker.Avatar), kit.AvatarSM, false)
-				}
-				kit.Shimmer(c, tk, statusText(kind, ahead)).Role(ui.RoleStatus)
-				if run != "" {
-					ui.Box(c).Grow(1)
-					kit.Button(c, tk, locales.ExecutionShow(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM, Icon: "list-tree"}).
-						Shrink(0).Margin(-activityButton, 0, -activityButton, 0).OnClick(func() { v.showRun(p.cid, run) })
-				}
+func (v *View) activityBar(tk theme.Tokens, p pane) {
+	state := ui.NewMemo(store.Get(v.s, func() activityState {
+		act := v.activity(p.cid)
+		kind, ahead := model.ChatStatus(act, p.workerRef())
+		st := activityState{chatStatus: chatStatus{kind: kind, ahead: ahead}}
+		if act.State == stateRunning && !v.detached {
+			st.run = act.ExecutionID
+		}
+		return st
+	}))
+	busy := func() bool { return isBusy(state.Get().kind) }
+	ui.Show(busy, func() {
+		ui.Column().Style(style.NoShrink(true), style.Background(tk.Background)).Children(func() {
+			column(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(activityGap), style.Padding(0, 0, activityGap, 0)).Children(func() {
+					v.workerAvatar(tk, p, kit.AvatarSM, false)
+					ui.DynamicOn(state.Get, func(st activityState) {
+						kit.Shimmer(statusText(st.kind, st.ahead)).Role(ui.RoleStatus)
+						if st.run != "" {
+							ui.Box().Style(style.Grow(1))
+							kit.Button(tk, locales.ExecutionShow(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM, Icon: "list-tree"}).
+								Style(style.NoShrink(true), style.Margin(-activityButton, 0, -activityButton, 0)).OnClick(func() { v.showRun(p.cid, st.run) })
+						}
+					})
+				})
 			})
 		})
 	})

@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -16,22 +17,21 @@ const (
 	panelDescGap    = 4
 )
 
-func Panel(c *ui.Context, tk theme.Tokens, title, description string, trailing, body func()) ui.Element {
-	return ui.Column(c).MinWidth(0).Clip().Radius(theme.RadiusSurface).Background(tk.Surface).Border(1, tk.Border).Children(func() {
-		ui.Row(c).AlignItems(ui.Start).Gap(panelHeaderGap).
-			Padding(panelHeaderTop, panelPaddingX, panelHeaderEnd, panelPaddingX).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, title).FontSize(panelTitleSize).FontWeight(mediumWeight).SingleLine().Role(ui.RoleHeading).Level(2)
+func Panel(tk theme.Tokens, title, description string, trailing, body func()) ui.Element {
+	return ui.Column().Style(s.MinWidth(0), s.Overflow(s.Clip), s.Radius(theme.RadiusSurface), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border)).Children(func() {
+		ui.Row().Style(s.Align(s.Start), s.Gap(panelHeaderGap), s.Padding(panelHeaderTop, panelPaddingX, panelHeaderEnd, panelPaddingX)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(title).Style(s.FontSize(panelTitleSize), s.FontWeight(s.Weight(mediumWeight)), s.SingleLine(true)).Role(ui.RoleHeading).Level(2)
 				if description != "" {
-					ui.Text(c, description).TextColor(tk.TextSecondary).Margin(panelDescGap, 0, 0, 0)
+					ui.Text(description).Style(s.TextColor(tk.TextSecondary), s.Margin(panelDescGap, 0, 0, 0))
 				}
 			})
 			if trailing != nil {
-				ui.Row(c).Shrink(0).Gap(panelTrailGap).Children(trailing)
+				ui.Row().Style(s.NoShrink(true), s.Gap(panelTrailGap)).Children(trailing)
 			}
 		})
 		if body != nil {
-			ui.Column(c).Padding(0, panelPaddingX, panelBodyBottom, panelPaddingX).Children(body)
+			ui.Column().Style(s.Padding(0, panelPaddingX, panelBodyBottom, panelPaddingX)).Children(body)
 		}
 	})
 }

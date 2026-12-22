@@ -12,7 +12,7 @@ import (
 
 var (
 	literalRadius = regexp.MustCompile(`\.Radius\(\s*[-0-9.]`)
-	literalColor  = regexp.MustCompile(`ui\.(Hex|RGB|RGBA|Oklch)\(`)
+	literalColor  = regexp.MustCompile(`\b(ui|s|style)\.(Hex|RGB|RGBA|Oklch)\(`)
 )
 
 func TestNoLiteralRadius(t *testing.T) {

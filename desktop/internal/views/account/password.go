@@ -5,6 +5,7 @@ import (
 	"errors"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -17,150 +18,200 @@ const (
 	minPasswordLength = 6
 	formGap           = 16
 	errorWrongCurrent = "old_password_incorrect"
-	fieldCurrent      = "current"
-	fieldNext         = "next"
-	fieldConfirm      = "confirm"
+)
+
+const (
+	fieldCurrent = iota
+	fieldNext
+	fieldConfirm
+	fieldCount
 )
 
 type passwordForm struct {
-	open       bool
-	shown      bool
+	open       *ui.Signal[bool]
 	attempt    int
-	current    string
-	next       string
-	confirm    string
-	reveal     [3]bool
-	currentErr string
-	nextErr    string
-	confirmErr string
-	failure    error
-	loading    bool
-	done       bool
-	focus      string
-	selectOld  bool
+	current    *ui.Signal[string]
+	next       *ui.Signal[string]
+	confirm    *ui.Signal[string]
+	reveal     [fieldCount]*ui.Signal[bool]
+	currentErr *ui.Signal[string]
+	nextErr    *ui.Signal[string]
+	confirmErr *ui.Signal[string]
+	failure    *ui.Signal[error]
+	loading    *ui.Signal[bool]
+	done       *ui.Signal[bool]
+	inputs     [fieldCount]*ui.TextInputElement
+}
+
+func newPasswordForm() *passwordForm {
+	p := &passwordForm{
+		open:       ui.NewSignal(false),
+		current:    ui.NewSignal(""),
+		next:       ui.NewSignal(""),
+		confirm:    ui.NewSignal(""),
+		currentErr: ui.NewSignal(""),
+		nextErr:    ui.NewSignal(""),
+		confirmErr: ui.NewSignal(""),
+		failure:    ui.NewSignalFunc[error](nil, nil),
+		loading:    ui.NewSignal(false),
+		done:       ui.NewSignal(false),
+	}
+	for i := range p.reveal {
+		p.reveal[i] = ui.NewSignal(false)
+	}
+	return p
+}
+
+func (p *passwordForm) clear() {
+	p.done.Set(false)
+	p.loading.Set(false)
+	p.failure.Set(nil)
+	p.current.Set("")
+	p.next.Set("")
+	p.confirm.Set("")
+	p.currentErr.Set("")
+	p.nextErr.Set("")
+	p.confirmErr.Set("")
+	for _, r := range p.reveal {
+		r.Set(false)
+	}
 }
 
 func (p *passwordForm) show() {
-	attempt := p.attempt
-	*p = passwordForm{open: true, attempt: attempt, focus: fieldCurrent}
+	p.clear()
+	p.open.Set(true)
 }
 
 func (p *passwordForm) reset() {
-	attempt := p.attempt + 1
-	*p = passwordForm{attempt: attempt}
+	p.attempt++
+	p.clear()
+	p.open.Set(false)
 }
 
-func (a *Account) Dialogs(c *ui.Context) {
-	tk := theme.Apply(c)
-	p := &a.password
-	kit.Dialog(c, tk, &p.open, kit.DialogOpts{
-		Title:       locales.AccountChangePassword(),
-		Description: locales.AccountChangePasswordDescription(),
-		Locked:      p.loading,
-		Footer:      func() { a.footer(c, tk) },
-	}, func() { a.body(c, tk) })
-	if p.shown && !p.open {
-		finished := p.done
+func (p *passwordForm) focus(field int) {
+	if in := p.inputs[field]; in != nil && in.Valid() {
+		in.Focus()
+	}
+}
+
+func (a *Account) Dialogs() {
+	tk := theme.Adaptive()
+	p := a.password
+	ui.Watch(p.open.Get, func(on, was bool) {
+		if on || !was || p.loading.Peek() {
+			return
+		}
+		finished := p.done.Peek()
 		p.reset()
 		if finished {
 			a.s.Logout()
-			c.Invalidate()
 		}
-	}
-	p.shown = p.open
+	})
+	kit.Dialog(tk, p.open, kit.DialogOpts{
+		Title:       locales.AccountChangePassword(),
+		Description: locales.AccountChangePasswordDescription(),
+		Locked:      p.loading.Get,
+		Footer:      func() { a.footer(tk) },
+	}, func() { a.body(tk) })
 }
 
-func (a *Account) footer(c *ui.Context, tk theme.Tokens) {
-	p := &a.password
-	if p.done {
-		kit.Button(c, tk, locales.AccountSignInAgain(), kit.ButtonOpts{Size: kit.SizeMD}).AutoFocus().
-			OnClick(func() { p.open = false })
-		return
-	}
-	kit.Button(c, tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: p.loading}).
-		OnClick(func() { p.open = false })
-	kit.Button(c, tk, locales.AccountChangePassword(), kit.ButtonOpts{Size: kit.SizeMD, Loading: p.loading}).
-		OnClick(a.submit)
+func (a *Account) footer(tk theme.Tokens) {
+	p := a.password
+	ui.Show(p.done, func() {
+		kit.Button(tk, locales.AccountSignInAgain(), kit.ButtonOpts{Size: kit.SizeMD}).AutoFocus().
+			OnClick(func() { p.open.Set(false) })
+	}, func() {
+		kit.Button(tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: p.loading.Get}).
+			OnClick(func() { p.open.Set(false) })
+		kit.Button(tk, locales.AccountChangePassword(), kit.ButtonOpts{Size: kit.SizeMD, Loading: p.loading.Get}).
+			OnClick(a.submit)
+	})
 }
 
-func (a *Account) body(c *ui.Context, tk theme.Tokens) {
-	p := &a.password
-	if p.done {
-		kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneSuccess, Title: locales.AccountPasswordChanged(), Body: locales.AccountPasswordChangedRelogin()})
-		return
-	}
-	ui.Column(c).Gap(formGap).Disabled(p.loading).Children(func() {
-		if p.failure != nil {
-			kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.AccountErrorTitle(), Body: l10n.ErrorText(p.failure)})
-		}
-		kit.Field(c, tk, locales.AccountCurrentPassword(), "", p.currentErr, func() {
-			in := kit.PasswordInput(c, tk, &p.current, &p.reveal[0], locales.AccountCurrentPassword(), "").
-				OnChange(func() { p.currentErr = "" }).OnSubmit(a.submit)
-			if p.selectOld {
-				p.selectOld = false
-				in.SetTextSelection(0, utf8.RuneCountInString(p.current))
+func (a *Account) body(tk theme.Tokens) {
+	p := a.password
+	ui.Show(p.done, func() {
+		kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneSuccess, Title: locales.AccountPasswordChanged(), Body: locales.AccountPasswordChangedRelogin()})
+	}, func() {
+		ui.Column().Style(style.Gap(formGap)).Disabled(p.loading).Children(func() {
+			ui.DynamicOn(p.failure.Get, func(err error) {
+				if err != nil {
+					kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.AccountErrorTitle(), Body: l10n.ErrorText(err)})
+				}
+			})
+			kit.Field(tk, locales.AccountCurrentPassword(), "", p.currentErr, func() {
+				in := kit.PasswordInput(tk, p.current, p.reveal[fieldCurrent], locales.AccountCurrentPassword(), "").
+					OnSubmit(a.submit).OnChange(func() { p.currentErr.Set("") })
+				in.AutoFocus()
+				p.inputs[fieldCurrent] = in
+			})
+			hint := func() string {
+				if p.nextErr.Get() != "" {
+					return ""
+				}
+				return locales.AccountNewPasswordHint()
 			}
-			focusOnce(in, &p.focus, fieldCurrent)
-		})
-		hint := locales.AccountNewPasswordHint()
-		if p.nextErr != "" {
-			hint = ""
-		}
-		kit.Field(c, tk, locales.AccountNewPassword(), hint, p.nextErr, func() {
-			in := kit.PasswordInput(c, tk, &p.next, &p.reveal[1], locales.AccountNewPassword(), "").
-				OnChange(func() { p.nextErr = "" }).OnSubmit(a.submit)
-			focusOnce(in, &p.focus, fieldNext)
-		})
-		kit.Field(c, tk, locales.AccountConfirmPassword(), "", p.confirmErr, func() {
-			in := kit.PasswordInput(c, tk, &p.confirm, &p.reveal[2], locales.AccountConfirmPassword(), "").
-				OnChange(func() { p.confirmErr = "" }).OnSubmit(a.submit)
-			focusOnce(in, &p.focus, fieldConfirm)
+			kit.Field(tk, locales.AccountNewPassword(), hint, p.nextErr, func() {
+				p.inputs[fieldNext] = kit.PasswordInput(tk, p.next, p.reveal[fieldNext], locales.AccountNewPassword(), "").
+					OnSubmit(a.submit).OnChange(func() { p.nextErr.Set("") })
+			})
+			kit.Field(tk, locales.AccountConfirmPassword(), "", p.confirmErr, func() {
+				p.inputs[fieldConfirm] = kit.PasswordInput(tk, p.confirm, p.reveal[fieldConfirm], locales.AccountConfirmPassword(), "").
+					OnSubmit(a.submit).OnChange(func() { p.confirmErr.Set("") })
+			})
 		})
 	})
 }
 
 func (a *Account) submit() {
-	p := &a.password
-	if p.loading || p.done || !p.open {
+	p := a.password
+	if p.loading.Peek() || p.done.Peek() || !p.open.Peek() {
 		return
 	}
-	p.currentErr, p.nextErr, p.confirmErr = validate(p.current, p.next, p.confirm)
-	p.failure = nil
+	current, next := p.current.Peek(), p.next.Peek()
+	currentErr, nextErr, confirmErr := validate(current, next, p.confirm.Peek())
+	p.currentErr.Set(currentErr)
+	p.nextErr.Set(nextErr)
+	p.confirmErr.Set(confirmErr)
+	p.failure.Set(nil)
 	switch {
-	case p.currentErr != "":
-		p.focus = fieldCurrent
+	case currentErr != "":
+		p.focus(fieldCurrent)
 		return
-	case p.nextErr != "":
-		p.focus = fieldNext
+	case nextErr != "":
+		p.focus(fieldNext)
 		return
-	case p.confirmErr != "":
-		p.focus = fieldConfirm
+	case confirmErr != "":
+		p.focus(fieldConfirm)
 		return
 	}
-	p.loading = true
+	p.loading.Set(true)
 	attempt := p.attempt
-	a.s.ChangePassword(p.current, p.next, func(err error) {
+	a.s.ChangePassword(current, next, func(err error) {
 		if p.attempt != attempt {
 			return
 		}
-		p.loading = false
+		p.loading.Set(false)
 		a.changed(err)
 	})
 }
 
 func (a *Account) changed(err error) {
-	p := &a.password
+	p := a.password
 	var apiErr *api.Error
 	switch {
 	case err == nil:
-		p.done = true
+		p.done.Set(true)
 	case errors.Is(err, context.Canceled):
 	case errors.As(err, &apiErr) && apiErr.Code == errorWrongCurrent:
-		p.currentErr = l10n.ErrorText(err)
-		p.focus = fieldCurrent
-		p.selectOld = true
+		p.currentErr.Set(l10n.ErrorText(err))
+		ui.Flush()
+		p.focus(fieldCurrent)
+		if in := p.inputs[fieldCurrent]; in != nil && in.Valid() {
+			in.SetTextSelection(0, utf8.RuneCountInString(p.current.Peek()))
+		}
 	default:
-		p.failure = err
+		p.failure.Set(err)
 	}
 }
 
@@ -178,11 +229,4 @@ func validate(current, next, confirm string) (currentErr, nextErr, confirmErr st
 		confirmErr = locales.AccountErrorMismatch()
 	}
 	return
-}
-
-func focusOnce(in ui.Element, want *string, name string) {
-	if *want == name {
-		*want = ""
-		in.Focus()
-	}
 }

@@ -1,6 +1,9 @@
 package theme
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 const (
 	baseFontSize      float32 = 14
@@ -8,17 +11,39 @@ const (
 	accentHoverMix    float32 = 0.25
 	accentPressedMix  float32 = 0.5
 	surfacePressedMix float32 = 0.5
-	fontStack                 = FontBody + ", system-ui"
+	FontStack                 = FontBody + ", system-ui"
 )
 
 const BodyLineHeight float32 = 1.4
 
-func Apply(c *ui.Context) Tokens {
-	t := *c.Theme()
-	tk := Light()
-	if t.Dark {
-		tk = Dark()
+var (
+	light    = Light()
+	dark     = Dark()
+	adaptive = adapt(light, dark)
+)
+
+func Install() {
+	c := ui.Current()
+	c.SetThemes(windowTheme(*ui.LightTheme(), light), windowTheme(*ui.DarkTheme(), dark))
+	c.Root().Style(LayerText())
+}
+
+func LayerText() s.Attr {
+	return s.Of(s.LineHeight(BodyLineHeight), s.CaretColor(s.Palette.Accent))
+}
+
+func Adaptive() Tokens {
+	return adaptive
+}
+
+func Now() Tokens {
+	if ui.Current().Theme().Dark {
+		return dark
 	}
+	return light
+}
+
+func windowTheme(t ui.Theme, tk Tokens) *ui.Theme {
 	t.Background = tk.Background
 	t.Surface = tk.Surface
 	t.SurfaceHover = tk.SurfaceMuted
@@ -38,9 +63,43 @@ func Apply(c *ui.Context) Tokens {
 	t.Inverse = tk.Foreground
 	t.InverseText = tk.Background
 	t.Radius = RadiusControl
-	t.Font = fontStack
+	t.Font = FontStack
 	t.FontSize = baseFontSize
-	c.SetTheme(&t)
-	c.Root().LineHeight(BodyLineHeight)
-	return tk
+	return &t
+}
+
+func adapt(l, d Tokens) Tokens {
+	pair := s.LightDark
+	out := Tokens{
+		Background:        pair(l.Background, d.Background),
+		Surface:           pair(l.Surface, d.Surface),
+		SurfaceRaised:     pair(l.SurfaceRaised, d.SurfaceRaised),
+		SurfaceMuted:      pair(l.SurfaceMuted, d.SurfaceMuted),
+		Foreground:        pair(l.Foreground, d.Foreground),
+		TextSecondary:     pair(l.TextSecondary, d.TextSecondary),
+		TextMuted:         pair(l.TextMuted, d.TextMuted),
+		Border:            pair(l.Border, d.Border),
+		BorderSubtle:      pair(l.BorderSubtle, d.BorderSubtle),
+		BorderStrong:      pair(l.BorderStrong, d.BorderStrong),
+		Accent:            pair(l.Accent, d.Accent),
+		AccentStrong:      pair(l.AccentStrong, d.AccentStrong),
+		AccentSubtle:      pair(l.AccentSubtle, d.AccentSubtle),
+		AccentForeground:  pair(l.AccentForeground, d.AccentForeground),
+		Success:           pair(l.Success, d.Success),
+		Warning:           pair(l.Warning, d.Warning),
+		Danger:            pair(l.Danger, d.Danger),
+		Brand:             pair(l.Brand, d.Brand),
+		ControlOn:         pair(l.ControlOn, d.ControlOn),
+		ControlTrack:      pair(l.ControlTrack, d.ControlTrack),
+		ControlThumb:      pair(l.ControlThumb, d.ControlThumb),
+		ControlTrackHover: pair(l.ControlTrackHover, d.ControlTrackHover),
+		AvatarBee:         pair(l.AvatarBee, d.AvatarBee),
+		AvatarForeground:  pair(l.AvatarForeground, d.AvatarForeground),
+		Scrim:             pair(l.Scrim, d.Scrim),
+		DrawerScrim:       pair(l.DrawerScrim, d.DrawerScrim),
+	}
+	for i := range out.Avatars {
+		out.Avatars[i] = pair(l.Avatars[i], d.Avatars[i])
+	}
+	return out
 }

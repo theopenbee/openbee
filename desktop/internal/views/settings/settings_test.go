@@ -77,9 +77,9 @@ func (f *fixture) reveal(name string) {
 		r := f.rect(name)
 		switch {
 		case r.Y < paneTop:
-			f.T.Scroll(paneX, paneY, 0, -scrollStep)
+			f.T.Scroll(ui.Point{X: paneX, Y: paneY}, 0, -scrollStep)
 		case r.Y+r.H > paneBottom:
-			f.T.Scroll(paneX, paneY, 0, scrollStep)
+			f.T.Scroll(ui.Point{X: paneX, Y: paneY}, 0, scrollStep)
 		default:
 			return
 		}
@@ -196,6 +196,9 @@ func TestSettingsOpensAtSection(t *testing.T) {
 	f.settle()
 	f.wantShown(locales.EnvConfigGlobalDescription())
 	f.wantPath(route.Settings(settings.SectionEnv, ""))
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
 }
 
 func TestSettingsContentStartsUnderTheTitle(t *testing.T) {
@@ -329,7 +332,7 @@ func TestSettingsNavSwitchesSections(t *testing.T) {
 	f.click(locales.EnvConfigNavTitle())
 	f.wantShown(locales.EnvConfigGlobalDescription(), "DATABASE_URL")
 
-	f.T.ClickAt(env.X+env.W/2, env.Y+env.H/2+navStep)
+	f.T.ClickAt(ui.Point{X: env.X + env.W/2, Y: env.Y + env.H/2 + navStep})
 	f.settle()
 	f.wantShown(locales.SystemSettingsEngineSectionTitle())
 	f.wantHidden(locales.EnvConfigGlobalDescription())
@@ -345,7 +348,7 @@ func TestSettingsSectionRemountsOnSwitch(t *testing.T) {
 	f.click(locales.EnvConfigNavTitle())
 	f.wantShown(locales.EnvConfigGlobalDescription())
 	env := f.rect(locales.EnvConfigNavTitle())
-	f.T.ClickAt(env.X+env.W/2, env.Y+env.H/2+navStep)
+	f.T.ClickAt(ui.Point{X: env.X + env.W/2, Y: env.Y + env.H/2 + navStep})
 	f.settle()
 	if got := f.fieldText(field); got != "" {
 		t.Fatalf("bee codex args = %q after switching away and back, want the form reset", got)
@@ -577,7 +580,7 @@ func TestSystemLoadingShowsSkeleton(t *testing.T) {
 	f.settle()
 	f.wantPath(route.Settings(settings.SectionSystem, ""))
 	f.wantHidden(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsSave(), locales.SystemSettingsLoadError())
-	if !f.T.FramePending() {
+	if !f.T.FrameRequested() {
 		t.Fatal("the skeleton does not pulse")
 	}
 }

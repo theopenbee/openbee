@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/theopenbee/openbee/desktop/internal/api"
@@ -117,8 +118,12 @@ func fenceCode(code, language string) string {
 }
 
 type previewState struct {
-	open bool
-	name string
+	open *ui.Signal[bool]
+	name *ui.Signal[string]
+}
+
+func newPreviewState() previewState {
+	return previewState{open: ui.NewSignal(false), name: ui.NewSignal("")}
 }
 
 type previewLoad struct {
@@ -151,7 +156,8 @@ func newPreviewLoad(name string, data []byte, err error) *previewLoad {
 }
 
 func (v *View) openPreview(name string) {
-	v.preview = previewState{open: true, name: name}
+	v.preview.name.Set(name)
+	v.preview.open.Set(true)
 	if p, ok := v.previews[name]; ok && p.status != previewFailed {
 		return
 	}
@@ -160,95 +166,95 @@ func (v *View) openPreview(name string) {
 
 func (v *View) loadPreview(name string) {
 	v.previews[name] = &previewLoad{status: previewLoading}
+	v.mediaChanged()
 	gen := v.mediaGen
 	v.s.ReadMedia(name, previewLimit, func(data []byte, err error) {
 		if v.mediaGen != gen {
 			return
 		}
 		v.previews[name] = newPreviewLoad(name, data, err)
+		v.mediaChanged()
 	})
 }
 
-func (v *View) textPreview(c *ui.Context, tk theme.Tokens) {
-	p := &v.preview
-	if !p.open {
-		return
-	}
-	w, h := c.Size()
-	name := p.name
-	shown := displayName(name)
-	ui.DialogBase(c, &p.open, func(backdrop, panel ui.Element) {
-		v.viewerFrame(tk, backdrop, panel, w, h, locales.ChatPreviewFile(shown))
-		if panel.Clicked() {
-			p.open = false
-		}
-		v.viewerBar(c, tk, shown, w, locales.ChatClosePreview(), func() { p.open = false }, nil, func() {
-			v.viewerButton(c, tk, w >= theme.BreakComposer, viewerAction{
-				text:  locales.ChatDownload(),
-				icon:  "download",
-				busy:  v.downloading(name),
-				click: func() { v.downloadMedia(name) },
-			})
+func (v *View) textPreview(tk theme.Tokens) {
+	p := v.preview
+	ui.DialogBase(p.open, func(backdrop, panel ui.Element) {
+		size := ui.Current().Size()
+		name := p.name.Peek()
+		shown := displayName(name)
+		viewerFrame(tk, backdrop, panel, locales.ChatPreviewFile(shown))
+		panel.OnClick(func() { p.open.Set(false) })
+		labels := func() bool { return size.Get().Width >= theme.BreakComposer }
+		viewerBar(tk, shown, locales.ChatClosePreview(), func() { p.open.Set(false) }, func() {
+			viewerButton(tk, labels, v.downloadAction(name))
 		})
-		v.previewStage(c, tk, name, w)
+		v.previewStage(tk, name)
 	})
 }
 
-func (v *View) previewStage(c *ui.Context, tk theme.Tokens, name string, w float32) {
-	pad := viewerPad(w)
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).AlignItems(ui.Center).Padding(0, pad, lightboxBottom, pad).Children(func() {
-			box := ui.Column(c).Width(min(previewMaxWidth, w-2*pad)).MinWidth(0).Padding(previewPad).
-				Radius(theme.RadiusSurface).Border(1, tk.Border).Background(tk.Surface).Label(displayName(name))
-			theme.WithShadow(keepOpen(box), tk.ShadowFloating).Children(func() {
-				v.previewBody(c, tk, name)
+func (v *View) previewStage(tk theme.Tokens, name string) {
+	size := ui.Current().Size()
+	pad := viewerPadding()
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Align(s.Center), s.PaddingX(pad), s.PaddingBottom(lightboxBottom)).Children(func() {
+			box := ui.Column().Style(s.Width(func() float32 { return min(previewMaxWidth, size.Get().Width-2*pad()) }), s.MinWidth(0), s.Padding(previewPad), s.Radius(theme.RadiusSurface), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Surface)).Label(displayName(name))
+			theme.WithShadow(keepOpen(box), theme.Floating).Children(func() {
+				v.previewBody(tk, name)
 			})
 		})
 	})
 }
 
-func (v *View) previewBody(c *ui.Context, tk theme.Tokens, name string) {
-	p := v.previews[name]
-	if p == nil {
-		return
-	}
+func (v *View) previewLoad(name string) *previewLoad {
+	v.media.Get()
+	return v.previews[name]
+}
+
+func (v *View) previewBody(tk theme.Tokens, name string) {
 	download := func() {
-		if kit.Button(c, tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloading(name)}).Clicked() {
+		kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
 			v.downloadMedia(name)
+		})
+	}
+	ui.DynamicOn(func() *previewLoad { return v.previewLoad(name) }, func(p *previewLoad) {
+		if p == nil {
+			return
 		}
-	}
-	switch p.status {
-	case previewLoading:
-		ui.Column(c).AlignItems(ui.Center).Padding(previewWaitPad).Label(locales.ChatPreviewLoading()).Children(func() {
-			kit.Spinner(c, tk, previewSpinner)
-		})
-	case previewFailed:
-		kit.EmptyState(c, tk, previewGlyph, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
-			if kit.Button(c, tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).Clicked() {
-				v.loadPreview(name)
-			}
-		})
-	case previewTooLarge:
-		kit.EmptyState(c, tk, previewGlyph, locales.ChatPreviewTooLargeTitle(), locales.ChatPreviewTooLarge(), download)
-	case previewUnsupported:
-		kit.EmptyState(c, tk, previewGlyph, locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupported(), download)
-	default:
-		v.previewContent(c, tk, p)
-	}
+		switch p.status {
+		case previewLoading:
+			ui.Column().Style(s.Align(s.Center), s.Padding(previewWaitPad)).Label(locales.ChatPreviewLoading()).Children(func() {
+				kit.Spinner(tk, previewSpinner)
+			})
+		case previewFailed:
+			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
+				kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).OnClick(func() {
+					v.loadPreview(name)
+				})
+			})
+		case previewTooLarge:
+			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewTooLargeTitle(), locales.ChatPreviewTooLarge(), download)
+		case previewUnsupported:
+			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupported(), download)
+		default:
+			v.previewContent(tk, p)
+		}
+	})
 }
 
-func (v *View) previewContent(c *ui.Context, tk theme.Tokens, p *previewLoad) {
+func (v *View) previewContent(tk theme.Tokens, p *previewLoad) {
 	switch {
 	case strings.TrimSpace(p.text) == "":
-		ui.Text(c, locales.ChatPreviewEmpty()).TextColor(tk.TextSecondary)
+		ui.Text(locales.ChatPreviewEmpty()).Style(s.TextColor(tk.TextSecondary))
 	case p.markdown != "":
-		ui.Column(c).MinWidth(0).TextColor(tk.Foreground).FontSize(bodySize).LineHeight(bodyLineHeight).Children(func() {
-			markdown.View(c, p.markdown, v.md)
+		ui.Column().Style(s.MinWidth(0), s.TextColor(tk.Foreground), s.FontSize(bodySize), s.LineHeight(bodyLineHeight)).Children(func() {
+			ui.DynamicOn(v.md.Get, func(md *markdownSet) {
+				markdown.View(p.markdown, md.full)
+			})
 		})
 	default:
-		ui.Column(c).MinWidth(0).Selectable().Children(func() {
-			ui.Text(c, p.text).Font(theme.FontMono).FontSize(bodySize * codeSizeEm).LineHeight(codeLineHeight).
-				TextColor(tk.Foreground).FontFeatures(noLigatures...)
+		ui.Column().Style(s.MinWidth(0)).Selectable().Children(func() {
+			ui.Text(p.text).Style(s.Font(theme.FontMono), s.FontSize(bodySize*codeSizeEm), s.LineHeight(codeLineHeight), s.TextColor(tk.Foreground), s.FontFeatures(noLigatures))
 		})
 	}
 }

@@ -9,6 +9,7 @@ import (
 )
 
 func (s *Store) SaveSystemConfigs(changes map[string]string, done func(error)) {
+	s.touch()
 	if done == nil {
 		done = func(error) {}
 	}

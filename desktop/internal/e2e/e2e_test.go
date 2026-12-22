@@ -160,11 +160,11 @@ func TestLiveBeeHandoff(t *testing.T) {
 	})
 	f.shot("handoff-card")
 
-	f.T.SetSize(narrowW, windowH)
+	f.T.Resize(narrowW, windowH)
 	f.Motion()
 	f.reveal(title, narrowChat)
 	f.click(title)
-	f.T.SetSize(windowW, windowH)
+	f.T.Resize(windowW, windowH)
 	f.Motion()
 	if got := f.path(); got != route.Chat(w.ID) {
 		t.Fatalf("path after clicking the handoff card = %q, want %q", got, route.Chat(w.ID))
@@ -327,7 +327,7 @@ func (f *flow) openSystem() {
 	}
 	if !f.shows(locales.SystemSettingsEngineSectionTitle()) {
 		plugins := f.rect(locales.PluginsTitle())
-		f.T.ClickAt(plugins.X+plugins.W/2, plugins.Y+plugins.H/2-navStep)
+		f.T.ClickAt(ui.Point{X: plugins.X + plugins.W/2, Y: plugins.Y + plugins.H/2 - navStep})
 		f.Motion()
 	}
 	f.await("the system settings form", quickWait, func() bool {

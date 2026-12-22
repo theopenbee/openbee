@@ -14,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
@@ -60,14 +61,14 @@ type App struct {
 	chats    map[string]*mygo.Window
 	postMu   sync.Mutex
 	queued   []func()
-	pending  string
+	pending  *ui.Signal[string]
 	quitting bool
 	badge    string
 	badgePNG []byte
 }
 
 func New() *App {
-	a := &App{debug: slices.ContainsFunc(os.Args[1:], isDebugFlag), chats: map[string]*mygo.Window{}}
+	a := &App{debug: slices.ContainsFunc(os.Args[1:], isDebugFlag), chats: map[string]*mygo.Window{}, pending: ui.NewSignal("")}
 	a.notifier = NewNotifier(a.window, a.focused, a.open, a.showUnread)
 	return a
 }
@@ -147,7 +148,11 @@ func (a *App) start() {
 	}
 	if a.updates {
 		opts.Updater = appUpdater{}
-		updater.OnChange(func() { a.post(func() {}) })
+		updater.OnChange(func() {
+			if a.st != nil {
+				a.st.Post(func() {})
+			}
+		})
 	}
 	a.server = a.localServer()
 	if a.server != nil {
@@ -384,14 +389,25 @@ func (a *App) overlayIcon(unread int) []byte {
 	return a.badgePNG
 }
 
-func (a *App) view(c *ui.Context) {
-	if a.pending != "" && a.st.Phase != store.PhaseBoot {
-		if a.st.Phase == store.PhaseReady {
-			a.root.OpenConversation(a.pending)
+type pendingOpen struct {
+	cid   string
+	phase store.Phase
+}
+
+func (a *App) view() {
+	ui.Watch(func() pendingOpen {
+		a.st.Track()
+		return pendingOpen{cid: a.pending.Get(), phase: a.st.Phase}
+	}, func(p, _ pendingOpen) {
+		if p.cid == "" || p.phase == store.PhaseBoot {
+			return
 		}
-		a.pending = ""
-	}
-	a.root.View(c)
+		if p.phase == store.PhaseReady {
+			a.root.OpenConversation(p.cid)
+		}
+		a.pending.Set("")
+	})
+	a.root.View()
 }
 
 func (a *App) show() {
@@ -414,10 +430,7 @@ func (a *App) open(cid string) {
 	if cid == "" {
 		return
 	}
-	a.pending = cid
-	if w := a.win.Load(); w != nil {
-		w.Invalidate()
-	}
+	a.post(func() { a.pending.Set(cid) })
 }
 
 func (a *App) act(fn func()) {
@@ -514,7 +527,7 @@ func background(source mygo.ThemeSource) string {
 	return dark
 }
 
-func cssColor(c ui.Color) string {
+func cssColor(c style.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 }
 

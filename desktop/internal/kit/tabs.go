@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -17,16 +18,16 @@ const (
 
 type TabItem struct{ Text, Count string }
 
-func Tabs(c *ui.Context, tk theme.Tokens, selected *int, label string, items []string) ui.Element {
-	return tabs(c, tk, selected, label, plainTabs(items), tabMinWidth, tabPaddingX)
+func Tabs(tk theme.Tokens, selected *ui.Signal[int], label string, items []string) ui.Element {
+	return tabs(tk, selected, label, plainTabs(items), tabMinWidth, tabPaddingX)
 }
 
-func CompactTabs(c *ui.Context, tk theme.Tokens, selected *int, label string, items []string) ui.Element {
-	return tabs(c, tk, selected, label, plainTabs(items), 0, compactTabPaddingX)
+func CompactTabs(tk theme.Tokens, selected *ui.Signal[int], label string, items []string) ui.Element {
+	return tabs(tk, selected, label, plainTabs(items), 0, compactTabPaddingX)
 }
 
-func CountedTabs(c *ui.Context, tk theme.Tokens, selected *int, label string, items []TabItem) ui.Element {
-	return tabs(c, tk, selected, label, items, tabMinWidth, tabPaddingX)
+func CountedTabs(tk theme.Tokens, selected *ui.Signal[int], label string, items []TabItem) ui.Element {
+	return tabs(tk, selected, label, items, tabMinWidth, tabPaddingX)
 }
 
 func plainTabs(items []string) []TabItem {
@@ -37,41 +38,37 @@ func plainTabs(items []string) []TabItem {
 	return out
 }
 
-func tabs(c *ui.Context, tk theme.Tokens, selected *int, label string, items []TabItem, minWidth, padX float32) ui.Element {
-	parts := ui.TabsBase(c, selected, len(items))
+func tabs(tk theme.Tokens, selected *ui.Signal[int], label string, items []TabItem, minWidth, padX float32) ui.Element {
+	parts := ui.TabsBase(selected)
 	radius := theme.Concentric(theme.RadiusControl, tabRadiusTrim)
-	list := parts.List.Label(label).AlignSelf(ui.Start).AlignItems(ui.Stretch).Padding(tabsPadding).Gap(tabsGap).
-		Radius(theme.RadiusControl).Background(tk.SurfaceMuted).Border(1, tk.Border)
-	var chosen ui.Element
+	list := parts.List.Label(label).Style(
+		s.AlignSelf(s.Start), s.Align(s.Stretch), s.Padding(tabsPadding), s.Gap(tabsGap),
+		s.Radius(theme.RadiusControl), s.Background(tk.SurfaceMuted), s.BorderWidth(1), s.BorderColor(tk.Border),
+	)
 	list.Children(func() {
+		thumb := ui.Box().Style(
+			s.Position(s.Absolute), s.Radius(radius), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
+			theme.Resting.Constant(), thumbSlide,
+		)
+		tabs := make([]ui.Element, len(items))
 		for i, item := range items {
-			on := i == *selected
-			tab := parts.Tab(i).MinWidth(minWidth).MinHeight(theme.ControlSM).PaddingX(padX).
-				Justify(ui.Center).Radius(radius).FontSize(bodyFontSize).FontWeight(mediumWeight)
-			if on {
-				chosen = tab
-			}
-			fg := tk.TextMuted
-			switch {
-			case on:
-				fg = tk.AccentStrong
-			case tab.Hovered() || tab.Pressed():
-				fg = tk.Foreground
-			}
-			tab.TextColor(tab.AnimateColor("fg", fg, fast))
+			tab := parts.Tab().Style(
+				s.MinWidth(minWidth), s.MinHeight(theme.ControlSM), s.PaddingX(padX), s.Justify(s.Center), s.Radius(radius),
+				s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
+				s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), s.Checked(s.TextColor(tk.AccentStrong)),
+				fastColors,
+			)
+			tabs[i] = tab
 			tab.Children(func() {
-				ui.Row(c).Gap(tabCountGap).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, item.Text).SingleLine()
+				ui.Row().Style(s.Gap(tabCountGap), s.Align(s.Center)).Children(func() {
+					ui.Text(item.Text).Style(s.SingleLine(true))
 					if item.Count != "" {
-						ui.Text(c, item.Count).FontSize(smallFontSize).FontFeatures("tnum").
-							TextColor(tk.TextSecondary).SingleLine()
+						ui.Text(item.Count).Style(s.FontSize(smallFontSize), s.FontFeatures("tnum"), s.TextColor(tk.TextSecondary), s.SingleLine(true))
 					}
 				})
 			})
 		}
+		placeThumb(thumb, tabs, selected, tabsPadding, tabsGap)
 	})
-	if len(items) == 0 {
-		return list
-	}
-	return paintSelection(c, list, chosen, radius, paintRegularThumb(tk))
+	return list
 }

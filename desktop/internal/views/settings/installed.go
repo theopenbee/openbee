@@ -1,14 +1,17 @@
 package settings
 
 import (
+	"slices"
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -36,7 +39,7 @@ const (
 	menuItemInset   = 6
 	menuSeparatorY  = 4
 	menuDangerTint  = 0.08
-	menuDisabled    = 0.5
+	menuDisabled    = 0.25
 	skeletonRows    = 4
 	skeletonColumns = 3
 	skeletonColumnW = 80
@@ -51,116 +54,146 @@ const (
 	groupPadBottom  = 8
 )
 
-type installedState struct {
-	remove uninstallState
+type installedLoad struct {
+	loadState
+	empty bool
 }
 
-type installedKey struct{}
+func (d *Page) installedTab(tk theme.Tokens) {
+	p := d.s.Plugins()
+	r := p.List
+	d.ensure(p.Catalog.Ensure)
+	remove := newUninstallState()
+	load := ui.NewMemo(store.Get(d.s, func() installedLoad {
+		if r.Err != nil {
+			return installedLoad{loadState: loadState{failed: true, err: l10n.ErrorText(r.Err)}}
+		}
+		return installedLoad{loadState: loadState{loaded: r.Loaded}, empty: len(r.Data) == 0}
+	}))
+	ui.Column().Style(s.MinWidth(0)).Children(func() {
+		ui.DynamicOn(load.Get, func(l installedLoad) {
+			switch {
+			case l.failed:
+				kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsInstalledError(), Body: l.err,
+					ActionLabel: locales.CommonRetry(), ActionLoading: loading(d.s, r), OnAction: r.Invalidate})
+			case !l.loaded:
+				installedSkeleton(tk)
+			case l.empty:
+				insetCard(tk).Children(func() {
+					kit.EmptyState(tk, "puzzle", locales.PluginsEmptyInstalledTitle(), locales.PluginsEmptyInstalledDescription(), func() {
+						kit.Button(tk, locales.PluginsEmptyInstalledAction, kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD}).
+							OnClick(func() { d.pluginsTab.Set(tabMarket) })
+					})
+				})
+			default:
+				d.installedPanel(tk, remove)
+			}
+		})
+		d.uninstallDialog(tk, remove)
+	})
+}
 
-type menuKey struct{}
-
-func (d *Page) installedTab(c *ui.Context, tk theme.Tokens) {
-	r := d.s.Plugins().List
-	d.s.Plugins().Catalog.Ensure()
-	root := ui.Column(c).MinWidth(0)
-	st := ui.Local(root, installedKey{}, func() installedState { return installedState{} })
-	root.Children(func() {
-		switch {
-		case r.Err != nil:
-			kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.PluginsInstalledError(), Body: l10n.ErrorText(r.Err),
-				ActionLabel: locales.CommonRetry(), ActionLoading: r.Loading, OnAction: r.Invalidate})
-		case !r.Loaded:
-			installedSkeleton(c, tk)
-		case len(r.Data) == 0:
-			insetCard(c, tk).Children(func() {
-				kit.EmptyState(c, tk, "puzzle", locales.PluginsEmptyInstalledTitle(), locales.PluginsEmptyInstalledDescription(), func() {
-					kit.Button(c, tk, locales.PluginsEmptyInstalledAction(), kit.ButtonOpts{Variant: kit.Primary, Size: kit.SizeMD}).
-						OnClick(func() { d.pluginsTab = tabMarket })
+func (d *Page) installedPanel(tk theme.Tokens, remove *uninstallState) {
+	p := d.s.Plugins()
+	list := ui.NewMemoFunc(store.Get(d.s, func() []api.PluginStatus { return p.List.Data }), sameDeep)
+	groups := func() []model.TypeGroup[api.PluginStatus] {
+		return model.GroupByType(list.Get(), func(p api.PluginStatus) string { return p.Type })
+	}
+	types := ui.NewMemoFunc(func() []string {
+		var out []string
+		for _, g := range groups() {
+			out = append(out, g.Type)
+		}
+		return out
+	}, slices.Equal)
+	wide := ui.NewMemo(func() bool { return d.contentWidth() >= container3XL })
+	summary := func() string {
+		l := list.Get()
+		return locales.PluginsInstalledSummary(len(l), strconv.Itoa(model.CountActive(l)))
+	}
+	insetCard(tk).Style(s.Overflow(s.Clip), s.Padding(0, 0, tableBottom, 0)).Children(func() {
+		ui.Row().Style(s.MinWidth(0), s.Align(s.Start), s.Justify(s.SpaceBetween), s.Gap(tableHeadGap), s.Padding(tableHeadTop, tablePadX, tableHeadBottom, tablePadX)).Children(func() {
+			heading(locales.PluginsInstalledTitle).Style(s.SingleLine(true), s.MinWidth(0))
+			ui.Text(summary).Style(s.FontSize(metaSize), s.FontFeatures("tnum"), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.NoShrink(true))
+		})
+		ui.DynamicOn(wide.Get, func(wide bool) {
+			if wide {
+				tableColumns(tk)
+			}
+			ui.For(types, func(t string) string { return t }, func(t string) {
+				items := func() []api.PluginStatus {
+					for _, g := range groups() {
+						if g.Type == t {
+							return g.Items
+						}
+					}
+					return nil
+				}
+				ui.Text(store.Get(d.s, func() string { return typeName(t, p.Catalog.Data.Categories) })).Style(s.FontSize(textSize), s.FontWeight(s.Weight(mediumWeight)), s.Padding(groupPadTop, tablePadX, groupPadBottom, tablePadX)).
+					Role(ui.RoleHeading).Level(3)
+				ui.For(items, func(plugin api.PluginStatus) string { return plugin.ID }, func(plugin api.PluginStatus) {
+					d.installedRow(tk, remove, plugin, wide)
 				})
 			})
-		default:
-			d.installedPanel(c, tk, st, r.Data)
-		}
-		d.uninstallDialog(c, tk, &st.remove)
-	})
-}
-
-func (d *Page) installedPanel(c *ui.Context, tk theme.Tokens, st *installedState, list []api.PluginStatus) {
-	categories := d.s.Plugins().Catalog.Data.Categories
-	wide := d.contentWidth() >= container3XL
-	insetCard(c, tk).Clip().Padding(0, 0, tableBottom, 0).Children(func() {
-		ui.Row(c).MinWidth(0).AlignItems(ui.Start).Justify(ui.SpaceBetween).Gap(tableHeadGap).
-			Padding(tableHeadTop, tablePadX, tableHeadBottom, tablePadX).Children(func() {
-			heading(c, locales.PluginsInstalledTitle()).SingleLine().MinWidth(0)
-			ui.Text(c, locales.PluginsInstalledSummary(len(list), strconv.Itoa(model.CountActive(list)))).FontSize(metaSize).FontFeatures("tnum").
-				TextColor(tk.TextSecondary).SingleLine().Shrink(0)
 		})
-		if wide {
-			tableColumns(c, tk)
-		}
-		for _, group := range model.GroupByType(list, func(p api.PluginStatus) string { return p.Type }) {
-			ui.Text(c, typeName(group.Type, categories)).Key("type-"+group.Type).FontSize(textSize).FontWeight(mediumWeight).
-				Role(ui.RoleHeading).Level(3).Padding(groupPadTop, tablePadX, groupPadBottom, tablePadX)
-			for _, plugin := range group.Items {
-				d.installedRow(c, tk, st, plugin, wide)
-			}
-		}
 	})
 }
 
-func tableColumns(c *ui.Context, tk theme.Tokens) {
-	ui.Row(c).MinWidth(0).Gap(tableGap).Padding(0, tablePadX, tableColumnsPad, tablePadX).TextColor(tk.TextSecondary).Children(func() {
-		column := func(text string, width float32) {
-			cell := ui.Text(c, text).FontSize(metaSize).SingleLine().MinWidth(0)
+func tableColumns(tk theme.Tokens) {
+	ui.Row().Style(s.MinWidth(0), s.Gap(tableGap), s.Padding(0, tablePadX, tableColumnsPad, tablePadX), s.TextColor(tk.TextSecondary)).Children(func() {
+		column := func(text func() string, width float32) {
+			cell := ui.Text(text).Style(s.FontSize(metaSize), s.SingleLine(true), s.MinWidth(0))
 			if width > 0 {
-				cell.Width(width).Shrink(0)
+				cell.Style(s.Width(width), s.NoShrink(true))
 			} else {
-				cell.Grow(1).Basis(0)
+				cell.Style(s.Grow(1), s.Basis(0))
 			}
 		}
-		column(locales.PluginsColumnsPlugin(), 0)
-		column(locales.PluginsColumnsStatus(), statusColumn)
-		ui.Box(c).Width(actionsColumn).Shrink(0)
+		column(locales.PluginsColumnsPlugin, 0)
+		column(locales.PluginsColumnsStatus, statusColumn)
+		ui.Box().Style(s.Width(actionsColumn), s.NoShrink(true))
 	})
 }
 
-func (d *Page) installedRow(c *ui.Context, tk theme.Tokens, st *installedState, plugin api.PluginStatus, wide bool) {
+func (d *Page) installedRow(tk theme.Tokens, remove *uninstallState, plugin api.PluginStatus, wide bool) {
 	p := d.s.Plugins()
 	name := displayName(plugin.Name, plugin.ID)
-	busy := p.Uninstalling(plugin.ID)
+	busy := store.Get(d.s, func() bool { return p.Uninstalling(plugin.ID) })
 	var row ui.Element
 	if wide {
-		row = ui.Row(c).AlignItems(ui.Center).Gap(tableGap)
+		row = ui.Row().Style(s.Align(s.Center), s.Gap(tableGap))
 	} else {
-		row = ui.Column(c).Gap(tableRowGap)
+		row = ui.Column().Style(s.Gap(tableRowGap))
 	}
-	row.Key(plugin.ID).MinWidth(0).Padding(tableRowPadY, tablePadX).BorderWidth(cardBorder, 0, 0, 0).BorderColor(tk.BorderSubtle)
-	row.Children(func() {
+	row.Style(s.MinWidth(0), s.Padding(tableRowPadY, tablePadX), s.BorderColor(tk.BorderSubtle), s.BorderWidth(cardBorder, 0, 0, 0)).Children(func() {
 		if wide {
-			d.pluginLink(c, tk, plugin, name).Grow(1).Basis(0)
-			stateCell(c, tk, plugin, busy).Width(statusColumn).Shrink(0)
-			d.rowActions(c, tk, st, plugin, name, busy).Width(actionsColumn).Shrink(0)
+			d.pluginLink(tk, plugin, name).Style(s.Grow(1), s.Basis(0))
+			stateCell(tk, plugin, busy).Style(s.Width(statusColumn), s.NoShrink(true))
+			d.rowActions(tk, remove, plugin, name, busy).Style(s.Width(actionsColumn), s.NoShrink(true))
 			return
 		}
-		ui.Row(c).MinWidth(0).AlignItems(ui.Center).Gap(tableGap).Children(func() {
-			d.pluginLink(c, tk, plugin, name).Grow(1)
-			d.rowActions(c, tk, st, plugin, name, busy).Shrink(0)
+		ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(tableGap)).Children(func() {
+			d.pluginLink(tk, plugin, name).Style(s.Grow(1))
+			d.rowActions(tk, remove, plugin, name, busy).Style(s.NoShrink(true))
 		})
-		stateCell(c, tk, plugin, busy)
+		stateCell(tk, plugin, busy)
 	})
 }
 
-func (d *Page) pluginLink(c *ui.Context, tk theme.Tokens, plugin api.PluginStatus, name string) ui.Element {
-	b := ui.ButtonBase(c).Label(name).MinWidth(0).AlignItems(ui.Center).Justify(ui.Start).Gap(nameGap)
-	fg := tk.Foreground
-	if b.Hovered() || b.Pressed() {
-		fg = tk.AccentStrong
-	}
-	return b.OnClick(func() { d.Open(SectionPlugins, plugin.ID) }).Children(func() {
-		kit.PluginAvatar(c, tk, name, model.PluginIcon(plugin, d.s.Plugins().Catalog.Data.Plugins), kit.AvatarMD)
-		ui.Column(c).MinWidth(0).Shrink(1).Children(func() {
-			ui.Text(c, name).FontSize(textSize).FontWeight(mediumWeight).TextColor(b.AnimateColor("fg", fg, navFade)).SingleLine().MinWidth(0)
-			ui.Text(c, plugin.ID).Font(theme.FontMono).FontSize(metaSize).TextColor(tk.TextSecondary).SingleLine().MinWidth(0)
+func (d *Page) pluginLink(tk theme.Tokens, plugin api.PluginStatus, name string) ui.Element {
+	icon := store.Get(d.s, func() string { return model.PluginIcon(plugin, d.s.Plugins().Catalog.Data.Plugins) })
+	return ui.ButtonBase().Label(name).Group().Style(s.MinWidth(0), s.Align(s.Center), s.Justify(s.Start), s.Gap(nameGap)).
+		OnClick(func() { d.Open(SectionPlugins, plugin.ID) }).Children(func() {
+		ui.DynamicOn(icon, func(icon string) {
+			kit.PluginAvatar(tk, name, icon, kit.AvatarMD)
+		})
+		ui.Column().Style(s.MinWidth(0), s.Shrink(1)).Children(func() {
+			ui.Text(name).Style(
+				s.FontSize(textSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.Foreground),
+				s.GroupHover(s.TextColor(tk.AccentStrong)), s.GroupPressed(s.TextColor(tk.AccentStrong)), navColors,
+				s.SingleLine(true), s.MinWidth(0),
+			)
+			ui.Text(plugin.ID).Style(s.Font(theme.FontMono), s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.MinWidth(0))
 		})
 	})
 }
@@ -169,107 +202,107 @@ func showsError(plugin api.PluginStatus) bool {
 	return plugin.Error != "" && (plugin.State == "failed" || plugin.State == "retrying")
 }
 
-func stateCell(c *ui.Context, tk theme.Tokens, plugin api.PluginStatus, uninstalling bool) ui.Element {
-	return ui.Column(c).MinWidth(0).Gap(errorGap).AlignItems(ui.Start).Children(func() {
-		stateBadge(c, tk, plugin.State, uninstalling)
+func stateCell(tk theme.Tokens, plugin api.PluginStatus, uninstalling func() bool) ui.Element {
+	return ui.Column().Style(s.MinWidth(0), s.Gap(errorGap), s.Align(s.Start)).Children(func() {
+		stateBadge(tk, func() string { return plugin.State }, uninstalling)
 		if showsError(plugin) {
-			text := ui.Text(c, plugin.Error).FontSize(metaSize).TextColor(tk.Danger).SingleLine().MinWidth(0).MaxWidthPercent(100)
-			kit.Tooltip(c, tk, text, plugin.Error)
+			text := ui.Text(plugin.Error).Style(s.FontSize(metaSize), s.TextColor(tk.Danger), s.SingleLine(true), s.MinWidth(0), s.MaxWidth(s.Percent(100)))
+			kit.Tooltip(tk, text, plugin.Error)
 		}
 	})
 }
 
-func (d *Page) rowActions(c *ui.Context, tk theme.Tokens, st *installedState, plugin api.PluginStatus, name string, busy bool) ui.Element {
+func (d *Page) rowActions(tk theme.Tokens, remove *uninstallState, plugin api.PluginStatus, name string, busy func() bool) ui.Element {
 	p := d.s.Plugins()
-	acting := p.Acting() || p.Pending[plugin.ID]
-	return ui.Row(c).AlignItems(ui.Center).Justify(ui.End).Gap(actionsGap).Children(func() {
-		enabled := p.Enabled(plugin)
-		locked := busy || acting || (!plugin.Enabled && plugin.State == stateNoConfig)
-		kit.Switch(c, tk, &enabled, locales.PluginsActionToggle(name), locked).
-			OnChange(func() { p.Toggle(plugin.ID, enabled, nil) })
-		if d.contentWidth() >= containerLG {
-			kit.Button(c, tk, locales.PluginsActionConfigure(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Disabled: busy}).
+	acting := store.Get(d.s, func() bool { return p.Acting() || p.Pending[plugin.ID] })
+	enabled := ui.NewSignal(false)
+	ui.Watch(store.Get(d.s, func() bool { return p.Enabled(plugin) }), func(on, _ bool) { enabled.Set(on) })
+	locked := func() bool { return busy() || acting() || (!plugin.Enabled && plugin.State == stateNoConfig) }
+	return ui.Row().Style(s.Align(s.Center), s.Justify(s.End), s.Gap(actionsGap)).Children(func() {
+		kit.Switch(tk, enabled, locales.PluginsActionToggle(name), locked).
+			OnChange(func() { p.Toggle(plugin.ID, enabled.Peek(), nil) })
+		ui.Show(func() bool { return d.contentWidth() >= containerLG }, func() {
+			kit.Button(tk, locales.PluginsActionConfigure, kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Disabled: busy}).
 				OnClick(func() { d.Open(SectionPlugins, plugin.ID) })
-		}
-		d.rowMenu(c, tk, st, plugin, name, busy, acting)
+		})
+		d.rowMenu(tk, remove, plugin, name, busy, acting)
 	})
 }
 
-func (d *Page) rowMenu(c *ui.Context, tk theme.Tokens, st *installedState, plugin api.PluginStatus, name string, busy, acting bool) {
-	b := ui.ButtonBase(c).Label(locales.PluginsActionMoreFor(name)).Role(ui.RoleMenuButton).Disabled(busy).
-		Size(theme.ControlSM, theme.ControlSM).Shrink(0).Center().Radius(theme.RadiusControl)
-	open := ui.Local(b, menuKey{}, func() bool { return false })
-	if busy {
-		*open = false
-	}
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextSecondary
-	switch {
-	case busy:
-		fg = tk.TextMuted
-	case b.Hovered() || b.Pressed():
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	case *open:
-		bg = tk.SurfaceMuted
-	}
-	b.Expanded(*open).Background(b.AnimateColor("bg", bg, navFade)).TextColor(b.AnimateColor("fg", fg, navFade)).
-		OnClick(func() { *open = !*open }).Children(func() {
-		ui.Icon(c, icons.Get("ellipsis")).Size(rowMenuGlyph, rowMenuGlyph)
+func (d *Page) rowMenu(tk theme.Tokens, remove *uninstallState, plugin api.PluginStatus, name string, busy, acting func() bool) {
+	open := ui.NewSignal(false)
+	ui.Watch(busy, func(b, _ bool) {
+		if b {
+			open.Set(false)
+		}
+	})
+	hover := s.Of(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground))
+	b := ui.ButtonBase().Label(locales.PluginsActionMoreFor(name)).Role(ui.RoleMenuButton).Disabled(busy).Style(
+		s.Width(theme.ControlSM), s.Height(theme.ControlSM), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		s.Radius(theme.RadiusControl), s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary),
+		s.When(open, s.Background(tk.SurfaceMuted)), s.Hover(hover), s.Pressed(hover),
+		s.Disabled(s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextMuted)), navColors,
+	)
+	b.Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+		ui.Icon(icons.Get("ellipsis")).Style(s.Width(rowMenuGlyph), s.Height(rowMenuGlyph))
 	})
 	p := d.s.Plugins()
-	kit.Popover(c, tk, b, open, rowMenuWidth, func() {
-		ui.Column(c).FocusGroup(ui.Vertical).Role(ui.RoleMenu).Children(func() {
-			menuItem(c, tk, "rotate-cw", locales.PluginsActionRestart(), false, !plugin.Enabled || acting, func() {
-				*open = false
+	kit.Popover(tk, b, open, rowMenuWidth, func() {
+		ui.Column().FocusGroup(ui.Vertical).Role(ui.RoleMenu).Children(func() {
+			restartLocked := func() bool { return !plugin.Enabled || acting() }
+			menuItem(tk, "rotate-cw", locales.PluginsActionRestart(), false, restartLocked, func() {
+				open.Set(false)
 				p.Restart(plugin.ID, nil)
 			})
-			ui.Box(c).Height(cardBorder).Margin(menuSeparatorY, -menuSeparatorY).Background(tk.BorderSubtle)
-			menuItem(c, tk, "trash-2", locales.PluginsActionUninstall(), true, false, func() {
-				*open = false
-				st.remove.show(plugin.ID, name, plugin.Type)
+			ui.Box().Style(s.Height(cardBorder), s.Margin(menuSeparatorY, -menuSeparatorY), s.Background(tk.BorderSubtle))
+			menuItem(tk, "trash-2", locales.PluginsActionUninstall(), true, nil, func() {
+				open.Set(false)
+				remove.show(plugin.ID, name, plugin.Type)
 			})
 		})
 	})
 }
 
-func menuItem(c *ui.Context, tk theme.Tokens, icon, text string, danger, disabled bool, onClick func()) {
-	item := ui.ButtonBase(c).Label(text).Role(ui.RoleMenuItem).Disabled(disabled).MinHeight(menuItemHeight).PaddingX(menuItemPadX).
-		Gap(menuItemGap).AlignItems(ui.Center).Justify(ui.Start).Radius(theme.Concentric(theme.RadiusPanel, menuItemInset)).FontSize(textSize)
+func menuItem(tk theme.Tokens, icon, text string, danger bool, disabled func() bool, onClick func()) {
 	fg, glyph, tint := tk.Foreground, tk.TextSecondary, tk.SurfaceMuted
 	if danger {
 		fg, glyph, tint = tk.Danger, tk.Danger, tk.SurfaceRaised.Mix(tk.Danger, menuDangerTint)
 	}
-	bg := tint.Alpha(0)
-	if !disabled && (item.Hovered() || item.Pressed() || item.FocusVisible()) {
-		bg = tint
+	lit := s.Background(tint)
+	item := ui.ButtonBase().Label(text).Role(ui.RoleMenuItem).Style(
+		s.MinHeight(menuItemHeight), s.PaddingX(menuItemPadX), s.Gap(menuItemGap), s.Align(s.Center), s.Justify(s.Start),
+		s.Radius(theme.Concentric(theme.RadiusPanel, menuItemInset)), s.FontSize(textSize), s.TextColor(fg),
+		s.Background(tint.Alpha(0)), s.Hover(lit), s.Pressed(lit), s.FocusVisible(lit),
+		s.Disabled(s.Background(tint.Alpha(0)), s.Opacity(menuDisabled)), navColors,
+	)
+	if disabled != nil {
+		item.Disabled(disabled)
 	}
-	if disabled {
-		item.Opacity(menuDisabled)
-	}
-	item.Background(item.AnimateColor("bg", bg, navFade)).TextColor(fg).FocusRing(false).OnClick(onClick).Children(func() {
-		ui.Icon(c, icons.Get(icon)).Size(rowMenuGlyph, rowMenuGlyph).Shrink(0).TextColor(glyph)
-		ui.Text(c, text).SingleLine()
+	item.FocusRing(false).OnClick(onClick).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(s.Width(rowMenuGlyph), s.Height(rowMenuGlyph), s.NoShrink(true), s.TextColor(glyph))
+		ui.Text(text).Style(s.SingleLine(true))
 	})
 }
 
-func installedSkeleton(c *ui.Context, tk theme.Tokens) {
-	insetCard(c, tk).Clip().Children(func() {
-		ui.Row(c).Gap(skeletonGapX).Padding(tableRowPadY, tablePadX).BorderWidth(0, 0, cardBorder, 0).BorderColor(tk.BorderSubtle).Children(func() {
-			for i := range skeletonColumns {
-				kit.SkeletonBar(c, tk, skeletonColumnW, skeletonColumnH).Key(i)
+func installedSkeleton(tk theme.Tokens) {
+	insetCard(tk).Style(s.Overflow(s.Clip)).Children(func() {
+		ui.Row().Style(s.Gap(skeletonGapX), s.Padding(tableRowPadY, tablePadX), s.BorderColor(tk.BorderSubtle), s.BorderWidth(0, 0, cardBorder, 0)).Children(func() {
+			for range skeletonColumns {
+				kit.SkeletonBar(tk, skeletonColumnW, skeletonColumnH)
 			}
 		})
 		for i := range skeletonRows {
-			row := ui.Row(c).Key(i).AlignItems(ui.Center).Gap(skeletonGapX).Padding(tableRowPadY, tablePadX)
+			row := ui.Row().Style(s.Align(s.Center), s.Gap(skeletonGapX), s.Padding(tableRowPadY, tablePadX))
 			if i > 0 {
-				row.BorderWidth(cardBorder, 0, 0, 0).BorderColor(tk.BorderSubtle)
+				row.Style(s.BorderColor(tk.BorderSubtle), s.BorderWidth(cardBorder, 0, 0, 0))
 			}
 			row.Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(skeletonFaceGap).Children(func() {
-					kit.SkeletonCircle(c, tk, skeletonFace)
-					kit.SkeletonBar(c, tk, skeletonNameW, skeletonCellH)
+				ui.Row().Style(s.Align(s.Center), s.Gap(skeletonFaceGap)).Children(func() {
+					kit.SkeletonCircle(tk, skeletonFace)
+					kit.SkeletonBar(tk, skeletonNameW, skeletonCellH)
 				})
-				for j := range skeletonColumns - 1 {
-					kit.SkeletonBar(c, tk, skeletonCellW, skeletonCellH).Key(j)
+				for range skeletonColumns - 1 {
+					kit.SkeletonBar(tk, skeletonCellW, skeletonCellH)
 				}
 			})
 		}

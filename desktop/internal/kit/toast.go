@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -39,11 +40,14 @@ const (
 	toastExitScale    = 0.97
 )
 
-var toastMotion = ui.ElementTransition{
-	Animation: &morph,
-	Enter:     &ui.Motion{Y: toastEnterRise, Scale: toastEnterScale},
-	Exit:      &ui.Motion{Y: toastExitDrop, Scale: toastExitScale},
-}
+var (
+	toastMotion = s.Of(
+		s.Enter(s.Opacity(0), s.Y(toastEnterRise), s.Scale(toastEnterScale)),
+		s.Exit(s.Opacity(0), s.Y(toastExitDrop), s.Scale(toastExitScale)),
+		ui.Animate(&ui.Transition{Animation: morph, Opacity: true, Pose: true, Position: true, Size: true, Colors: true, Shadow: true}),
+	)
+	toneKinds = map[string]Tone{"info": ToneInfo, "success": ToneSuccess, "warning": ToneWarning, "error": ToneDanger}
+)
 
 func (t Tone) kind() string {
 	switch t {
@@ -71,43 +75,56 @@ func (t Tone) toastIcon() string {
 	return "info"
 }
 
-func ShowToasts(c *ui.Context, tk theme.Tokens, queue *[]Toast) {
-	for _, t := range *queue {
-		c.AddToast(ui.Toast{Title: t.Title, Description: t.Description, Type: t.Tone.kind(), Timeout: ToastTimeout, Data: t.Tone})
-	}
-	*queue = nil
-	w, _ := c.Size()
-	width := min(toastWidth, w-2*toastEdge)
-	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Padding(toastEdge).AlignItems(ui.End).Gap(toastStackGap)
-		for _, t := range toasts {
-			toastCard(c, tk, t, width)
+func ShowToasts(tk theme.Tokens, track func(), queue *[]Toast) {
+	ShowToastsWhen(tk, func() bool {
+		track()
+		return true
+	}, queue)
+}
+
+func ShowToastsWhen(tk theme.Tokens, ready func() bool, queue *[]Toast) {
+	c := ui.Current()
+	ui.WatchFunc(func() int {
+		if !ready() {
+			return 0
 		}
+		return len(*queue)
+	}, func(n, _ int) {
+		if n == 0 {
+			return
+		}
+		pending := *queue
+		*queue = nil
+		for _, t := range pending {
+			c.AddToast(ui.Toast{Title: t.Title, Description: t.Description, Type: t.Tone.kind(), Timeout: ToastTimeout})
+		}
+	}, nil)
+	width := func() float32 { return min(toastWidth, c.Size().Get().Width-2*toastEdge) }
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		viewport.Style(s.Position(s.Absolute), s.Right(0), s.Bottom(0), s.Padding(toastEdge), s.Align(s.End), s.Gap(toastStackGap), theme.LayerText())
+	}, func(t ui.ToastParts) {
+		toastCard(tk, t, width)
 	})
 }
 
-func toastCard(c *ui.Context, tk theme.Tokens, t ui.Toast, width float32) {
-	tone, _ := t.Data.(Tone)
-	parts := ui.ToastBase(c, t)
-	card := parts.Root.Row().AlignItems(ui.Start).Gap(toastGap).Width(width).
-		Padding(toastPaddingY, toastPaddingEnd, toastPaddingY, toastPaddingStart).Radius(theme.RadiusPanel).
-		Background(tk.Surface.Mix(tk.Background, toastSurfaceMix)).Border(1, tk.Border).TextColor(tk.Foreground).
-		Transition(toastMotion)
-	theme.WithShadow(card, tk.ShadowFloating)
-	card.Children(func() {
-		accent := tone.color(tk)
-		ui.Box(c).Size(toastIconBox, toastIconBox).Shrink(0).Center().Radius(theme.RadiusPill).
-			Background(tk.Surface.Mix(accent, toastIconFill)).Border(1, tk.Border.Mix(accent, toastIconBorder)).
-			TextColor(accent).Children(func() {
-			ui.Icon(c, icons.Get(tone.toastIcon())).Size(toastIconGlyph, toastIconGlyph)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(rowCopyGap).Padding(toastCopyTop, 0, 0, 0).FontSize(bodyFontSize).Children(func() {
-			ui.Text(c, t.Title).FontWeight(mediumWeight).SingleLine()
-			if t.Description != "" {
-				ui.Text(c, t.Description).TextColor(tk.TextSecondary)
-			}
-		})
-		quiet(c, tk, parts.CloseButton(), "x", locales.ArcToastDismiss(), toastCloseBox, toastCloseGlyph, theme.RadiusPill, false).
-			Shrink(0).Margin(-1, -2, 0, 0)
+func toastCard(tk theme.Tokens, t ui.ToastParts, width func() float32) {
+	tone := toneKinds[t.Type]
+	t.Root.Style(
+		s.Direction(s.Horizontal), s.Align(s.Start), s.Gap(toastGap), s.Width(width),
+		s.Padding(toastPaddingY, toastPaddingEnd, toastPaddingY, toastPaddingStart), s.Radius(theme.RadiusPanel),
+		s.Background(tk.Surface.Mix(tk.Background, toastSurfaceMix)), s.BorderWidth(1), s.BorderColor(tk.Border),
+		s.TextColor(tk.Foreground), theme.Floating.Attr(), toastMotion,
+	)
+	accent := tone.color(tk)
+	ui.Box().Style(s.Width(toastIconBox), s.Height(toastIconBox), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(theme.RadiusPill), s.Background(tk.Surface.Mix(accent, toastIconFill)), s.BorderWidth(1), s.BorderColor(tk.Border.Mix(accent, toastIconBorder)), s.TextColor(accent)).Children(func() {
+		ui.Icon(icons.Get(tone.toastIcon())).Style(s.Width(toastIconGlyph), s.Height(toastIconGlyph))
 	})
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowCopyGap), s.Padding(toastCopyTop, 0, 0, 0), s.FontSize(bodyFontSize)).Children(func() {
+		ui.Text(t.Title).Style(s.FontWeight(s.Weight(mediumWeight)), s.SingleLine(true))
+		if t.Description != "" {
+			ui.Text(t.Description).Style(s.TextColor(tk.TextSecondary))
+		}
+	})
+	quiet(tk, t.CloseButton(), "x", locales.ArcToastDismiss(), toastCloseBox, toastCloseGlyph, theme.RadiusPill).
+		Style(s.NoShrink(true), s.Margin(-1, -2, 0, 0))
 }

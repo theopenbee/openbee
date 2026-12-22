@@ -1,11 +1,13 @@
 package execution_test
 
 import (
+	"image"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
 	"github.com/theopenbee/openbee/desktop/internal/views/execution"
@@ -123,6 +125,9 @@ func TestSummaryOfAFinishedRun(t *testing.T) {
 	}
 	f.wantShown(locales.ExecutionNoSteps())
 	f.wantHidden(locales.ExecutionLive())
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
 }
 
 func TestStepsErrors(t *testing.T) {
@@ -164,13 +169,23 @@ func TestRunningWithoutStepsWaits(t *testing.T) {
 		t.Fatalf("no elapsed time; texts %q", f.T.Texts())
 		return ""
 	}
+	spanOf := func(text string) int64 {
+		for ms := int64(0); ms < 24*int64(time.Hour/time.Millisecond); ms += 1000 {
+			if locales.ExecutionElapsed(execution.Duration(ms)) == text {
+				return ms
+			}
+		}
+		t.Fatalf("elapsed time %q is no duration", text)
+		return 0
+	}
 	first := shown()
 	f.T.Advance(65 * time.Second)
-	span := f.T.Now().UnixMilli() - e.StartedAt
 	later := shown()
-	if later == first || later != locales.ExecutionElapsed(execution.Duration(span)) &&
-		later != locales.ExecutionElapsed(execution.Duration(span-1000)) {
-		t.Fatalf("elapsed time %q after 65s, was %q; want about %q", later, first, locales.ExecutionElapsed(execution.Duration(span)))
+	if gap := spanOf(later) - spanOf(first); later == first || gap < 64_000 || gap > 66_000 {
+		t.Fatalf("elapsed time %q after 65s, was %q; want about 65s more", later, first)
+	}
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
 	}
 }
 
@@ -256,6 +271,9 @@ func TestTimelineAndToolOutput(t *testing.T) {
 
 	f.click(sent)
 	f.wantShown("On it")
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
 }
 
 func TestToolTitles(t *testing.T) {
@@ -282,8 +300,8 @@ func TestToolTitles(t *testing.T) {
 	f.wantShown("3 todos")
 }
 
-func (f *fixture) pixel(x, y float32) (r, g, b uint32) {
-	r, g, b, _ = f.T.Image().At(int(x), int(y)).RGBA()
+func pixel(img image.Image, x, y float32) (r, g, b uint32) {
+	r, g, b, _ = img.At(int(x), int(y)).RGBA()
 	return r >> 8, g >> 8, b >> 8
 }
 
@@ -301,7 +319,7 @@ func TestToolDetailShowsTheDiff(t *testing.T) {
 		if !ok {
 			t.Fatalf("no %q; texts %q", text, f.T.Texts())
 		}
-		return f.pixel(box.X+box.W+4, box.Y+box.H/2)
+		return pixel(f.T.Image(), box.X+box.W+4, box.Y+box.H/2)
 	}
 	kr, kg, kb := tint("keep")
 	if r, g, b := tint("old"); r <= g || r == kr && g == kg && b == kb {
@@ -318,10 +336,11 @@ func (f *fixture) inkOf(text string) (r, g, b uint32) {
 	if !ok {
 		f.t.Fatalf("no %q; texts %q", text, f.T.Texts())
 	}
+	img := f.T.Image()
 	best := -1 << 31
 	for y := int(box.Y); y < int(box.Y+box.H); y++ {
 		for x := int(box.X); x < int(box.X+box.W); x++ {
-			pr, pg, pb := f.pixel(float32(x), float32(y))
+			pr, pg, pb := pixel(img, float32(x), float32(y))
 			if score := int(pr) - max(int(pg), int(pb)); score > best {
 				best, r, g, b = score, pr, pg, pb
 			}
@@ -448,7 +467,7 @@ func TestToolSummaryShowsInFullOnHover(t *testing.T) {
 		if !ok {
 			t.Fatalf("no %q; texts %q", text, f.T.Texts())
 		}
-		f.T.Move(box.X+box.W/4, box.Y+box.H/2)
+		f.T.MoveTo(ui.Point{X: box.X + box.W/4, Y: box.Y + box.H/2})
 		f.T.Advance(2 * time.Second)
 		f.Motion()
 	}

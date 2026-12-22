@@ -101,7 +101,7 @@ func (f *flow) click(name string) {
 func (f *flow) clickBeside(name string) {
 	f.t.Helper()
 	r := f.rect(name)
-	f.T.ClickAt(r.X+r.W+besideGap, r.Y+r.H/2)
+	f.T.ClickAt(ui.Point{X: r.X + r.W + besideGap, Y: r.Y + r.H/2})
 	f.Motion()
 }
 
@@ -135,9 +135,9 @@ func (f *flow) reveal(name string, b band) {
 		r := f.rect(name)
 		switch {
 		case r.Y < b.top:
-			f.T.Scroll(b.x, b.y, 0, -scrollStep)
+			f.T.Scroll(ui.Point{X: b.x, Y: b.y}, 0, -scrollStep)
 		case r.Y+r.H > b.bottom:
-			f.T.Scroll(b.x, b.y, 0, scrollStep)
+			f.T.Scroll(ui.Point{X: b.x, Y: b.y}, 0, scrollStep)
 		default:
 			return
 		}

@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -18,16 +19,11 @@ const (
 	badgeFontWeight = 700
 )
 
-var (
-	white = ui.Color{R: 255, G: 255, B: 255, A: 255}
-	black = ui.Color{A: 255}
-)
-
 func MenuBarIcon(size int) []byte {
 	s := float32(size)
 	mark := LogoMarkSmall(theme.Light())
-	img := RenderTransparent(size, func(c *ui.Context) {
-		ui.Image(c, mark).Size(s, s)
+	img := RenderTransparent(size, func() {
+		ui.Image(mark).Style(style.Width(s), style.Height(s))
 	})
 	ink := make([]float64, len(img.Pix)/4)
 	darkest := 0.0
@@ -53,44 +49,42 @@ func MenuBarIcon(size int) []byte {
 func AppIcon(size int, badge string) []byte {
 	s := float32(size)
 	mark := LogoMarkSmall(theme.Light())
-	img := RenderTransparent(size, func(c *ui.Context) {
-		ui.Box(c).Size(s, s).Center().Background(white).Radius(s * appIconCorner).Children(func() {
-			ui.Image(c, mark).Size(s*appIconMark, s*appIconMark)
+	img := RenderTransparent(size, func() {
+		ui.Box().Style(style.Width(s), style.Height(s), style.Align(style.Center), style.Justify(style.Center), style.Background(theme.White), style.Radius(s*appIconCorner)).Children(func() {
+			ui.Image(mark).Style(style.Width(s*appIconMark), style.Height(s*appIconMark))
 		})
 		if badge != "" {
-			countBadge(c, badge, s*badgeDiameter)
+			countBadge(badge, s*badgeDiameter)
 		}
 	})
 	return encode(img)
 }
 
 func CountBadge(size int, badge string) []byte {
-	img := RenderTransparent(size, func(c *ui.Context) {
-		countBadge(c, badge, float32(size))
+	img := RenderTransparent(size, func() {
+		countBadge(badge, float32(size))
 	})
 	return encode(img)
 }
 
-func countBadge(c *ui.Context, badge string, d float32) {
+func countBadge(badge string, d float32) {
 	scale := float32(badgeFontScale)
 	if len(badge) > 1 {
 		scale = wideFontScale
 	}
-	ui.Row(c).Absolute().Right(0).Bottom(0).Height(d).MinWidth(d).Radius(d / 2).
-		Background(theme.Light().Danger).Center().Children(func() {
-		ui.Text(c, badge).FontSize(d * scale).FontWeight(badgeFontWeight).TextColor(white).
-			FontFeatures("tnum").LineHeight(1).SingleLine()
+	ui.Row().Style(style.Position(style.Absolute), style.Right(0), style.Bottom(0), style.Height(d), style.MinWidth(d), style.Radius(d/2), style.Background(theme.Light().Danger), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		ui.Text(badge).Style(style.FontSize(d*scale), style.FontWeight(style.Weight(badgeFontWeight)), style.TextColor(theme.White), style.FontFeatures("tnum"), style.LineHeight(1), style.SingleLine(true))
 	})
 }
 
-func RenderTransparent(size int, content func(c *ui.Context)) *image.NRGBA {
+func RenderTransparent(size int, content func()) *image.NRGBA {
 	s := float32(size)
-	over := func(bg ui.Color) *image.RGBA {
-		return ui.Render(func(c *ui.Context) {
-			ui.Box(c).Size(s, s).Background(bg).Children(func() { content(c) })
+	over := func(bg style.Color) *image.RGBA {
+		return ui.Render(func() {
+			ui.Box().Style(style.Width(s), style.Height(s), style.Background(bg)).Children(func() { content() })
 		}, size, size, 1)
 	}
-	onWhite, onBlack := over(white), over(black)
+	onWhite, onBlack := over(theme.White), over(theme.Black)
 	out := image.NewNRGBA(onWhite.Rect)
 	for i := 0; i < len(out.Pix); i += 4 {
 		var sum int

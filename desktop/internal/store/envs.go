@@ -23,6 +23,7 @@ func (s *Store) Envs(scope, scopeID string) *Resource[[]api.EnvConfig] {
 }
 
 func (s *Store) CreateEnv(req api.CreateEnvRequest, done func(error)) {
+	s.touch()
 	s.mutateEnv(req.Scope, req.ScopeID, done, func(ctx context.Context, c *api.Client) error {
 		_, err := c.CreateEnv(ctx, req)
 		return err
@@ -30,12 +31,14 @@ func (s *Store) CreateEnv(req api.CreateEnvRequest, done func(error)) {
 }
 
 func (s *Store) UpdateEnv(scope, scopeID, id, value string, done func(error)) {
+	s.touch()
 	s.mutateEnv(scope, scopeID, done, func(ctx context.Context, c *api.Client) error {
 		return c.UpdateEnv(ctx, id, value)
 	})
 }
 
 func (s *Store) DeleteEnv(scope, scopeID, id string, done func(error)) {
+	s.touch()
 	s.mutateEnv(scope, scopeID, done, func(ctx context.Context, c *api.Client) error {
 		return c.DeleteEnv(ctx, id)
 	})

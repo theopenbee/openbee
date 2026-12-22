@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
@@ -36,7 +37,7 @@ func pixelAbove(t *testing.T, tt *ui.Tester, text string) color.RGBA {
 	return tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y-4))
 }
 
-func near(got color.RGBA, want ui.Color) bool {
+func near(got color.RGBA, want s.Color) bool {
 	diff := func(a, b uint8) int {
 		if a > b {
 			return int(a - b)
@@ -46,13 +47,17 @@ func near(got color.RGBA, want ui.Color) bool {
 	return diff(got.R, want.R) <= 3 && diff(got.G, want.G) <= 3 && diff(got.B, want.B) <= 3
 }
 
+func avatar(id, name, status string, img ui.ImageSource) func() kit.AvatarData {
+	return func() kit.AvatarData { return kit.AvatarData{ID: id, Name: name, Status: status, Image: img} }
+}
+
 func TestWorkerAvatarInitialsAndColor(t *testing.T) {
 	first, second := distinctColorIDs(t)
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		ui.Row(c).Gap(16).Children(func() {
-			kit.WorkerAvatar(c, tk, first, "Ada Lovelace", "idle", nil, kit.AvatarXL, false)
-			kit.WorkerAvatar(c, tk, second, "grace_hopper", "idle", nil, kit.AvatarXL, false)
-			kit.InitialsAvatar(c, tk, "Telegram", kit.AvatarXL)
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		ui.Row().Style(s.Gap(16)).Children(func() {
+			kit.WorkerAvatar(tk, avatar(first, "Ada Lovelace", "idle", nil), kit.AvatarXL, false)
+			kit.WorkerAvatar(tk, avatar(second, "grace_hopper", "idle", nil), kit.AvatarXL, false)
+			kit.InitialsAvatar(tk, "Telegram", kit.AvatarXL)
 		})
 	})
 	tk := theme.Light()
@@ -71,6 +76,24 @@ func TestWorkerAvatarInitialsAndColor(t *testing.T) {
 	}
 }
 
+func TestWorkerAvatarFollowsItsData(t *testing.T) {
+	data := ui.NewSignalFunc(kit.AvatarData{ID: "w-1", Name: "Ada Lovelace", Status: "idle"}, func(a, b kit.AvatarData) bool { return a == b })
+	tt := newTester(200, 200, func(tk theme.Tokens) {
+		kit.WorkerAvatar(tk, data.Get, kit.AvatarXL, true)
+	})
+	if !tt.HasText("AL") {
+		t.Fatal("avatar does not show the initials")
+	}
+	data.Set(kit.AvatarData{ID: "w-1", Name: "Grace Hopper", Status: "working"})
+	tt.Frame()
+	if !tt.HasText("GH") || tt.HasText("AL") {
+		t.Errorf("texts = %q after a rename, want the new initials", tt.Texts())
+	}
+	if _, ok := tt.Find(locales.StatusesWorking()); !ok {
+		t.Error("the status dot does not follow the status")
+	}
+}
+
 func solidBitmap(w, h int, fill color.RGBA) *ui.Bitmap {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i := 0; i < len(img.Pix); i += 4 {
@@ -83,8 +106,8 @@ func TestWorkerAvatarShowsTheImageInACircle(t *testing.T) {
 	const pad, d = 24, 88
 	red := color.RGBA{R: 220, G: 30, B: 40, A: 255}
 	pic := solidBitmap(64, 64, red)
-	tt := newTester(200, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.WorkerAvatar(c, tk, "w-1", "Ada Lovelace", "working", pic, kit.AvatarXL, true)
+	tt := newTester(200, 200, func(tk theme.Tokens) {
+		kit.WorkerAvatar(tk, avatar("w-1", "Ada Lovelace", "working", pic), kit.AvatarXL, true)
 	})
 	tk := theme.Light()
 	if tt.HasText("AL") {
@@ -95,10 +118,10 @@ func TestWorkerAvatarShowsTheImageInACircle(t *testing.T) {
 	}
 	img := tt.Image()
 	center := pad + d/2
-	if got := img.RGBAAt(center, center); !near(got, ui.RGB(220, 30, 40)) {
+	if got := img.RGBAAt(center, center); !near(got, s.RGB(220, 30, 40)) {
 		t.Errorf("avatar centre is %v, want the image's red", got)
 	}
-	if got := img.RGBAAt(pad+2, pad+2); near(got, ui.RGB(220, 30, 40)) {
+	if got := img.RGBAAt(pad+2, pad+2); near(got, s.RGB(220, 30, 40)) {
 		t.Errorf("avatar corner is %v, want the image clipped to the circle", got)
 	}
 	if got := img.RGBAAt(pad+2, pad+2); !near(got, tk.Background) && !near(got, tk.Surface) {
@@ -110,8 +133,8 @@ const squareLogo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
 
 func TestPluginAvatarDrawsTheLogo(t *testing.T) {
 	const pad, d, glyph = 24, 88, 50
-	tt := newTester(200, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.PluginAvatar(c, tk, "Telegram", squareLogo, kit.AvatarXL)
+	tt := newTester(200, 200, func(tk theme.Tokens) {
+		kit.PluginAvatar(tk, "Telegram", squareLogo, kit.AvatarXL)
 	})
 	tk := theme.Light()
 	if tt.HasText("T") {
@@ -148,8 +171,8 @@ func TestPluginAvatarDrawsTheLogo(t *testing.T) {
 
 func TestPluginAvatarFallsBackToInitials(t *testing.T) {
 	for _, icon := range []string{"", "<svg", "not svg"} {
-		tt := newTester(200, 120, func(c *ui.Context, tk theme.Tokens) {
-			kit.PluginAvatar(c, tk, "Telegram Bot", icon, kit.AvatarMD)
+		tt := newTester(200, 120, func(tk theme.Tokens) {
+			kit.PluginAvatar(tk, "Telegram Bot", icon, kit.AvatarMD)
 		})
 		if !tt.HasText("TB") {
 			t.Errorf("plugin avatar with icon %q does not show the initials", icon)
@@ -158,11 +181,11 @@ func TestPluginAvatarFallsBackToInitials(t *testing.T) {
 }
 
 func TestStatusDotLabels(t *testing.T) {
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		ui.Row(c).Gap(16).Children(func() {
-			kit.WorkerAvatar(c, tk, "a", "Ada", "working", nil, kit.AvatarMD, true)
-			kit.WorkerAvatar(c, tk, "b", "Bob", "paused", nil, kit.AvatarMD, true)
-			kit.WorkerAvatar(c, tk, "c", "Cy", "error", nil, kit.AvatarMD, false)
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		ui.Row().Style(s.Gap(16)).Children(func() {
+			kit.WorkerAvatar(tk, avatar("a", "Ada", "working", nil), kit.AvatarMD, true)
+			kit.WorkerAvatar(tk, avatar("b", "Bob", "paused", nil), kit.AvatarMD, true)
+			kit.WorkerAvatar(tk, avatar("c", "Cy", "error", nil), kit.AvatarMD, false)
 		})
 	})
 	if _, ok := tt.Find(locales.StatusesWorking()); !ok {
@@ -172,85 +195,85 @@ func TestStatusDotLabels(t *testing.T) {
 		t.Error("avatar without status shows a status dot")
 	}
 	tt.Advance(300 * time.Millisecond)
-	if !tt.FramePending() {
+	if !tt.FrameRequested() {
 		t.Error("working status dot does not ping")
 	}
 }
 
 func TestDialogEscapeCloses(t *testing.T) {
-	open := true
-	tt := newTester(800, 600, func(c *ui.Context, tk theme.Tokens) {
-		kit.Dialog(c, tk, &open, kit.DialogOpts{Title: "Rename worker", Description: "Pick a new name."}, func() {
-			ui.Text(c, "Dialog body")
+	open := ui.NewSignal(true)
+	tt := newTester(800, 600, func(tk theme.Tokens) {
+		kit.Dialog(tk, open, kit.DialogOpts{Title: "Rename worker", Description: "Pick a new name."}, func() {
+			ui.Text("Dialog body")
 		})
 	})
 	if !tt.HasText("Rename worker") || !tt.HasText("Pick a new name.") || !tt.HasText("Dialog body") {
 		t.Fatal("dialog texts missing")
 	}
 	tt.Key(0, ui.KeyEscape)
-	if open {
+	if open.Peek() {
 		t.Fatal("Escape left the dialog open")
 	}
 	tt.Frame()
 	if tt.HasText("Dialog body") {
 		t.Error("closed dialog still shows")
 	}
-	open = true
+	open.Set(true)
 	tt.Frame()
 	if err := tt.Click(locales.ArcDialogClose()); err != nil {
 		t.Fatal(err)
 	}
-	if open {
+	if open.Peek() {
 		t.Error("close button left the dialog open")
 	}
 }
 
 func TestDialogFlushFillsTheFixedHeight(t *testing.T) {
-	for _, tc := range []struct{ window, want int }{{700, 500}, {400, 368}} {
-		open := true
-		tt := newTester(900, tc.window, func(c *ui.Context, tk theme.Tokens) {
-			kit.Dialog(c, tk, &open, kit.DialogOpts{Title: "Settings", Width: 600, Height: 500, Flush: true}, func() {
-				ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
-					ui.Column(c).Width(120).Children(func() { ui.Text(c, "Nav") })
-					ui.Column(c).Grow(1).Children(func() { ui.Text(c, "Body") })
+	for _, tc := range []struct{ window, want float32 }{{700, 500}, {400, 368}} {
+		open := ui.NewSignal(true)
+		tt := newTester(900, tc.window, func(tk theme.Tokens) {
+			kit.Dialog(tk, open, kit.DialogOpts{Title: "Settings", Width: 600, Height: 500, Flush: true}, func() {
+				ui.Row().Style(s.Grow(1), s.Align(s.Stretch)).Children(func() {
+					ui.Column().Style(s.Width(120)).Children(func() { ui.Text("Nav") })
+					ui.Column().Style(s.Grow(1)).Children(func() { ui.Text("Body") })
 				})
 			})
 		})
 		settle(tt)
 		panel := mustFind(t, tt, "Settings")
-		if got := panel.H; got < float32(tc.want)-1 || got > float32(tc.want)+1 {
-			t.Errorf("window %d: panel height = %v, want %d", tc.window, got, tc.want)
+		if got := panel.H; got < tc.want-1 || got > tc.want+1 {
+			t.Errorf("window %v: panel height = %v, want %v", tc.window, got, tc.want)
 		}
 		nav, body := mustFind(t, tt, "Nav"), mustFind(t, tt, "Body")
 		if nav.Y != body.Y || body.X < nav.X+nav.W-1 {
-			t.Errorf("window %d: flush body is not laid out as a row: nav %+v, body %+v", tc.window, nav, body)
+			t.Errorf("window %v: flush body is not laid out as a row: nav %+v, body %+v", tc.window, nav, body)
 		}
 		if nav.X-panel.X > 4 {
-			t.Errorf("window %d: flush body is padded: nav starts %v from the panel edge", tc.window, nav.X-panel.X)
+			t.Errorf("window %v: flush body is padded: nav starts %v from the panel edge", tc.window, nav.X-panel.X)
 		}
 	}
 }
 
 func TestDialogClearsWindowControls(t *testing.T) {
 	const controlsHeight, controlsLeft, inset = 28, 70, 16
-	for _, window := range []int{500, 900} {
-		open := true
-		tt := newTester(900, window, func(c *ui.Context, tk theme.Tokens) {
-			kit.Dialog(c, tk, &open, kit.DialogOpts{Title: "Settings", Width: 1152, Height: 832, Flush: true}, func() {
-				ui.Text(c, "Body")
+	for _, window := range []float32{500, 900} {
+		open := ui.NewSignal(true)
+		tt := newTester(900, window, func(tk theme.Tokens) {
+			kit.Dialog(tk, open, kit.DialogOpts{Title: "Settings", Width: 1152, Height: 832, Flush: true}, func() {
+				ui.Text("Body")
 			})
 		})
 		tt.SetTitleBar(ui.TitleBar{Height: controlsHeight, Left: controlsLeft})
 		settle(tt)
 		panel := mustFind(t, tt, "Settings")
 		if panel.X >= controlsLeft {
-			t.Fatalf("window %d: panel at x=%v, want it under the %v px of window controls for this test", window, panel.X, controlsLeft)
+			t.Fatalf("window %v: panel at x=%v, want it under the %v px of window controls for this test", window, panel.X, controlsLeft)
 		}
 		if panel.Y < controlsHeight+inset-1 {
-			t.Errorf("window %d: panel top at y=%v, want it %v px below the %v px of window controls", window, panel.Y, inset, controlsHeight)
+			t.Errorf("window %v: panel top at y=%v, want it %v px below the %v px of window controls", window, panel.Y, inset, controlsHeight)
 		}
-		if bottom := panel.Y + panel.H; bottom > float32(window-inset)+1 {
-			t.Errorf("window %d: panel bottom at y=%v, want it %v px above the window bottom %d", window, bottom, inset, window)
+		if bottom := panel.Y + panel.H; bottom > window-inset+1 {
+			t.Errorf("window %v: panel bottom at y=%v, want it %v px above the window bottom %v", window, bottom, inset, window)
 		}
 	}
 }
@@ -265,35 +288,35 @@ func mustFind(t *testing.T, tt *ui.Tester, text string) ui.Rect {
 }
 
 func TestDialogLockedIgnoresEscape(t *testing.T) {
-	open := true
-	tt := newTester(800, 600, func(c *ui.Context, tk theme.Tokens) {
-		kit.Dialog(c, tk, &open, kit.DialogOpts{Title: "Saving", Locked: true}, func() {
-			ui.Text(c, "Please wait")
+	open := ui.NewSignal(true)
+	tt := newTester(800, 600, func(tk theme.Tokens) {
+		kit.Dialog(tk, open, kit.DialogOpts{Title: "Saving", Locked: kit.Flag(true)}, func() {
+			ui.Text("Please wait")
 		})
 	})
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if !open || !tt.HasText("Please wait") {
+	if !open.Peek() || !tt.HasText("Please wait") {
 		t.Fatal("Escape closed a locked dialog")
 	}
-	tt.ClickAt(10, 10)
+	tt.ClickAt(ui.Point{X: 10, Y: 10})
 	tt.Frame()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("clicking outside closed a locked dialog")
 	}
 	if err := tt.Click(locales.ArcDialogClose()); err != nil {
 		t.Fatal(err)
 	}
-	if !open {
+	if !open.Peek() {
 		t.Error("close button closed a locked dialog")
 	}
 }
 
 func TestDrawerOutsideClickCloses(t *testing.T) {
-	open := true
-	tt := newTester(900, 600, func(c *ui.Context, tk theme.Tokens) {
-		kit.Drawer(c, tk, &open, "Worker", 320, func() {
-			ui.Text(c, "Drawer body")
+	open := ui.NewSignal(true)
+	tt := newTester(900, 600, func(tk theme.Tokens) {
+		kit.Drawer(tk, open, "Worker", 320, func() {
+			ui.Text("Drawer body")
 		})
 	})
 	settle(tt)
@@ -303,18 +326,18 @@ func TestDrawerOutsideClickCloses(t *testing.T) {
 	if r, _ := tt.Find("Worker"); r.X != 900-320 || r.W != 320 || r.H != 600 {
 		t.Errorf("drawer panel = %+v, want the right 320 DIPs at full height", r)
 	}
-	tt.ClickAt(100, 300)
-	if open {
+	tt.ClickAt(ui.Point{X: 100, Y: 300})
+	if open.Peek() {
 		t.Fatal("clicking outside left the drawer open")
 	}
-	open = true
+	open.Set(true)
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if open {
+	if open.Peek() {
 		t.Error("Escape left the drawer open")
 	}
-	open = true
-	tt.SetSize(250, 600)
+	open.Set(true)
+	tt.Resize(250, 600)
 	settle(tt)
 	if r, _ := tt.Find("Worker"); r.X != 0 || r.W != 250 {
 		t.Errorf("drawer in a 250 DIP window = %+v, want the whole width", r)
@@ -322,35 +345,63 @@ func TestDrawerOutsideClickCloses(t *testing.T) {
 }
 
 func TestSegmentedChanges(t *testing.T) {
-	selected, changes := 0, 0
+	selected, changes := ui.NewSignal(0), 0
 	items := []kit.SegmentItem{{Text: "Day"}, {Text: "Week"}, {Icon: "settings", Tooltip: "Custom"}}
-	tt := newTester(500, 200, func(c *ui.Context, tk theme.Tokens) {
-		if kit.Segmented(c, tk, &selected, "Period", items).Changed() {
-			changes++
-		}
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.Segmented(tk, selected, "Period", items).OnChange(func() { changes++ })
 	})
 	if err := tt.Click("Week"); err != nil {
 		t.Fatal(err)
 	}
-	if selected != 1 {
-		t.Errorf("selected = %d, want 1", selected)
+	if selected.Peek() != 1 {
+		t.Errorf("selected = %d, want 1", selected.Peek())
 	}
 	if err := tt.Click("Custom"); err != nil {
 		t.Fatal(err)
 	}
-	if selected != 2 {
-		t.Errorf("selected after the icon segment = %d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Errorf("selected after the icon segment = %d, want 2", selected.Peek())
 	}
 	if changes != 2 {
 		t.Errorf("changes = %d, want 2", changes)
 	}
 }
 
+func TestSegmentedThumbFollowsTheChoice(t *testing.T) {
+	selected := ui.NewSignal(0)
+	items := []kit.SegmentItem{{Text: "Day"}, {Text: "Fortnight"}}
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.Segmented(tk, selected, "Period", items)
+	})
+	settle(tt)
+	tk := theme.Light()
+	under := func(text string) color.RGBA {
+		r := mustFind(t, tt, text)
+		return tt.Image().RGBAAt(int(r.X)-4, int(r.Y+r.H/2))
+	}
+	if got := under("Day"); !near(got, tk.Surface) {
+		t.Errorf("beside the chosen segment = %v, want the thumb's surface %+v", got, tk.Surface)
+	}
+	if got := under("Fortnight"); !near(got, tk.SurfaceMuted) {
+		t.Errorf("beside the other segment = %v, want the track %+v", got, tk.SurfaceMuted)
+	}
+	if err := tt.Click("Fortnight"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	if got := under("Fortnight"); !near(got, tk.Surface) {
+		t.Errorf("beside the newly chosen segment = %v, want the thumb's surface %+v", got, tk.Surface)
+	}
+	if got := under("Day"); !near(got, tk.SurfaceMuted) {
+		t.Errorf("beside the segment left = %v, want the track %+v", got, tk.SurfaceMuted)
+	}
+}
+
 func TestSegmentedCompactIsCompact(t *testing.T) {
-	selected, wide := 0, 0
-	tt := newTester(500, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.SegmentedCompact(c, tk, &selected, "Theme", []kit.SegmentItem{{Icon: "sun", Tooltip: "Light"}, {Icon: "moon", Tooltip: "Dark"}, {Icon: "monitor", Tooltip: "System"}}, kit.CompactOpts{})
-		kit.SegmentedCompact(c, tk, &wide, "Toggle", []kit.SegmentItem{{Text: "Off"}, {Text: "On"}}, kit.CompactOpts{Wide: true})
+	selected, wide := ui.NewSignal(0), ui.NewSignal(0)
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.SegmentedCompact(tk, selected, "Theme", []kit.SegmentItem{{Icon: "sun", Tooltip: "Light"}, {Icon: "moon", Tooltip: "Dark"}, {Icon: "monitor", Tooltip: "System"}}, kit.CompactOpts{})
+		kit.SegmentedCompact(tk, wide, "Toggle", []kit.SegmentItem{{Text: "Off"}, {Text: "On"}}, kit.CompactOpts{Wide: true})
 	})
 	settle(tt)
 	icons, ok := tt.Find("Theme")
@@ -370,41 +421,41 @@ func TestSegmentedCompactIsCompact(t *testing.T) {
 	if err := tt.Click("On"); err != nil {
 		t.Fatal(err)
 	}
-	if wide != 1 {
-		t.Errorf("selected = %d, want 1", wide)
+	if wide.Peek() != 1 {
+		t.Errorf("selected = %d, want 1", wide.Peek())
 	}
 }
 
 func TestSegmentedCompactDisabledIgnoresClicks(t *testing.T) {
-	selected := 0
-	tt := newTester(500, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.SegmentedCompact(c, tk, &selected, "Toggle", []kit.SegmentItem{{Text: "Off"}, {Text: "On"}}, kit.CompactOpts{Wide: true, Disabled: true})
+	selected := ui.NewSignal(0)
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.SegmentedCompact(tk, selected, "Toggle", []kit.SegmentItem{{Text: "Off"}, {Text: "On"}}, kit.CompactOpts{Wide: true, Disabled: kit.Flag(true)})
 	})
 	_ = tt.Click("On")
-	if selected != 0 {
-		t.Errorf("disabled control changed to %d", selected)
+	if selected.Peek() != 0 {
+		t.Errorf("disabled control changed to %d", selected.Peek())
 	}
 }
 
 func TestTabsChange(t *testing.T) {
-	selected := 0
-	tt := newTester(500, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.Tabs(c, tk, &selected, "Worker", []string{"Profile", "Edit", "Env"})
+	selected := ui.NewSignal(0)
+	tt := newTester(500, 200, func(tk theme.Tokens) {
+		kit.Tabs(tk, selected, "Worker", []string{"Profile", "Edit", "Env"})
 	})
 	if err := tt.Click("Env"); err != nil {
 		t.Fatal(err)
 	}
-	if selected != 2 {
-		t.Errorf("selected = %d, want 2", selected)
+	if selected.Peek() != 2 {
+		t.Errorf("selected = %d, want 2", selected.Peek())
 	}
 }
 
 func TestCompactTabsFitTheirLabels(t *testing.T) {
-	wide, compact := 0, 0
+	wide, compact := ui.NewSignal(0), ui.NewSignal(0)
 	items := []string{"Constraints", "Permissions", "Env"}
-	tt := newTester(800, 300, func(c *ui.Context, tk theme.Tokens) {
-		kit.Tabs(c, tk, &wide, "Wide tabs", items)
-		kit.CompactTabs(c, tk, &compact, "Compact tabs", items)
+	tt := newTester(800, 300, func(tk theme.Tokens) {
+		kit.Tabs(tk, wide, "Wide tabs", items)
+		kit.CompactTabs(tk, compact, "Compact tabs", items)
 	})
 	settle(tt)
 	wideBox, _ := tt.Find("Wide tabs")
@@ -412,35 +463,35 @@ func TestCompactTabsFitTheirLabels(t *testing.T) {
 	if !ok || compactBox.W >= wideBox.W {
 		t.Fatalf("compact tabs width = %v, want narrower than the regular %v", compactBox.W, wideBox.W)
 	}
-	tt.ClickAt(compactBox.X+compactBox.W-12, compactBox.Y+compactBox.H/2)
-	if compact != 2 || wide != 0 {
-		t.Errorf("selected = compact %d wide %d, want compact 2 wide 0", compact, wide)
+	tt.ClickAt(ui.Point{X: compactBox.X + compactBox.W - 12, Y: compactBox.Y + compactBox.H/2})
+	if compact.Peek() != 2 || wide.Peek() != 0 {
+		t.Errorf("selected = compact %d wide %d, want compact 2 wide 0", compact.Peek(), wide.Peek())
 	}
 }
 
 func TestSwitchAndCheckboxRows(t *testing.T) {
-	sound, locked, wipe := false, true, false
-	tt := newTester(500, 300, func(c *ui.Context, tk theme.Tokens) {
-		kit.SwitchRow(c, tk, &sound, "Sound", "Play a sound on reply.", false)
-		kit.SwitchRow(c, tk, &locked, "Locked", "", true)
-		kit.CheckboxRow(c, tk, &wipe, "Delete work directory", "Removes every file.")
+	sound, locked, wipe := ui.NewSignal(false), ui.NewSignal(true), ui.NewSignal(false)
+	tt := newTester(500, 300, func(tk theme.Tokens) {
+		kit.SwitchRow(tk, sound, "Sound", "Play a sound on reply.", nil)
+		kit.SwitchRow(tk, locked, "Locked", "", kit.Flag(true))
+		kit.CheckboxRow(tk, wipe, "Delete work directory", "Removes every file.")
 	})
 	if err := tt.Click("Sound"); err != nil {
 		t.Fatal(err)
 	}
-	if !sound {
+	if !sound.Peek() {
 		t.Error("switch row did not turn on")
 	}
 	if err := tt.Click("Locked"); err != nil {
 		t.Fatal(err)
 	}
-	if !locked {
+	if !locked.Peek() {
 		t.Error("disabled switch row changed")
 	}
 	if err := tt.Click("Delete work directory"); err != nil {
 		t.Fatal(err)
 	}
-	if !wipe {
+	if !wipe.Peek() {
 		t.Error("checkbox row did not check")
 	}
 	if !tt.HasText("Removes every file.") {
@@ -449,8 +500,8 @@ func TestSwitchAndCheckboxRows(t *testing.T) {
 }
 
 func TestCopyButtonWritesClipboard(t *testing.T) {
-	tt := newTester(400, 200, func(c *ui.Context, tk theme.Tokens) {
-		kit.CopyButton(c, tk, "OPENBEE_TOKEN", "Copy key")
+	tt := newTester(400, 200, func(tk theme.Tokens) {
+		kit.CopyButton(tk, "OPENBEE_TOKEN", "Copy key")
 	})
 	if err := tt.Click("Copy key"); err != nil {
 		t.Fatal(err)
@@ -470,11 +521,11 @@ func TestCopyButtonWritesClipboard(t *testing.T) {
 }
 
 func TestSelectChooses(t *testing.T) {
-	engine, size := "claude", ""
+	engine, size := ui.NewSignal("claude"), ui.NewSignal("")
 	options := []kit.SelectOption{{Value: "claude", Text: "Claude Code"}, {Value: "codex", Text: "Codex"}, {Value: "pi", Text: "Pi"}}
-	tt := newTester(500, 400, func(c *ui.Context, tk theme.Tokens) {
-		kit.Select(c, tk, &engine, "Engine", options, "")
-		kit.Select(c, tk, &size, "Size", options, "")
+	tt := newTester(500, 400, func(tk theme.Tokens) {
+		kit.Select(tk, engine, "Engine", options, "")
+		kit.Select(tk, size, "Size", options, "")
 	})
 	if !tt.HasText("Claude Code") {
 		t.Fatal("select does not show the chosen option")
@@ -491,8 +542,8 @@ func TestSelectChooses(t *testing.T) {
 	if err := tt.Click("Codex"); err != nil {
 		t.Fatal(err)
 	}
-	if engine != "codex" {
-		t.Errorf("engine = %q, want %q", engine, "codex")
+	if engine.Peek() != "codex" {
+		t.Errorf("engine = %q, want %q", engine.Peek(), "codex")
 	}
 	tt.Frame()
 	if tt.HasText("Pi") {
@@ -501,10 +552,10 @@ func TestSelectChooses(t *testing.T) {
 }
 
 func TestSelectDisabledOptionShowsButCannotBeChosen(t *testing.T) {
-	engine := "gone"
+	engine := ui.NewSignal("gone")
 	options := []kit.SelectOption{{Value: "claude", Text: "Claude Code"}, {Value: "pi", Text: "Pi"}, {Value: "gone", Text: "gone (not installed)", Disabled: true}}
-	tt := newTester(500, 400, func(c *ui.Context, tk theme.Tokens) {
-		kit.Select(c, tk, &engine, "Engine", options, "")
+	tt := newTester(500, 400, func(tk theme.Tokens) {
+		kit.Select(tk, engine, "Engine", options, "")
 	})
 	if !tt.HasText("gone (not installed)") {
 		t.Fatal("select does not show the disabled option it holds")
@@ -518,16 +569,16 @@ func TestSelectDisabledOptionShowsButCannotBeChosen(t *testing.T) {
 	tt.Key(0, ui.KeyEnd)
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if engine != "pi" {
-		t.Errorf("engine = %q after End and Enter, want the last enabled option", engine)
+	if engine.Peek() != "pi" {
+		t.Errorf("engine = %q after End and Enter, want the last enabled option", engine.Peek())
 	}
 }
 
 func TestSelectClickingADisabledOptionKeepsThePopupOpen(t *testing.T) {
-	engine := "claude"
+	engine := ui.NewSignal("claude")
 	options := []kit.SelectOption{{Value: "claude", Text: "Claude Code"}, {Value: "gone", Text: "Retired", Disabled: true}}
-	tt := newTester(500, 400, func(c *ui.Context, tk theme.Tokens) {
-		kit.Select(c, tk, &engine, "Engine", options, "")
+	tt := newTester(500, 400, func(tk theme.Tokens) {
+		kit.Select(tk, engine, "Engine", options, "")
 	})
 	if err := tt.Click("Engine"); err != nil {
 		t.Fatal(err)
@@ -536,18 +587,34 @@ func TestSelectClickingADisabledOptionKeepsThePopupOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if engine != "claude" {
-		t.Errorf("engine = %q, want the disabled option ignored", engine)
+	if engine.Peek() != "claude" {
+		t.Errorf("engine = %q, want the disabled option ignored", engine.Peek())
 	}
 }
 
+type toastQueue struct {
+	rev   *ui.Signal[int]
+	queue []kit.Toast
+}
+
+func newToastQueue(toasts ...kit.Toast) *toastQueue {
+	return &toastQueue{rev: ui.NewSignal(0), queue: toasts}
+}
+
+func (q *toastQueue) push(t kit.Toast) {
+	q.queue = append(q.queue, t)
+	q.rev.Update(func(n int) int { return n + 1 })
+}
+
+func (q *toastQueue) track() { q.rev.Get() }
+
 func TestShowToastsDrains(t *testing.T) {
-	queue := []kit.Toast{{Tone: kit.ToneSuccess, Title: "Plugin installed", Description: "Telegram is ready."}}
-	tt := newTester(800, 600, func(c *ui.Context, tk theme.Tokens) {
-		kit.ShowToasts(c, tk, &queue)
+	q := newToastQueue(kit.Toast{Tone: kit.ToneSuccess, Title: "Plugin installed", Description: "Telegram is ready."})
+	tt := newTester(800, 600, func(tk theme.Tokens) {
+		kit.ShowToasts(tk, q.track, &q.queue)
 	})
-	if len(queue) != 0 {
-		t.Fatalf("queue holds %d toasts after a frame, want 0", len(queue))
+	if len(q.queue) != 0 {
+		t.Fatalf("queue holds %d toasts after a frame, want 0", len(q.queue))
 	}
 	tt.Frame()
 	if !tt.HasText("Plugin installed") || !tt.HasText("Telegram is ready.") {
@@ -556,149 +623,174 @@ func TestShowToastsDrains(t *testing.T) {
 	if err := tt.Click(locales.ArcToastDismiss()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	settle(tt)
 	if tt.HasText("Plugin installed") {
 		t.Error("dismissed toast still shows")
+	}
+	q.push(kit.Toast{Tone: kit.ToneDanger, Title: "Could not stop the task"})
+	tt.Frame()
+	if len(q.queue) != 0 || !tt.HasText("Could not stop the task") {
+		t.Errorf("queue = %d, texts = %q after a later toast, want it shown", len(q.queue), tt.Texts())
 	}
 }
 
 type overlayShot struct {
 	name    string
-	w, h    int
-	view    func(c *ui.Context)
+	w, h    float32
+	view    func()
 	texts   []string
 	prepare func(t *testing.T, tt *ui.Tester)
 }
 
 type widgetGallery struct {
-	period, theme, tab     int
-	sound, multiline, lock bool
-	wipe, keep             bool
-	engine, size           string
-	toasts                 []kit.Toast
+	period, theme, tab     *ui.Signal[int]
+	sound, multiline, lock *ui.Signal[bool]
+	wipe, keep             *ui.Signal[bool]
+	engine, size           *ui.Signal[string]
+	toasts                 *toastQueue
 }
 
 var engineOptions = []kit.SelectOption{{Value: "claude", Text: "Claude Code"}, {Value: "codex", Text: "Codex"}, {Value: "pi", Text: "Pi"}}
 
-func (g *widgetGallery) view(c *ui.Context) {
-	tk := theme.Apply(c)
-	ui.Row(c).Fill().Padding(32).Gap(48).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Width(560).Gap(24).Children(func() {
-			ui.Row(c).Gap(20).Children(func() {
-				kit.WorkerAvatar(c, tk, "w-1", "Ada Lovelace", "idle", nil, kit.AvatarSM, true)
-				kit.WorkerAvatar(c, tk, "w-2", "grace_hopper", "working", nil, kit.AvatarMD, true)
-				kit.WorkerAvatar(c, tk, "w-3", "Linus", "error", nil, kit.AvatarLG, true)
-				kit.WorkerAvatar(c, tk, "w-4", "张三", "paused", nil, kit.AvatarXL, true)
-				kit.WorkerAvatar(c, tk, "w-5", "Margaret Hamilton", "idle", nil, kit.AvatarXL, false)
+func (g *widgetGallery) view() {
+	theme.Install()
+	tk := theme.Adaptive()
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(32), s.Gap(48), s.Align(s.Start)).Children(func() {
+		ui.Column().Style(s.Width(560), s.Gap(24)).Children(func() {
+			ui.Row().Style(s.Gap(20)).Children(func() {
+				kit.WorkerAvatar(tk, avatar("w-1", "Ada Lovelace", "idle", nil), kit.AvatarSM, true)
+				kit.WorkerAvatar(tk, avatar("w-2", "grace_hopper", "working", nil), kit.AvatarMD, true)
+				kit.WorkerAvatar(tk, avatar("w-3", "Linus", "error", nil), kit.AvatarLG, true)
+				kit.WorkerAvatar(tk, avatar("w-4", "张三", "paused", nil), kit.AvatarXL, true)
+				kit.WorkerAvatar(tk, avatar("w-5", "Margaret Hamilton", "idle", nil), kit.AvatarXL, false)
 			})
-			ui.Row(c).Gap(20).Children(func() {
+			ui.Row().Style(s.Gap(20)).Children(func() {
 				for _, size := range []kit.AvatarSize{kit.AvatarSM, kit.AvatarMD, kit.AvatarLG, kit.AvatarXL} {
-					kit.BeeAvatar(c, tk, size)
+					kit.BeeAvatar(tk, size)
 				}
-				kit.UnknownAvatar(c, tk, kit.AvatarMD)
-				kit.InitialsAvatar(c, tk, "Telegram Bot", kit.AvatarMD)
-				kit.InitialsAvatar(c, tk, "discord", kit.AvatarLG)
-				kit.PluginAvatar(c, tk, "Pi", squareLogo, kit.AvatarMD)
-				kit.PluginAvatar(c, tk, "Pi", squareLogo, kit.AvatarLG)
+				kit.UnknownAvatar(tk, kit.AvatarMD)
+				kit.InitialsAvatar(tk, "Telegram Bot", kit.AvatarMD)
+				kit.InitialsAvatar(tk, "discord", kit.AvatarLG)
+				kit.PluginAvatar(tk, "Pi", squareLogo, kit.AvatarMD)
+				kit.PluginAvatar(tk, "Pi", squareLogo, kit.AvatarLG)
 			})
-			ui.Row(c).Gap(16).Children(func() {
+			ui.Row().Style(s.Gap(16)).Children(func() {
 				for _, status := range []string{"idle", "working", "error", "paused"} {
-					kit.StatusDot(c, tk, status, 10)
+					kit.StatusDot(tk, status, 10)
 				}
 			})
-			kit.Segmented(c, tk, &g.period, "Catalog", []kit.SegmentItem{{Text: "Market"}, {Text: "Installed"}, {Text: "Updates", Icon: "refresh-cw"}})
-			kit.Segmented(c, tk, &g.theme, "Theme", []kit.SegmentItem{{Icon: "sun", Tooltip: "Light"}, {Icon: "moon", Tooltip: "Dark"}, {Icon: "monitor", Tooltip: "System"}})
-			kit.Tabs(c, tk, &g.tab, "Worker", []string{"Profile", "Edit", "Env"})
-			ui.Row(c).Gap(12).Children(func() {
-				kit.CopyButton(c, tk, "OPENBEE_TOKEN", "")
-				kit.CopyButton(c, tk, "OPENBEE_TOKEN", "Copy key")
+			kit.Segmented(tk, g.period, "Catalog", []kit.SegmentItem{{Text: "Market"}, {Text: "Installed"}, {Text: "Updates", Icon: "refresh-cw"}})
+			kit.Segmented(tk, g.theme, "Theme", []kit.SegmentItem{{Icon: "sun", Tooltip: "Light"}, {Icon: "moon", Tooltip: "Dark"}, {Icon: "monitor", Tooltip: "System"}})
+			kit.Tabs(tk, g.tab, "Worker", []string{"Profile", "Edit", "Env"})
+			ui.Row().Style(s.Gap(12)).Children(func() {
+				kit.CopyButton(tk, "OPENBEE_TOKEN", "")
+				kit.CopyButton(tk, "OPENBEE_TOKEN", "Copy key")
 			})
 		})
-		ui.Column(c).Width(520).Gap(16).Children(func() {
-			kit.SwitchRow(c, tk, &g.sound, "Read files", "Let the worker read files in its work directory.", false)
-			kit.SwitchRow(c, tk, &g.lock, "Run commands", "Needs an administrator.", true)
-			kit.SwitchRow(c, tk, &g.multiline, "Multi-line value", "", false)
-			kit.CheckboxRow(c, tk, &g.wipe, "Delete work directory", "Removes every file the worker wrote.")
-			kit.CheckboxRow(c, tk, &g.keep, "Keep history", "")
-			kit.Field(c, tk, "Engine", "", "", func() {
-				kit.Select(c, tk, &g.engine, "Engine", engineOptions, "")
+		ui.Column().Style(s.Width(520), s.Gap(16)).Children(func() {
+			kit.SwitchRow(tk, g.sound, "Read files", "Let the worker read files in its work directory.", nil)
+			kit.SwitchRow(tk, g.lock, "Run commands", "Needs an administrator.", kit.Flag(true))
+			kit.SwitchRow(tk, g.multiline, "Multi-line value", "", nil)
+			kit.CheckboxRow(tk, g.wipe, "Delete work directory", "Removes every file the worker wrote.")
+			kit.CheckboxRow(tk, g.keep, "Keep history", "")
+			kit.Field(tk, "Engine", "", "", func() {
+				kit.Select(tk, g.engine, "Engine", engineOptions, "")
 			})
-			kit.Field(c, tk, "Model", "Leave empty for the default.", "", func() {
-				kit.Select(c, tk, &g.size, "Model", engineOptions, "")
+			kit.Field(tk, "Model", "Leave empty for the default.", "", func() {
+				kit.Select(tk, g.size, "Model", engineOptions, "")
 			})
 		})
 	})
-	kit.ShowToasts(c, tk, &g.toasts)
+	kit.ShowToasts(tk, g.toasts.track, &g.toasts.queue)
 }
 
 type overlayGallery struct {
-	dialog, drawer, popover bool
-	engine, password, next  string
-	shown, nextShown        bool
-	tab                     int
+	dialog, drawer, popover *ui.Signal[bool]
+	engine, password, next  *ui.Signal[string]
+	shown, nextShown        *ui.Signal[bool]
+	tab                     *ui.Signal[int]
 }
 
-func (g *overlayGallery) page(c *ui.Context, tk theme.Tokens) ui.Element {
+func newOverlayGallery() *overlayGallery {
+	return &overlayGallery{
+		dialog: ui.NewSignal(false), drawer: ui.NewSignal(false), popover: ui.NewSignal(false),
+		engine: ui.NewSignal(""), password: ui.NewSignal(""), next: ui.NewSignal(""),
+		shown: ui.NewSignal(false), nextShown: ui.NewSignal(false), tab: ui.NewSignal(0),
+	}
+}
+
+func (g *overlayGallery) page(tk theme.Tokens) ui.Element {
 	var anchor ui.Element
-	ui.Column(c).Fill().Padding(32).Gap(16).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, "Workers").FontSize(22)
-		ui.Text(c, "Everything behind the overlay stays visible through the scrim.").TextColor(tk.TextSecondary)
-		ui.Row(c).Gap(12).Children(func() {
-			anchor = kit.Button(c, tk, "Filters", kit.ButtonOpts{Variant: kit.Secondary, Icon: "sliders-horizontal"})
-			kit.IconButton(c, tk, "settings", "Worker settings", kit.ButtonOpts{Variant: kit.Ghost})
-			kit.Select(c, tk, &g.engine, "Engine", engineOptions, "").Width(240)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(32), s.Gap(16), s.Align(s.Start)).Children(func() {
+		ui.Text("Workers").Style(s.FontSize(22))
+		ui.Text("Everything behind the overlay stays visible through the scrim.").Style(s.TextColor(tk.TextSecondary))
+		ui.Row().Style(s.Gap(12)).Children(func() {
+			anchor = kit.Button(tk, "Filters", kit.ButtonOpts{Variant: kit.Secondary, Icon: "sliders-horizontal"})
+			kit.IconButton(tk, "settings", "Worker settings", kit.ButtonOpts{Variant: kit.Ghost})
+			kit.Select(tk, g.engine, "Engine", engineOptions, "").Style(s.Width(240))
 		})
-		kit.Panel(c, tk, "Ada Lovelace", "Writes the release notes.", nil, func() {
-			kit.Tabs(c, tk, &g.tab, "Worker", []string{"Profile", "Edit", "Env"})
-		}).Width(560)
+		kit.Panel(tk, "Ada Lovelace", "Writes the release notes.", nil, func() {
+			kit.Tabs(tk, g.tab, "Worker", []string{"Profile", "Edit", "Env"})
+		}).Style(s.Width(560))
 	})
 	return anchor
 }
 
-func (g *overlayGallery) view(c *ui.Context) {
-	tk := theme.Apply(c)
-	anchor := g.page(c, tk)
-	kit.Popover(c, tk, anchor, &g.popover, 240, func() {
+func (g *overlayGallery) view() {
+	theme.Install()
+	tk := theme.Adaptive()
+	anchor := g.page(tk)
+	kit.Popover(tk, anchor, g.popover, 240, func() {
 		for _, item := range []string{"Unread only", "Working now", "Has errors"} {
-			ui.Row(c).MinHeight(36).PaddingX(11).Children(func() { ui.Text(c, item) })
+			ui.Row().Style(s.MinHeight(36), s.Padding(0, 11, 0, 11)).Children(func() { ui.Text(item) })
 		}
 	})
-	kit.Dialog(c, tk, &g.dialog, kit.DialogOpts{
+	kit.Dialog(tk, g.dialog, kit.DialogOpts{
 		Title:       "Change password",
 		Description: "Changing it signs you out of every session.",
 		Footer: func() {
-			kit.Button(c, tk, "Cancel", kit.ButtonOpts{Variant: kit.Secondary})
-			kit.Button(c, tk, "Change password", kit.ButtonOpts{})
+			kit.Button(tk, "Cancel", kit.ButtonOpts{Variant: kit.Secondary})
+			kit.Button(tk, "Change password", kit.ButtonOpts{})
 		},
 	}, func() {
-		ui.Column(c).Gap(16).Children(func() {
-			kit.Field(c, tk, "Current password", "", "", func() {
-				kit.PasswordInput(c, tk, &g.password, &g.shown, "Current password", "")
+		ui.Column().Style(s.Gap(16)).Children(func() {
+			kit.Field(tk, "Current password", "", "", func() {
+				kit.PasswordInput(tk, g.password, g.shown, "Current password", "")
 			})
-			kit.Field(c, tk, "New password", "Use at least 6 characters.", "", func() {
-				kit.PasswordInput(c, tk, &g.next, &g.nextShown, "New password", "")
+			kit.Field(tk, "New password", "Use at least 6 characters.", "", func() {
+				kit.PasswordInput(tk, g.next, g.nextShown, "New password", "")
 			})
 		})
 	})
-	kit.Drawer(c, tk, &g.drawer, "Ada Lovelace", theme.DrawerMaxWidth, func() {
-		ui.Column(c).Gap(16).AlignItems(ui.Start).Children(func() {
-			kit.WorkerAvatar(c, tk, "w-1", "Ada Lovelace", "working", nil, kit.AvatarXL, true)
-			ui.Text(c, "Writes the release notes and keeps the changelog short.").TextColor(tk.TextSecondary)
-			kit.Tabs(c, tk, &g.tab, "Drawer tabs", []string{"Profile", "Edit", "Env"})
+	kit.Drawer(tk, g.drawer, "Ada Lovelace", theme.DrawerMaxWidth, func() {
+		ui.Column().Style(s.Gap(16), s.Align(s.Start)).Children(func() {
+			kit.WorkerAvatar(tk, avatar("w-1", "Ada Lovelace", "working", nil), kit.AvatarXL, true)
+			ui.Text("Writes the release notes and keeps the changelog short.").Style(s.TextColor(tk.TextSecondary))
+			kit.Tabs(tk, g.tab, "Drawer tabs", []string{"Profile", "Edit", "Env"})
 		})
 	})
 }
 
 func overlayShots() []overlayShot {
-	widgets := &widgetGallery{theme: 2, sound: true, wipe: true, engine: "codex", toasts: []kit.Toast{
-		{Tone: kit.ToneSuccess, Title: "Plugin installed", Description: "Telegram is ready to receive messages."},
-		{Tone: kit.ToneDanger, Title: "Could not stop the task", Description: "connection refused"},
-		{Tone: kit.ToneInfo, Title: "Notifications are on"},
-	}}
-	dialog := &overlayGallery{dialog: true, password: "hunter2"}
-	drawer := &overlayGallery{drawer: true}
-	popover := &overlayGallery{popover: true}
-	selecting := &overlayGallery{engine: "claude"}
+	widgets := &widgetGallery{
+		period: ui.NewSignal(0), theme: ui.NewSignal(2), tab: ui.NewSignal(0),
+		sound: ui.NewSignal(true), multiline: ui.NewSignal(false), lock: ui.NewSignal(false),
+		wipe: ui.NewSignal(true), keep: ui.NewSignal(false), engine: ui.NewSignal("codex"), size: ui.NewSignal(""),
+		toasts: newToastQueue(
+			kit.Toast{Tone: kit.ToneSuccess, Title: "Plugin installed", Description: "Telegram is ready to receive messages."},
+			kit.Toast{Tone: kit.ToneDanger, Title: "Could not stop the task", Description: "connection refused"},
+			kit.Toast{Tone: kit.ToneInfo, Title: "Notifications are on"},
+		),
+	}
+	dialog := newOverlayGallery()
+	dialog.dialog.Set(true)
+	dialog.password.Set("hunter2")
+	drawer := newOverlayGallery()
+	drawer.drawer.Set(true)
+	popover := newOverlayGallery()
+	popover.popover.Set(true)
+	selecting := newOverlayGallery()
+	selecting.engine.Set("claude")
 	return []overlayShot{
 		{name: "kit-widgets", w: 1280, h: 860, view: widgets.view, texts: []string{"Market", "Profile", "Read files", "Codex", "Plugin installed"},
 			prepare: func(t *testing.T, tt *ui.Tester) {
@@ -712,11 +804,13 @@ func overlayShots() []overlayShot {
 		{name: "kit-drawer", w: 1280, h: 800, view: drawer.view, texts: []string{"Ada Lovelace", "Drawer tabs"}},
 		{name: "kit-popover", w: 1280, h: 800, view: popover.view, texts: []string{"Unread only"},
 			prepare: func(t *testing.T, tt *ui.Tester) {
+				tt.MoveTo(ui.Point{})
+				tt.Advance(time.Second)
 				r, ok := tt.Find("Worker settings")
 				if !ok {
 					t.Fatal("icon button not found")
 				}
-				tt.Move(r.X+r.W/2, r.Y+r.H/2)
+				tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 				tt.Advance(time.Second)
 			}},
 		{name: "kit-select", w: 1280, h: 800, view: selecting.view, texts: []string{"Claude Code"},

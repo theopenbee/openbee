@@ -47,6 +47,7 @@ func (s *SetupSession) changed() {
 }
 
 func (p *PluginsState) StartSetup(pluginID string, onUpdate func(*SetupSession)) *SetupSession {
+	p.s.touch()
 	p.CancelSetup(p.setup)
 	if onUpdate == nil {
 		onUpdate = func(*SetupSession) {}
@@ -79,6 +80,7 @@ func (p *PluginsState) StartSetup(pluginID string, onUpdate func(*SetupSession))
 }
 
 func (p *PluginsState) SendSetupInput(s *SetupSession, text string, done func(error)) {
+	p.s.touch()
 	done = orNop(done)
 	if s == nil || s.ID == "" {
 		done(errNoSetupSession)
@@ -92,6 +94,7 @@ func (p *PluginsState) SendSetupInput(s *SetupSession, text string, done func(er
 }
 
 func (p *PluginsState) CancelSetup(s *SetupSession) {
+	p.s.touch()
 	if s == nil || s.closed {
 		return
 	}

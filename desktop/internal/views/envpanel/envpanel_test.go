@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -30,7 +31,7 @@ type host struct {
 	*testkit.Harness
 	t         *testing.T
 	panel     *envpanel.Panel
-	effective bool
+	effective *ui.Signal[bool]
 }
 
 func envOf(id, scope, scopeID, key, masked string, updated time.Duration) api.EnvConfig {
@@ -61,23 +62,22 @@ func workerEnvs() func(st *fakeapi.State) {
 func newHost(t *testing.T, w int, scope, scopeID string, inset bool, seed func(st *fakeapi.State)) *host {
 	t.Helper()
 	hs := testkit.SignedIn(t, w, hostH, seed)
-	h := &host{Harness: hs, t: t}
+	h := &host{Harness: hs, t: t, effective: ui.NewSignal(false)}
 	h.panel = envpanel.New(hs.Store, scope, scopeID, "Worker Variables", "Passed to this worker.", inset)
-	hs.T = testkit.NewTester(h.build, w, hostH)
+	hs.T = ui.NewTesterWith(h.build, float32(w), hostH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Now: time.Now()})
 	h.settle()
 	return h
 }
 
-func (h *host) build(c *ui.Context) {
-	c.DisableAnimations()
-	tk := theme.Apply(c)
-	ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Padding(hostPad).Gap(hostPad).Children(func() {
-				h.panel.View(c)
-				if h.effective {
-					envpanel.Effective(c, h.Store, workerID)
-				}
+func (h *host) build() {
+	ui.Current().DisableAnimations()
+	theme.Install()
+	tk := theme.Adaptive()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Background), s.TextColor(tk.Foreground)).Children(func() {
+		ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			ui.Column().Style(s.Padding(hostPad), s.Gap(hostPad)).Children(func() {
+				h.panel.View()
+				ui.Show(h.effective, func() { envpanel.Effective(h.Store, workerID) })
 			})
 		})
 	})
@@ -103,7 +103,10 @@ func (h *host) clickAfter(name string) {
 	if !ok {
 		h.t.Fatalf("no %q to click after; texts %q", name, h.T.Texts())
 	}
-	h.T.ClickAt(r.X+r.W+afterGap, r.Y+r.H/2)
+	h.T.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + 1}, 0, r.H)
+	h.settle()
+	r, _ = h.T.Find(name)
+	h.T.ClickAt(ui.Point{X: r.X + r.W + afterGap, Y: r.Y + r.H/2})
 	h.settle()
 }
 
@@ -195,6 +198,19 @@ func (h *host) serverKeys(scope, scopeID string) []string {
 	return keys
 }
 
+func (h *host) wantTracked() {
+	h.t.Helper()
+	if u := h.T.Untracked(); len(u) > 0 {
+		h.t.Fatalf("untracked: %v", u)
+	}
+	if w := h.T.OwnedWrites(); len(w) > 0 {
+		h.t.Fatalf("owned writes: %v", w)
+	}
+	if e := h.T.StaticEffects(); len(e) > 0 {
+		h.t.Fatalf("static effects: %v", e)
+	}
+}
+
 func (h *host) rowY(key string) float32 {
 	h.t.Helper()
 	r, ok := h.T.Find(key)
@@ -219,6 +235,7 @@ func TestListShowsRows(t *testing.T) {
 	if got := h.Fake.Calls(http.MethodGet, envsPath); len(got) != 1 || got[0].Query != "scope=worker&scope_id=w1" {
 		t.Fatalf("env calls = %+v, want one worker-scoped list", got)
 	}
+	h.wantTracked()
 }
 
 func TestJustNowAndMissingTime(t *testing.T) {
@@ -234,13 +251,14 @@ func TestUpdatedHiddenOnNarrowCard(t *testing.T) {
 	h.wantShown("DB_URL", "post****able", locales.EnvConfigEditLabel("DB_URL"))
 	h.wantHidden(locales.EnvConfigUpdated(locales.TimeMinutesAgo(3)), "·")
 
-	h.T.SetSize(wideW, hostH)
+	h.T.Resize(wideW, hostH)
 	h.settle()
 	h.wantShown(locales.EnvConfigUpdated(locales.TimeMinutesAgo(3)))
 
-	h.T.SetSize(narrowW, hostH)
+	h.T.Resize(narrowW, hostH)
 	h.settle()
 	h.wantHidden(locales.EnvConfigUpdated(locales.TimeMinutesAgo(3)))
+	h.wantTracked()
 }
 
 func TestLoadingShowsSkeleton(t *testing.T) {
@@ -296,6 +314,7 @@ func TestLoadErrorRetry(t *testing.T) {
 	h.click(locales.CommonRetry())
 	h.wantShown("DB_URL", locales.EnvConfigAdd())
 	h.wantHidden(locales.EnvConfigLoadError())
+	h.wantTracked()
 }
 
 func TestCopyKey(t *testing.T) {
@@ -436,6 +455,7 @@ func TestAddVariableReservedKey(t *testing.T) {
 	h.T.Type("y")
 	h.settle()
 	h.wantHidden(locales.EnvConfigSaveError())
+	h.wantTracked()
 }
 
 func TestSaveAndAddAnother(t *testing.T) {
@@ -495,6 +515,7 @@ func TestSaveAndAddAnother(t *testing.T) {
 	}
 	h.wantShown(locales.EnvConfigShowValue())
 	h.wantHidden(locales.EnvConfigValueLength(5))
+	h.wantTracked()
 }
 
 func TestValueField(t *testing.T) {
@@ -549,6 +570,7 @@ func TestValueField(t *testing.T) {
 	if len(got) != 1 || got[0]["value"] != "line one\nline two" {
 		t.Fatalf("POST bodies = %v, want the two-line value", got)
 	}
+	h.wantTracked()
 }
 
 func TestEditVariable(t *testing.T) {
@@ -575,6 +597,7 @@ func TestEditVariable(t *testing.T) {
 	}
 	h.wantHidden(locales.EnvConfigEditDescription())
 	h.wantShown("DB_URL", locales.EnvConfigUpdated(locales.TimeJustNow()))
+	h.wantTracked()
 }
 
 func TestEditVariableErrorsAndReset(t *testing.T) {
@@ -604,6 +627,7 @@ func TestEditVariableErrorsAndReset(t *testing.T) {
 	h.wantHidden(locales.EnvConfigHideValue(), locales.EnvConfigValueLength(5), locales.EnvConfigSaveError())
 	h.click(locales.CommonCancel())
 	h.wantHidden(locales.EnvConfigEditDescription())
+	h.wantTracked()
 }
 
 func TestDeleteVariable(t *testing.T) {
@@ -631,6 +655,7 @@ func TestDeleteVariable(t *testing.T) {
 	if got := h.serverKeys("worker", workerID); !slices.Equal(got, []string{"DB_URL", "OLD_TOKEN"}) {
 		t.Fatalf("server keys = %v", got)
 	}
+	h.wantTracked()
 }
 
 func TestDeleteLastVariableShowsEmptyState(t *testing.T) {
@@ -653,7 +678,7 @@ func TestDialogFooterLayout(t *testing.T) {
 		t.Fatal("the footer is above the key field")
 	}
 
-	h.T.SetSize(narrowW, hostH)
+	h.T.Resize(narrowW, hostH)
 	h.settle()
 	cr, _ = h.T.Find(locales.CommonCancel())
 	ar, _ = h.T.Find(locales.EnvConfigSaveAndAddAnother())
@@ -671,7 +696,7 @@ func TestEffectiveVarsWorkerOverrides(t *testing.T) {
 		envOf("w3", "worker", "w2", "OTHER", "other****", time.Minute),
 		envOf("b1", "bee", "default", "BEE_ONLY", "bee****", time.Minute),
 	))
-	h.effective = true
+	h.effective.Set(true)
 	h.settle()
 	h.wantShown(locales.EnvConfigEffectiveTitle(), locales.WorkerDetailEffectiveEnvDescription(),
 		"TOKEN", "glob****", "work-db****", "work-api****", locales.EnvConfigSourceGlobal(), locales.EnvConfigSourceWorker())
@@ -688,11 +713,12 @@ func TestEffectiveVarsWorkerOverrides(t *testing.T) {
 	if work, glob := h.rowY("work-api****"), h.rowY("glob****"); work >= glob {
 		t.Fatalf("masked values are not under their keys: work-api at y=%v, glob at y=%v", work, glob)
 	}
+	h.wantTracked()
 }
 
 func TestEffectiveVarsEmptyAndLoading(t *testing.T) {
 	h := newHost(t, wideW, "worker", workerID, true, seedEnvs(envOf("b1", "bee", "default", "BEE_ONLY", "****", time.Minute)))
-	h.effective = true
+	h.effective.Set(true)
 	h.settle()
 	h.wantShown(locales.EnvConfigEffectiveTitle(), locales.EnvConfigNoEffective())
 
@@ -702,11 +728,12 @@ func TestEffectiveVarsEmptyAndLoading(t *testing.T) {
 	h.settle()
 	h.wantShown(locales.EnvConfigEffectiveTitle())
 	h.wantHidden(locales.EnvConfigNoEffective())
+	h.wantTracked()
 }
 
 func TestEffectiveVarsFollowEdits(t *testing.T) {
 	h := newHost(t, wideW, "bee", "default", true, seedEnvs(envOf("g1", "global", "", "TOKEN", "glob****", time.Minute)))
-	h.effective = true
+	h.effective.Set(true)
 	h.settle()
 	h.wantShown("glob****", locales.EnvConfigSourceGlobal())
 	h.wantHidden(locales.EnvConfigSourceWorker())
@@ -715,4 +742,5 @@ func TestEffectiveVarsFollowEdits(t *testing.T) {
 	h.settle()
 	h.wantShown("work****alue", locales.EnvConfigSourceWorker())
 	h.wantHidden("glob****", locales.EnvConfigSourceGlobal())
+	h.wantTracked()
 }

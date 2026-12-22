@@ -137,6 +137,7 @@ func (p *PluginsState) SetActive(active bool) {
 	if p.active == active {
 		return
 	}
+	p.s.touch()
 	p.active = active
 	if !active {
 		p.stop()
@@ -154,6 +155,7 @@ func (p *PluginsState) Watch(id string) {
 	if p.watched == id {
 		return
 	}
+	p.s.touch()
 	p.watched = id
 	p.schedule()
 }
@@ -201,6 +203,7 @@ func (p *PluginsState) OperationPluginID(op api.PluginOperation) string {
 }
 
 func (p *PluginsState) RefreshCatalog(done func(error)) {
+	p.s.touch()
 	done = orNop(done)
 	p.s.async(func(ctx context.Context, c *api.Client) func() {
 		ctx, cancel := context.WithTimeout(ctx, catalogRefresh)
@@ -216,6 +219,7 @@ func (p *PluginsState) RefreshCatalog(done func(error)) {
 }
 
 func (p *PluginsState) Install(spec string, done func(api.PluginOperation, error)) {
+	p.s.touch()
 	done = orNopOp(done)
 	pkg := model.SpecPackage(spec)
 	p.requested[pkg] = true
@@ -232,6 +236,7 @@ func (p *PluginsState) Install(spec string, done func(api.PluginOperation, error
 }
 
 func (p *PluginsState) Uninstall(id string, done func(api.PluginOperation, error)) {
+	p.s.touch()
 	done = orNopOp(done)
 	p.Pending[id] = true
 	p.s.async(func(ctx context.Context, c *api.Client) func() {
@@ -247,6 +252,7 @@ func (p *PluginsState) Uninstall(id string, done func(api.PluginOperation, error
 }
 
 func (p *PluginsState) Toggle(id string, enable bool, done func(error)) {
+	p.s.touch()
 	p.toggling[id] = enable
 	toast := locales.Messages.PluginsToastDisabled
 	if enable {
@@ -265,6 +271,7 @@ func (p *PluginsState) Toggle(id string, enable bool, done func(error)) {
 }
 
 func (p *PluginsState) Restart(id string, done func(error)) {
+	p.s.touch()
 	done = orNop(done)
 	reloaded := func(err error) {
 		if err == nil && p.isAvatarPack(id) {
@@ -282,6 +289,7 @@ func (p *PluginsState) isAvatarPack(id string) bool {
 }
 
 func (p *PluginsState) SaveSettings(id string, u api.PluginSettingsUpdate, done func(error)) {
+	p.s.touch()
 	done = orNop(done)
 	p.s.async(func(ctx context.Context, c *api.Client) func() {
 		err := c.UpdatePluginSettings(ctx, id, u)

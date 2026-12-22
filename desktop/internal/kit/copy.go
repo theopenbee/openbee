@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -15,82 +16,73 @@ const (
 	copyPaddingX = 12
 )
 
-func CopyButton(c *ui.Context, tk theme.Tokens, text, label string) ui.Element {
+var labelFont = s.Of(s.Font(theme.FontStack), s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)))
+
+func CopyButton[T ui.StringValue](tk theme.Tokens, text T, label string) ui.Element {
 	if label == "" {
 		label = locales.ArcCopyButtonCopy()
 	}
 	copiedText := locales.ArcCopyButtonCopied()
-	b := ui.ButtonBase(c).Label(label).MinHeight(theme.ControlSM).PaddingX(copyPaddingX).Gap(buttonGap).
-		Radius(theme.RadiusControl).FontSize(bodyFontSize).FontWeight(mediumWeight).TextColor(tk.Foreground)
-	copied := copyFeedbackOn(c, b, text, label)
-	bg, border := tk.Surface, tk.Border
-	if b.Hovered() || b.Pressed() {
-		bg, border = tk.SurfaceMuted, tk.BorderStrong
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).Border(1, b.AnimateColor("border", border, fast))
-	squeezeOnPress(b, pressScale)
-	labelWidth := max(textWidth(c, label), textWidth(c, copiedText))
+	b := ui.ButtonBase().Label(label).Style(
+		s.MinHeight(theme.ControlSM), s.Padding(0, copyPaddingX, 0, copyPaddingX), s.Gap(buttonGap),
+		s.Radius(theme.RadiusControl), s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)),
+		s.TextColor(tk.Foreground), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
+		s.Hover(s.Background(tk.SurfaceMuted), s.BorderColor(tk.BorderStrong)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.BorderColor(tk.BorderStrong), s.Scale(pressScale)),
+		fastControl,
+	)
+	copied := copyFeedbackOn(b, Str(text), label)
+	labelWidth := max(textWidth(label), textWidth(copiedText))
 	return b.Children(func() {
-		shown := label
-		if copied {
-			shown = copiedText
-		}
-		copyGlyph(c, tk, copied)
-		ui.Text(c, shown).SingleLine().MinWidth(labelWidth)
+		copyGlyph(tk, copied.Get)
+		ui.Text(func() string {
+			if copied.Get() {
+				return copiedText
+			}
+			return label
+		}).Style(s.SingleLine(true), s.MinWidth(labelWidth))
 	})
 }
 
-func CopyIconButton(c *ui.Context, tk theme.Tokens, text, label string) ui.Element {
+func CopyIconButton[T ui.StringValue](tk theme.Tokens, text T, label string) ui.Element {
 	if label == "" {
 		label = locales.ArcCopyButtonCopy()
 	}
-	b := ui.ButtonBase(c).Label(label).Size(theme.ControlSM, theme.ControlSM).Shrink(0).Radius(theme.RadiusControl)
-	copied := copyFeedbackOn(c, b, text, label)
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextSecondary
-	if b.Hovered() || b.Pressed() {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).TextColor(b.AnimateColor("fg", fg, fast))
-	squeezeOnPress(b, iconPressScale)
-	return b.Children(func() { copyGlyph(c, tk, copied) })
+	b := ui.ButtonBase().Label(label).Style(
+		s.Width(theme.ControlSM), s.Height(theme.ControlSM), s.NoShrink(true), s.Radius(theme.RadiusControl),
+		s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary),
+		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
+		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), s.Scale(iconPressScale)),
+		fastControl,
+	)
+	copied := copyFeedbackOn(b, Str(text), label)
+	return b.Children(func() { copyGlyph(tk, copied.Get) })
 }
 
-func copyFeedbackOn(c *ui.Context, b ui.Element, text, label string) bool {
-	copiedAt := ui.Local(b, "copied", func() time.Time { return time.Time{} })
-	if b.Clicked() {
-		c.WriteClipboard(text)
-		*copiedAt = c.Now()
+func copyFeedbackOn(b ui.Element, text func() string, label string) *ui.Signal[bool] {
+	c := ui.Current()
+	copied := ui.NewSignal(false)
+	cancel := func() {}
+	ui.OnCleanup(func() { cancel() })
+	b.OnClick(func() {
+		c.WriteClipboard(text())
+		copied.Set(true)
+		cancel()
+		cancel = c.After(copyFeedback, func() { copied.Set(false) })
 		c.Announce(locales.ArcCopyButtonCopiedAnnouncement(label))
-	}
-	left := copyFeedback - c.Now().Sub(*copiedAt)
-	copied := !copiedAt.IsZero() && left > 0
-	if copied {
-		c.After(left)
-	}
+	})
 	return copied
 }
 
-func squeezeOnPress(b ui.Element, squeeze float32) {
-	scale := float32(1)
-	if b.Pressed() {
-		scale = squeeze
-	}
-	scale = b.AnimateTo("press", scale, ui.Snappy)
-	b.Scale(scale, scale)
+func copyGlyph(tk theme.Tokens, copied func() bool) {
+	ui.Icon(func() *ui.SVG {
+		if copied() {
+			return icons.Get("check")
+		}
+		return icons.Get("copy")
+	}).Style(s.Width(copyIcon), s.Height(copyIcon), s.NoShrink(true), s.When(copied, s.TextColor(tk.Success)))
 }
 
-func copyGlyph(c *ui.Context, tk theme.Tokens, copied bool) {
-	icon := "copy"
-	if copied {
-		icon = "check"
-	}
-	glyph := ui.Icon(c, icons.Get(icon)).Size(copyIcon, copyIcon).Shrink(0)
-	if copied {
-		glyph.TextColor(tk.Success)
-	}
-}
-
-func textWidth(c *ui.Context, s string) float32 {
-	w, _ := c.MeasureText(0, ui.Span{Text: s, Size: bodyFontSize, Weight: mediumWeight})
-	return w
+func textWidth(text string) float32 {
+	return ui.ShapeText(text, labelFont, 0).Width
 }

@@ -46,6 +46,9 @@ func TestAboutShowsVersions(t *testing.T) {
 	if n := len(f.Fake.Calls(http.MethodGet, versionAPI)); n != 1 {
 		t.Fatalf("version fetched %d times, want 1", n)
 	}
+	if u := f.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
 }
 
 func TestAboutWithoutSelfUpdateLinksToDownloads(t *testing.T) {
@@ -101,7 +104,7 @@ func TestAboutChecksForUpdates(t *testing.T) {
 	if u.Checks != 1 {
 		t.Fatalf("checks = %d, want 1", u.Checks)
 	}
-	u.Last = f.T.Now().Add(-3 * time.Hour)
+	u.Last = time.Now().Add(-3 * time.Hour)
 	f.Root.OpenSettings(settings.SectionEnv)
 	f.settle()
 	f.Root.OpenSettings(settings.SectionAbout)

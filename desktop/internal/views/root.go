@@ -3,6 +3,7 @@ package views
 import (
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -30,14 +31,14 @@ type Root struct {
 	account  *account.Account
 	chat     *chat.View
 	search   *search.Palette
-	help     shortcuts.Help
+	help     *shortcuts.Help
 	chatLoc  string
 }
 
 func NewRoot(s *store.Store) *Root {
-	r := &Root{s: s, router: ui.NewRouter("/"), chatLoc: route.ChatPath}
+	r := &Root{s: s, router: ui.NewRouter("/"), chatLoc: route.ChatPath, help: shortcuts.NewHelp()}
 	r.account = account.New(s, r.checkUpdates, r.help.Toggle)
-	r.router.Transition = ui.TransitionNone
+	r.router.Transition = ui.PageNone
 	r.settings = settings.New(s, r.router, r.leaveSettings)
 	r.auth = auth.New(s, r.router)
 	r.chat = chat.New(s, r.router, r.togglePanel)
@@ -74,12 +75,12 @@ type panels struct {
 	run    *execution.Panel
 }
 
-func (p panels) View(c *ui.Context, conversationID string, panel route.Panel) {
-	if panel.Mode == route.ModeRun {
-		p.run.View(c, conversationID, panel)
+func (p panels) View(conversationID string, panel func() route.Panel) {
+	if ui.Untrack(panel).Mode == route.ModeRun {
+		p.run.View(conversationID, panel)
 		return
 	}
-	p.worker.View(c, conversationID, panel)
+	p.worker.View(conversationID, panel)
 }
 
 func (r *Root) togglePanel(cid string) {
@@ -95,97 +96,189 @@ func (r *Root) Nav() route.Nav {
 	return r.router
 }
 
-func (r *Root) View(c *ui.Context) {
-	tk := theme.Apply(c)
-	if r.s.Phase == store.PhaseReady {
-		r.s.Onboarding.Ensure()
-	}
-	r.follow(c)
-	if r.router.Path() != route.WelcomePath {
-		r.auth.HideWelcome()
-	}
-	ready := r.unlocked() && !r.holding()
-	if ready {
-		r.shortcuts(c)
-	}
-	ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-		if r.s.Phase == store.PhaseBoot {
-			if r.s.StartingLocal {
-				r.auth.Starting(c, tk)
-			}
-			return
+type pageKind int
+
+const (
+	pageNone pageKind = iota
+	pageStarting
+	pageConnect
+	pageSetup
+	pageLogin
+	pageWelcome
+	pageChat
+	pageSettings
+)
+
+type followState struct {
+	phase    store.Phase
+	holding  bool
+	pending  bool
+	location string
+	wide     bool
+}
+
+func (r *Root) View() {
+	theme.Install()
+	tk := theme.Adaptive()
+	c := ui.Current()
+	st := r.s
+	ready := ui.NewMemo(store.Get(st, func() bool { return r.unlocked() && !r.holding() }))
+	ui.Effect(func() {
+		st.Track()
+		if st.Phase == store.PhaseReady {
+			st.Onboarding.Ensure()
 		}
-		if r.holding() {
-			return
-		}
-		r.router.View(c, func(rt *ui.Route) { r.page(c, tk, rt) }).Grow(1)
 	})
-	if !route.IsSettings(r.router.Path()) || r.s.Phase != store.PhaseReady {
-		r.settings.Hide()
-	}
-	r.s.WatchExecution(r.shownRun())
-	if ready {
-		r.account.Dialogs(c)
-		r.search.View(c, tk, r.current(), r.current() != "")
-		r.help.View(c, tk)
-	} else {
-		r.account.Close()
-		r.search.Close()
-		r.help.Open = false
-	}
-	if r.s.FocusedDetached() == "" {
-		r.s.PruneToasts()
-		kit.ShowToasts(c, tk, &r.s.Toasts)
-	}
+	ui.Watch(func() followState {
+		st.Track()
+		return followState{
+			phase:    st.Phase,
+			holding:  r.holding(),
+			pending:  st.OnboardingPending(),
+			location: r.router.Location(),
+			wide:     c.Size().Get().Width >= theme.BreakTwoPane,
+		}
+	}, func(f, _ followState) { r.follow(f) })
+	ui.Watch(r.router.Path, func(path, _ string) {
+		if path != route.WelcomePath {
+			r.auth.HideWelcome()
+		}
+	})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Background), style.TextColor(tk.Foreground)).Children(func() {
+		ui.DynamicOn(store.Get(st, r.pageKind), func(k pageKind) { r.page(tk, k) })
+	})
+	ui.Watch(store.Get(st, func() bool { return route.IsSettings(r.router.Path()) && st.Phase == store.PhaseReady }), func(shown, _ bool) {
+		if !shown {
+			r.settings.Hide()
+		}
+	})
+	ui.Effect(func() {
+		st.Track()
+		st.WatchExecution(r.shownRun())
+	})
+	ui.Show(ready.Get, func() {
+		r.shortcuts()
+		r.account.Dialogs()
+		r.search.View(tk, r.current, func() bool { return r.current() != "" })
+		r.help.View(tk)
+	})
+	ui.Watch(ready.Get, func(on, _ bool) {
+		if !on {
+			r.account.Close()
+			r.search.Close()
+			r.help.Open.Set(false)
+		}
+	})
+	kit.ShowToastsWhen(tk, func() bool {
+		st.Track()
+		if st.FocusedDetached() != "" {
+			return false
+		}
+		st.PruneToasts()
+		return true
+	}, &st.Toasts)
 }
 
-func (r *Root) page(c *ui.Context, tk theme.Tokens, rt *ui.Route) {
+func (r *Root) pageKind() pageKind {
 	switch {
-	case rt.Match(route.ConnectPath):
-		r.auth.Connect(c, tk, rt.Page())
-	case rt.Match(route.SetupPath):
-		r.auth.Setup(c, tk, rt.Page())
-	case rt.Match(route.LoginPath):
-		r.auth.Login(c, tk, rt.Page())
-	case r.s.Phase != store.PhaseReady:
-	case rt.Match(route.WelcomePath):
-		r.auth.Welcome(c, tk, rt.Page(), func(id string) { r.settings.Open(settings.SectionPlugins, id) })
-	case rt.Match(route.ChatPath):
-		r.shell.View(c, "")
-	case rt.Match(route.ChatPath + "/{conversation}"):
-		r.shell.View(c, rt.Param("conversation"))
-	case rt.Match(route.SettingsPath + "/{section}"):
-		r.settings.View(c, rt.Param("section"), "")
-	case rt.Match(route.SettingsPath + "/" + settings.SectionPlugins + "/{plugin}"):
-		r.settings.View(c, settings.SectionPlugins, rt.Param("plugin"))
+	case r.s.Phase == store.PhaseBoot:
+		if r.s.StartingLocal {
+			return pageStarting
+		}
+		return pageNone
+	case r.holding():
+		return pageNone
 	}
+	path := r.router.Path()
+	switch {
+	case path == route.ConnectPath:
+		return pageConnect
+	case path == route.SetupPath:
+		return pageSetup
+	case path == route.LoginPath:
+		return pageLogin
+	case r.s.Phase != store.PhaseReady:
+		return pageNone
+	case path == route.WelcomePath:
+		return pageWelcome
+	case path == route.ChatPath || conversationParam(path) != "":
+		return pageChat
+	case settingsPage(path) != "":
+		return pageSettings
+	}
+	return pageNone
 }
 
-func (r *Root) follow(c *ui.Context) {
-	if r.holding() {
+func settingsPage(path string) string {
+	rest, ok := strings.CutPrefix(path, route.SettingsPath+"/")
+	if !ok || rest == "" {
+		return ""
+	}
+	section, plugin, nested := strings.Cut(rest, "/")
+	switch {
+	case !nested:
+		return section
+	case section == settings.SectionPlugins && plugin != "" && !strings.Contains(plugin, "/"):
+		return section
+	}
+	return ""
+}
+
+func settingsPlugin(path string) string {
+	rest, ok := strings.CutPrefix(path, route.SettingsPath+"/"+settings.SectionPlugins+"/")
+	if !ok || strings.Contains(rest, "/") {
+		return ""
+	}
+	return rest
+}
+
+func (r *Root) page(tk theme.Tokens, k pageKind) {
+	page := ui.Column().Style(style.Grow(1), style.MinHeight(0))
+	page.Children(func() {
+		switch k {
+		case pageStarting:
+			r.auth.Starting(tk)
+		case pageConnect:
+			r.auth.Connect(tk, page)
+		case pageSetup:
+			r.auth.Setup(tk, page)
+		case pageLogin:
+			r.auth.Login(tk, page)
+		case pageWelcome:
+			r.auth.Welcome(tk, page, func(id string) { r.settings.Open(settings.SectionPlugins, id) })
+		case pageChat:
+			r.shell.View(func() string { return conversationParam(r.router.Path()) })
+		case pageSettings:
+			r.settings.View(func() string { return settingsPage(r.router.Path()) }, func() string { return settingsPlugin(r.router.Path()) })
+		}
+	})
+}
+
+func (r *Root) follow(f followState) {
+	if f.holding {
 		return
 	}
 	path := r.router.Path()
-	if target, move := phaseRoute(r.s.Phase, r.s.OnboardingPending(), path); move {
+	if target, move := phaseRoute(f.phase, f.pending, path); move {
 		r.router.Replace(target)
 		path = target
 	}
-	if r.s.Phase == store.PhaseReady && route.IsSettings(path) && !settings.Routable(path) {
+	if f.phase == store.PhaseReady && route.IsSettings(path) && !settings.Routable(path) {
 		path = route.Settings(settings.SectionEnv, "")
 		r.router.Replace(path)
 	}
-	if param := conversationParam(path); r.s.Phase == store.PhaseReady && param != "" && route.ConversationID(param) == "" {
+	if param := conversationParam(path); f.phase == store.PhaseReady && param != "" && route.ConversationID(param) == "" {
 		path = route.Chat(api.BeeConversation)
 		r.router.Replace(path)
 	}
-	if w, _ := c.Size(); r.s.Phase == store.PhaseReady && path == route.ChatPath && w >= theme.BreakTwoPane {
+	if f.phase == store.PhaseReady && path == route.ChatPath && f.wide {
 		target := route.Chat(api.BeeConversation)
 		if _, query, ok := strings.Cut(r.router.Location(), "?"); ok {
 			target += "?" + query
 		}
 		r.router.Replace(target)
 	}
-	if r.s.Phase == store.PhaseReady && route.IsChat(r.router.Path()) {
+	if f.phase == store.PhaseReady && route.IsChat(r.router.Path()) {
 		r.chatLoc = r.router.Location()
 	}
 }
@@ -249,12 +342,12 @@ func (r *Root) OpenConversation(cid string) {
 	}
 }
 
-func (r *Root) shortcuts(c *ui.Context) {
-	shortcuts.QuickSearch.Register(c, r.search.Toggle)
-	shortcuts.ShowShortcuts.Register(c, r.help.Toggle)
-	shortcuts.NewConversation.Register(c, r.startOver)
-	shortcuts.PreviousConversation.Register(c, func() { r.step(-1) })
-	shortcuts.NextConversation.Register(c, func() { r.step(1) })
+func (r *Root) shortcuts() {
+	shortcuts.QuickSearch.Register(r.search.Toggle)
+	shortcuts.ShowShortcuts.Register(r.help.Toggle)
+	shortcuts.NewConversation.Register(r.startOver)
+	shortcuts.PreviousConversation.Register(func() { r.step(-1) })
+	shortcuts.NextConversation.Register(func() { r.step(1) })
 }
 
 func (r *Root) shownRun() string {

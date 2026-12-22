@@ -75,6 +75,13 @@ func pressSubmit(t *testing.T, h *testkit.Harness, name string) {
 	t.Fatalf("Tab never reached the %q button", name)
 }
 
+func untracked(t *testing.T, h *testkit.Harness) {
+	t.Helper()
+	if u := h.T.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked: %v", u)
+	}
+}
+
 func wantText(t *testing.T, h *testkit.Harness, text string) {
 	t.Helper()
 	if !h.T.HasText(text) {
@@ -98,6 +105,7 @@ func TestConnectScreenDefaultsLocalhost(t *testing.T) {
 	if got := value(t, h, locales.ConnectServerLabel()); got != "http://localhost:19876" {
 		t.Fatalf("server address = %q, want http://localhost:19876", got)
 	}
+	untracked(t, h)
 }
 
 func TestConnectShowsUnreachable(t *testing.T) {
@@ -194,6 +202,7 @@ func TestLoginValidation(t *testing.T) {
 	if !h.T.Focused(locales.LoginPassword()) {
 		t.Error("focus did not move to the password field")
 	}
+	untracked(t, h)
 }
 
 func TestLogin401ShowsAlert(t *testing.T) {
@@ -262,6 +271,7 @@ func TestSetupValidation(t *testing.T) {
 	fill(t, h, locales.SetupUsername(), "  ")
 	click(t, h, locales.SetupSubmit())
 	wantText(t, h, locales.SetupUsernameRequired())
+	untracked(t, h)
 }
 
 func TestSetupSignsIn(t *testing.T) {
@@ -344,15 +354,15 @@ func TestDragBandOnlyWithHiddenTitleBar(t *testing.T) {
 	} {
 		h := newHarness(t, nil)
 		fill(t, h, locales.ConnectServerLabel(), "http://")
-		h.T.SetSize(width, shortHeight)
+		h.T.Resize(width, shortHeight)
 		h.T.SetTitleBar(tc.bar)
-		h.T.Scroll(width/2, shortHeight/2, 0, shortHeight*10)
+		h.T.Scroll(ui.Point{X: width / 2, Y: shortHeight / 2}, 0, shortHeight*10)
 		h.Settle()
 		button, ok := h.T.Find(locales.ConnectSubmit())
 		if !ok || button.Y+button.H/2 >= dragBandHeight {
 			t.Fatalf("%s: submit button at %+v (found %v), want it under the top %d px", tc.name, button, ok, dragBandHeight)
 		}
-		h.T.ClickAt(button.X+button.W/2, button.Y+button.H/2)
+		h.T.ClickAt(button.Center())
 		h.Settle()
 		if got := h.T.HasText(locales.ConnectErrorInvalid()); got != tc.wantClicked {
 			t.Errorf("%s: clicking the button under the top edge submitted = %v, want %v", tc.name, got, tc.wantClicked)

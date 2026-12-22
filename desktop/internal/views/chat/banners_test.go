@@ -195,7 +195,7 @@ func TestBeeBusyActivity(t *testing.T) {
 	f := newFixture(t, wideW, wideH, api.BeeConversation, seedChat(team(), api.BeeConversation, message("m1", "bee", "", "Morning", time.Now())))
 	f.wantHidden(locales.ChatStatusRunning())
 
-	f.Store.Chat(api.BeeConversation).BeeBusy = true
+	f.Store.Post(func() { f.Store.Chat(api.BeeConversation).BeeBusy = true })
 	f.settleMotion()
 	f.wantActivityAboveComposer(locales.ChatStatusRunning(), locales.ChatComposerHint(), 2)
 
@@ -251,11 +251,11 @@ func TestHintHiddenWithoutSupport(t *testing.T) {
 	f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID))
 	f.wantShown(locales.NotificationsPromptTitle())
 
-	f.Fix.Notifier.Unsupported = true
+	f.Store.Post(func() { f.Fix.Notifier.Unsupported = true })
 	f.settleMotion()
 	f.wantHidden(locales.NotificationsPromptTitle())
 
-	f.Store.Prefs.NotificationsDenied = true
+	f.Store.Post(func() { f.Store.Prefs.NotificationsDenied = true })
 	f.settleMotion()
 	f.wantHidden(locales.NotificationsBlockedDesktopTitle())
 }

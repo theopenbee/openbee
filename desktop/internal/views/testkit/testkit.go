@@ -98,10 +98,8 @@ func mount(t testing.TB, st *store.Store, fake *fakeapi.Server, fix *storetest.F
 	return hs
 }
 
-func NewTester(view func(c *ui.Context), w, h int) *ui.Tester {
-	tt := ui.NewTester(view, w, h)
-	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
-	return tt
+func NewTester(view func(), w, h int) *ui.Tester {
+	return ui.NewTesterWith(view, float32(w), float32(h), ui.TesterOptions{ReduceMotion: true, Now: time.Now()})
 }
 
 func SignedIn(t testing.TB, w, h int, seed func(st *fakeapi.State)) *Harness {

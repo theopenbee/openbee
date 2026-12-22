@@ -102,6 +102,7 @@ func TestCreatePicksASuggestedModel(t *testing.T) {
 	if len(calls) != 1 || calls[0].Query != "" {
 		t.Fatalf("model list calls = %+v, want one without a worker", calls)
 	}
+	f.wantTracked()
 }
 
 func TestCreateModelFollowsTheEngine(t *testing.T) {
@@ -205,6 +206,7 @@ func TestEditShowsAndChangesTheModel(t *testing.T) {
 	if len(calls) != 1 || calls[0].Query != "worker_id=w1" {
 		t.Fatalf("model list calls = %+v, want one for w1", calls)
 	}
+	f.wantTracked()
 }
 
 func TestEditLeavesAnUnchangedModelOut(t *testing.T) {

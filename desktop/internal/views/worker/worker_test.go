@@ -5,9 +5,11 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -35,11 +37,11 @@ const (
 
 type noPane struct{}
 
-func (noPane) View(*ui.Context, string, route.Panel) {}
+func (noPane) View(string, func() route.Panel) {}
 
 type noAccount struct{}
 
-func (noAccount) View(*ui.Context) {}
+func (noAccount) View() {}
 
 type fixture struct {
 	*testkit.Harness
@@ -84,26 +86,45 @@ func chatted(id, kind string) api.ConversationSummary {
 	return sum
 }
 
+func chatParam(path string) string {
+	param, ok := strings.CutPrefix(path, route.ChatPath+"/")
+	if !ok || strings.Contains(param, "/") {
+		return ""
+	}
+	return param
+}
+
 func newFixture(t *testing.T, w int, path string, seed func(st *fakeapi.State)) *fixture {
 	t.Helper()
 	hs := testkit.SignedIn(t, w, wideH, seed)
 	f := &fixture{Harness: hs, t: t, router: ui.NewRouter(path)}
-	f.router.Transition = ui.TransitionNone
+	f.router.Transition = ui.PageNone
 	f.panel = worker.New(hs.Store, f.router)
 	sh := shell.New(hs.Store, f.router, noPane{}, f.panel, noAccount{}, func(string) {})
-	hs.T = testkit.NewTester(func(c *ui.Context) {
-		tk := theme.Apply(c)
-		ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-			f.router.View(c, func(rt *ui.Route) {
-				if rt.Match(route.ChatPath + "/{conversation}") {
-					sh.View(c, rt.Param("conversation"))
-				}
-			}).Grow(1)
+	param := func() string { return chatParam(f.router.Path()) }
+	hs.T = ui.NewTesterWith(func() {
+		theme.Install()
+		tk := theme.Adaptive()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Background), s.TextColor(tk.Foreground)).Children(func() {
+			ui.Show(func() bool { return param() != "" }, func() { sh.View(param) })
 		})
-		kit.ShowToasts(c, tk, &hs.Store.Toasts)
-	}, w, wideH)
+		kit.ShowToasts(tk, hs.Store.Track, &hs.Store.Toasts)
+	}, float32(w), wideH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Now: time.Now()})
 	f.settle()
 	return f
+}
+
+func (f *fixture) wantTracked() {
+	f.t.Helper()
+	if u := f.T.Untracked(); len(u) > 0 {
+		f.t.Fatalf("untracked: %v", u)
+	}
+	if w := f.T.OwnedWrites(); len(w) > 0 {
+		f.t.Fatalf("owned writes: %v", w)
+	}
+	if e := f.T.StaticEffects(); len(e) > 0 {
+		f.t.Fatalf("static effects: %v", e)
+	}
 }
 
 func (f *fixture) settle() {
@@ -114,7 +135,13 @@ func (f *fixture) settle() {
 
 func (f *fixture) click(name string) {
 	f.t.Helper()
-	if err := f.T.Click(name); err != nil {
+	err := f.T.Click(name)
+	if r, ok := f.T.Find(name); err != nil && ok {
+		f.T.Scroll(ui.Point{X: r.X + r.W/2, Y: r.Y + 1}, 0, r.H)
+		f.settle()
+		err = f.T.Click(name)
+	}
+	if err != nil {
 		f.t.Fatalf("click %q: %v (texts %q)", name, err, f.T.Texts())
 	}
 	f.settle()
@@ -124,7 +151,7 @@ func (f *fixture) pressControl(name string) {
 	f.t.Helper()
 	for _, a := range f.T.AccessAll() {
 		if a.Name == name && a.Focusable {
-			f.T.ClickAt(a.Bounds.X+a.Bounds.W/2, a.Bounds.Y+a.Bounds.H/2)
+			f.T.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
 			return
 		}
 	}
@@ -223,6 +250,7 @@ func TestPanelShowsProfile(t *testing.T) {
 	f.wantShown(locales.CommonNoDescription(), codexName,
 		locales.WorkerDetailConstraintsPanelEmptyTitle("Bob"), locales.WorkerDetailConstraintsPanelTemplatesToneTitle())
 	f.wantHidden("Writes the release notes", claudeName)
+	f.wantTracked()
 }
 
 func TestPanelLoadErrorRetry(t *testing.T) {
@@ -235,6 +263,7 @@ func TestPanelLoadErrorRetry(t *testing.T) {
 	f.click(locales.CommonRetry())
 	f.wantShown(locales.WorkerDetailEditInfo(), "Writes the release notes")
 	f.wantHidden(locales.WorkerDetailLoadError())
+	f.wantTracked()
 }
 
 func TestTabSwitchReplacesHistory(t *testing.T) {
@@ -259,6 +288,7 @@ func TestTabSwitchReplacesHistory(t *testing.T) {
 	f.click(locales.ChatPanelTabsPermissions())
 	f.wantShown(locales.ScopesReadWorkersTitle(), locales.ScopesReadTasksDescription())
 	f.wantHidden(aliceRules)
+	f.wantTracked()
 }
 
 func TestEditSavesOnlyChanged(t *testing.T) {
@@ -289,6 +319,7 @@ func TestEditSavesOnlyChanged(t *testing.T) {
 	}
 	f.wantHidden(locales.WorkerDetailEditInfoTitle())
 	f.wantShown("Ships every release", locales.ChatPanelTabsPermissions())
+	f.wantTracked()
 }
 
 func TestEditSaveErrorShowsAlert(t *testing.T) {
@@ -380,6 +411,7 @@ func TestConstraintsTemplateOpensEditor(t *testing.T) {
 	}
 	f.wantShown(zh.WorkerDetailConstraintsPanelSave())
 	f.wantHidden(zh.WorkerDetailConstraintsPanelEmptyTitle("Bob"))
+	f.wantTracked()
 }
 
 func TestConstraintsCmdEnterSaves(t *testing.T) {
@@ -396,6 +428,7 @@ func TestConstraintsCmdEnterSaves(t *testing.T) {
 	}
 	f.wantHidden(locales.WorkerDetailConstraintsPanelSave())
 	f.wantShown("Be brief.", locales.WorkerDetailConstraintsPanelCharCount(9))
+	f.wantTracked()
 }
 
 func TestConstraintsSaveErrorKeepsEditor(t *testing.T) {
@@ -440,6 +473,7 @@ func TestPermissionsToggleSavesImmediately(t *testing.T) {
 	if got := f.Fake.Snapshot().Workers[0].PermissionScopes; got != "read:workers" {
 		t.Fatalf("server scopes = %q, want read:workers", got)
 	}
+	f.wantTracked()
 }
 
 func TestPermissionsRevertOnError(t *testing.T) {
@@ -500,6 +534,7 @@ func TestEnvTabShowsVariablesAndEffective(t *testing.T) {
 	f.settle()
 	f.wantShown("BOB_ONLY", "glob****")
 	f.wantHidden("post****able")
+	f.wantTracked()
 }
 
 func TestEnvTabEmptyWorker(t *testing.T) {

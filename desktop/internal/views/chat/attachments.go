@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -158,20 +159,39 @@ func (l *photoLoads) retryFailed() {
 	clear(l.failed)
 }
 
-func (v *View) photo(c *ui.Context, name string, size photoSize) (ui.ImageSource, bool) {
+type photoView struct {
+	src    ui.ImageSource
+	failed bool
+}
+
+func (p photoView) pending() bool {
+	return p.src == nil && !p.failed
+}
+
+func (v *View) photoState(name string, size photoSize) *ui.Memo[photoView] {
+	c := ui.Current()
 	key := size.key(name)
-	if src, _, ok := v.images.get(key); ok {
-		return src, true
-	}
-	if v.photos.begin(key) {
-		images, loads, services := v.images, v.photos, c.Services()
+	images := v.images
+	ui.OnCleanup(images.hold(key))
+	state := ui.NewMemo(func() photoView {
+		v.media.Get()
+		if src, _, ok := images.get(key); ok {
+			return photoView{src: src}
+		}
+		return photoView{failed: v.photos.hasFailed(key)}
+	})
+	ui.Watch(state.Get, func(st, _ photoView) {
+		if !st.pending() || images != v.images || !v.photos.begin(key) {
+			return
+		}
+		loads := v.photos
 		go func() {
 			_, err := images.loadPhoto(name, size)
 			loads.finish(key, err)
-			services.Invalidate()
+			c.Post(v.mediaChanged)
 		}()
-	}
-	return nil, false
+	})
+	return state
 }
 
 func sourceSize(src ui.ImageSource) (w, h float32) {
@@ -185,33 +205,39 @@ func sourceSize(src ui.ImageSource) (w, h float32) {
 	return 0, 0
 }
 
-func (v *View) attachments(c *ui.Context, tk theme.Tokens, m model.Message, mine bool) {
+func (v *View) attachments(tk theme.Tokens, m model.Message, mine bool) {
 	names := attachmentNames(m.MediaPaths)
 	if len(names) == 0 {
 		return
 	}
-	align, share, limit := ui.Start, float32(100), float32(attachWorkerMax)
+	align, share, limit := style.Start, float32(100), float32(attachWorkerMax)
 	if mine {
-		align, share, limit = ui.End, attachUserShare, attachUserMax
+		align, share, limit = style.End, attachUserShare, attachUserMax
 	}
 	below := float32(0)
 	if hasText(m.Content) {
 		below = attachBelow
 	}
-	list := func() {
-		ui.Column(c).AlignItems(align).Gap(attachGap).MinWidth(0).MaxWidthPercent(100).Children(func() {
-			for _, name := range names {
-				v.attachment(c, tk, name)
+	width := windowWidth()
+	narrow := func() bool { return width() < theme.BreakComposer }
+	ui.Column().Style(style.MinWidth(0), style.Margin(0, 0, below, 0), style.MaxWidth(func() style.Length {
+		if narrow() {
+			return style.Percent(100)
+		}
+		return style.Percent(share)
+	})).Children(func() {
+		ui.Column().Style(style.MinWidth(0), style.Align(align), style.MaxWidth(func() style.Length {
+			if narrow() {
+				return style.Percent(100)
 			}
+			return style.Px(limit)
+		})).Children(func() {
+			ui.Column().Style(style.Align(align), style.Gap(attachGap), style.MinWidth(0), style.MaxWidth(style.Percent(100))).Children(func() {
+				for _, name := range names {
+					v.attachment(tk, name)
+				}
+			})
 		})
-	}
-	outer := ui.Column(c).MinWidth(0).Margin(0, 0, below, 0)
-	if w, _ := c.Size(); w < theme.BreakComposer {
-		outer.MaxWidthPercent(100).Children(list)
-		return
-	}
-	outer.MaxWidthPercent(share).Children(func() {
-		ui.Column(c).MinWidth(0).MaxWidth(limit).AlignItems(align).Children(list)
 	})
 }
 
@@ -225,39 +251,59 @@ func attachmentNames(mediaPaths []string) []string {
 	return names
 }
 
-func (v *View) attachment(c *ui.Context, tk theme.Tokens, name string) {
-	if !isImage(name) || v.photos.hasFailed(thumbSize.key(name)) {
-		v.fileChip(c, tk, name)
-		return
-	}
-	src, ok := v.photo(c, name, thumbSize)
-	if !ok {
-		kit.SkeletonBar(c, tk, thumbPlaceW, thumbPlaceH).Radius(theme.RadiusInset)
-		return
-	}
-	v.thumbnail(c, tk, name, src)
-}
+type thumbState int
 
-func (v *View) thumbnail(c *ui.Context, tk theme.Tokens, name string, src ui.ImageSource) {
-	iw, ih := sourceSize(src)
-	b := ui.ButtonBase(c).Label(locales.ChatViewImage(displayName(name))).Radius(theme.RadiusInset).Border(1, tk.Border).
-		Background(tk.Surface).Clip().MinWidth(0).MaxWidthPercent(100).Cursor(ui.CursorPointer)
-	shown := float32(1)
-	if b.Hovered() {
-		shown = thumbHoverOpacity
+const (
+	thumbPending thumbState = iota
+	thumbReady
+	thumbFailed
+)
+
+func (v *View) attachment(tk theme.Tokens, name string) {
+	if !isImage(name) {
+		v.fileChip(tk, name)
+		return
 	}
-	b.Opacity(b.AnimateTo("hover", shown, colorFade)).OnClick(func() { v.openLightbox(name) }).Children(func() {
-		img := ui.Image(c, src).Fit(ui.Contain)
-		if iw > 0 && ih > 0 {
-			h := min(ih, thumbMaxHeight)
-			img.Width(iw * h / ih).MaxWidthPercent(100).AspectRatio(iw / ih)
+	photo := v.photoState(name, thumbSize)
+	state := func() thumbState {
+		switch st := photo.Get(); {
+		case st.failed:
+			return thumbFailed
+		case st.src != nil:
+			return thumbReady
+		}
+		return thumbPending
+	}
+	ui.DynamicOn(state, func(st thumbState) {
+		switch st {
+		case thumbFailed:
+			v.fileChip(tk, name)
+		case thumbReady:
+			v.thumbnail(tk, name, photo.Peek().src)
+		default:
+			kit.SkeletonBar(tk, thumbPlaceW, thumbPlaceH).Style(style.Radius(theme.RadiusInset))
 		}
 	})
 }
 
-func (v *View) fileChip(c *ui.Context, tk theme.Tokens, name string) {
+func (v *View) thumbnail(tk theme.Tokens, name string, src ui.ImageSource) {
+	iw, ih := sourceSize(src)
+	ui.ButtonBase().Label(locales.ChatViewImage(displayName(name))).Style(style.Radius(theme.RadiusInset), style.BorderWidth(1), style.BorderColor(tk.Border), style.Background(tk.Surface), style.Overflow(style.Clip), style.MinWidth(0), style.MaxWidth(style.Percent(
+		100)), style.Cursor(style.CursorPointer), style.Hover(style.Opacity(thumbHoverOpacity)), fadeOpacity).OnClick(func() { v.openLightbox(name) }).Children(func() {
+		img := ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain)
+		if iw > 0 && ih > 0 {
+			h := min(ih, thumbMaxHeight)
+			img.Style(style.Width(iw*h/ih), style.MaxWidth(style.Percent(100)), style.AspectRatio(iw/ih), style.Height(style.Auto))
+		}
+	})
+}
+
+func (v *View) fileChip(tk theme.Tokens, name string) {
 	preview, playable := previewKind(name) != "", playerKind(name) != ""
-	busy := v.saving(name) && !preview && !playable
+	busy := func() bool {
+		v.media.Get()
+		return v.saving(name) && !preview && !playable
+	}
 	shown := displayName(name)
 	label, trailing, click := shown, "external-link", func() { v.openMedia(name) }
 	switch {
@@ -266,21 +312,17 @@ func (v *View) fileChip(c *ui.Context, tk theme.Tokens, name string) {
 	case playable:
 		label, trailing, click = locales.ChatPlayMedia(shown), "play", func() { v.openPlayer(name) }
 	}
-	b := ui.ButtonBase(c).Label(label).MinHeight(chipMinHeight).Padding(0, chipPadX).Gap(chipGap).AlignItems(ui.Center).
-		Radius(theme.RadiusControl).Border(1, tk.Border).MinWidth(0).MaxWidthPercent(100).Cursor(ui.CursorPointer)
-	bg := tk.Surface
-	if b.Hovered() || b.Pressed() {
-		bg = tk.SurfaceMuted
-	}
-	b.Background(b.AnimateColor("bg", bg, colorFade)).TextColor(tk.Foreground).FontSize(bodySize).
-		OnClick(click).Children(func() {
-		ui.Icon(c, icons.Get(categoryIcons[fileCategory(name)])).Size(chipGlyph, chipGlyph).Shrink(0).TextColor(tk.TextSecondary)
-		ui.Text(c, shown).SingleLine().MinWidth(0)
-		if busy {
-			kit.Spinner(c, tk, chipGlyph)
-			return
-		}
-		ui.Icon(c, icons.Get(trailing)).Size(chipGlyph, chipGlyph).Shrink(0).TextColor(tk.TextMuted)
+	ui.ButtonBase().Label(label).Style(style.MinHeight(chipMinHeight), style.Padding(0, chipPadX), style.Gap(chipGap), style.Align(style.Center), style.Radius(theme.RadiusControl), style.BorderWidth(1), style.BorderColor(tk.Border), style.MinWidth(0), style.MaxWidth(style.Percent(
+		100)), style.Cursor(style.CursorPointer), style.Background(tk.Surface), style.TextColor(tk.Foreground), style.FontSize(bodySize),
+		style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)), fadeColors,
+	).OnClick(click).Children(func() {
+		ui.Icon(icons.Get(categoryIcons[fileCategory(name)])).Style(style.Width(chipGlyph), style.Height(chipGlyph), style.NoShrink(true), style.TextColor(tk.TextSecondary))
+		ui.Text(shown).Style(style.SingleLine(true), style.MinWidth(0))
+		ui.Show(busy, func() {
+			kit.Spinner(tk, chipGlyph)
+		}, func() {
+			ui.Icon(icons.Get(trailing)).Style(style.Width(chipGlyph), style.Height(chipGlyph), style.NoShrink(true), style.TextColor(tk.TextMuted))
+		})
 	})
 }
 
@@ -297,12 +339,14 @@ func (v *View) saveToDownloads(name string, open bool) {
 		return
 	}
 	v.opening[name] = open
+	v.mediaChanged()
 	gen := v.mediaGen
 	v.s.SaveMedia(name, func(localPath string, err error) {
 		if v.mediaGen != gen {
 			return
 		}
 		delete(v.opening, name)
+		v.mediaChanged()
 		if err == nil && open {
 			err = v.launch(localPath)
 		}

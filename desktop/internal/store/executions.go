@@ -55,6 +55,7 @@ func (s *Store) WatchExecution(id string) {
 	if s.watchedRun == id {
 		return
 	}
+	s.touch()
 	s.stopExecutionPoll()
 	s.watchedRun = id
 	s.pruneRuns()

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
@@ -41,6 +42,7 @@ type fixture struct {
 	t       *testing.T
 	router  *ui.Router
 	view    *chat.View
+	ctx     *ui.Context
 	toggled []string
 }
 
@@ -56,29 +58,45 @@ func openFixture(t *testing.T, w, h int, param string, seed func(st *fakeapi.Sta
 		before(hs.Fake)
 	}
 	f := &fixture{Harness: hs, t: t, router: ui.NewRouter(route.Chat(param))}
-	f.router.Transition = ui.TransitionNone
 	f.view = chat.New(hs.Store, f.router, func(cid string) { f.toggled = append(f.toggled, cid) })
+	hs.T.Close()
 	hs.T = testkit.NewTester(f.build, w, h)
 	f.Settle()
 	return f
 }
 
-func (f *fixture) build(c *ui.Context) {
-	tk := theme.Apply(c)
-	ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-		f.router.View(c, func(rt *ui.Route) {
-			if !rt.Match(route.ChatPath + "/{conversation}") {
-				return
-			}
-			param := rt.Param("conversation")
-			cid := route.ConversationID(param)
-			if f.Store.Active() != cid {
-				f.Store.SetActive(cid)
-			}
-			f.view.View(c, cid, route.ParsePanel(param, f.router.Query(route.PanelQuery), f.router.Query(route.RunQuery)))
-		}).Grow(1)
+func (f *fixture) build() {
+	f.ctx = ui.Current()
+	theme.Install()
+	tk := theme.Adaptive()
+	param := func() string {
+		p, ok := strings.CutPrefix(f.router.Path(), route.ChatPath+"/")
+		if !ok || strings.Contains(p, "/") {
+			return ""
+		}
+		return p
+	}
+	cid := ui.NewMemo(func() string { return route.ConversationID(param()) })
+	panel := func() route.Panel {
+		return route.ParsePanel(param(), f.router.Query(route.PanelQuery), f.router.Query(route.RunQuery))
+	}
+	ui.Watch(cid.Get, func(id, _ string) {
+		if id != "" && f.Store.Active() != id {
+			f.Store.SetActive(id)
+		}
 	})
-	kit.ShowToasts(c, tk, &f.Store.Toasts)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(tk.Background), s.TextColor(tk.Foreground)).Children(func() {
+		ui.DynamicOn(cid.Get, func(id string) {
+			if id != "" {
+				f.view.View(id, panel)
+			}
+		})
+	})
+	kit.ShowToasts(tk, f.Store.Track, &f.Store.Toasts)
+}
+
+func (f *fixture) now() time.Time {
+	return f.ctx.Now()
 }
 
 func (f *fixture) settleMotion() {
@@ -95,13 +113,24 @@ func (f *fixture) click(name string) {
 	f.settleMotion()
 }
 
+func (f *fixture) clickLink(name string) {
+	f.t.Helper()
+	link, ok := f.T.AccessByRole(ui.RoleLink, name)
+	if !ok {
+		f.t.Fatalf("no link %q to click; texts %q", name, f.T.Texts())
+	}
+	b := link.Bounds
+	f.T.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	f.settleMotion()
+}
+
 func (f *fixture) clickRightOf(name string) {
 	f.t.Helper()
 	r, ok := f.T.Find(name)
 	if !ok {
 		f.t.Fatalf("no %q to click beside; texts %q", name, f.T.Texts())
 	}
-	f.T.ClickAt(r.X+r.W+40, r.Y+r.H/2)
+	f.T.ClickAt(ui.Point{X: r.X + r.W + 40, Y: r.Y + r.H/2})
 	f.settleMotion()
 }
 
@@ -266,7 +295,7 @@ func TestUserMessagesGroup(t *testing.T) {
 				message("u1", "user", "", "first question", base),
 				message("u2", "user", "", "second question", later)))
 			f.wantShown("first question", "second question")
-			now := f.T.Now()
+			now := f.now()
 			headers := 0
 			for _, at := range []time.Time{base, later} {
 				if f.shows(model.MessageTime(at.UnixMilli(), now, "en")) {
@@ -330,7 +359,7 @@ func TestResetDivider(t *testing.T) {
 		message("u1", "user", "", "old topic", base),
 		reset("z1", cleared),
 		message("u2", "user", "", "new topic", cleared.Add(20*time.Minute))))
-	f.wantShown("old topic", "new topic", model.MessageTime(cleared.UnixMilli(), f.T.Now(), "en"))
+	f.wantShown("old topic", "new topic", model.MessageTime(cleared.UnixMilli(), f.now(), "en"))
 	dividers := 0
 	for _, text := range f.T.Texts() {
 		if text == locales.ChatNewConversation() {
@@ -411,7 +440,7 @@ func TestLoadEarlierButton(t *testing.T) {
 		t.Fatalf("first page has %d messages, has_more %v", n, f.Store.Chat(workerCID).List.HasMore)
 	}
 	list := f.view.List(workerCID)
-	list.ScrollTo(0, ui.Start)
+	list.ScrollTo(0, s.Start)
 	f.settleMotion()
 	f.wantShown(locales.ChatLoadMore())
 	anchor := "reply 30"
@@ -455,7 +484,7 @@ func TestNewMessageFollowsWhenAtBottom(t *testing.T) {
 func TestNoFollowWhenScrolledUp(t *testing.T) {
 	f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID, replies(followHistory, time.Now().Add(-2*time.Hour))...))
 	list := f.view.List(workerCID)
-	f.T.Wheel(wideW/2, wideH/2, 0, -600)
+	f.T.Wheel(ui.Point{X: wideW / 2, Y: wideH / 2}, 0, -600, true, 0)
 	f.settleMotion()
 	if list.AtEnd() {
 		t.Fatal("the log is still at its end after scrolling up")
@@ -479,7 +508,7 @@ func TestStopButtonOnlyWhenBusy(t *testing.T) {
 	idle.wantHidden(locales.ChatStop(), locales.ChatStatusRunning())
 
 	bee := newFixture(t, wideW, wideH, api.BeeConversation, seedChat(team(), api.BeeConversation))
-	bee.Store.Chat(api.BeeConversation).BeeBusy = true
+	bee.Store.Post(func() { bee.Store.Chat(api.BeeConversation).BeeBusy = true })
 	bee.settleMotion()
 	bee.wantShown(locales.ChatStatusRunning())
 	bee.wantHidden(locales.ChatStop())
@@ -751,9 +780,11 @@ func TestLongHistoryStaysFast(t *testing.T) {
 		text := fmt.Sprintf("message %d: %s", i, strings.Repeat("status update ", 1+i%9))
 		msgs[i] = model.Message{ChatMessage: message(fmt.Sprintf("m%04d", i), senderType, id, text, start.Add(time.Duration(i)*time.Minute))}
 	}
-	ch := f.Store.Chat(workerCID)
-	ch.List = model.List{Msgs: msgs}
-	ch.Loaded = true
+	f.Store.Post(func() {
+		ch := f.Store.Chat(workerCID)
+		ch.List = model.List{Msgs: msgs}
+		ch.Loaded = true
+	})
 	f.settleMotion()
 	if !f.shows(strings.TrimSpace(msgs[historySize-1].Content)) {
 		t.Fatalf("the newest message is not shown; texts %q", f.T.Texts())
@@ -761,7 +792,7 @@ func TestLongHistoryStaysFast(t *testing.T) {
 	times := make([]time.Duration, scrollFrames)
 	for i := range times {
 		began := time.Now()
-		f.T.Scroll(scrollX, wideH/2, 0, -240)
+		f.T.Scroll(ui.Point{X: scrollX, Y: wideH / 2}, 0, -240)
 		f.T.Frame()
 		times[i] = time.Since(began)
 	}
@@ -796,7 +827,7 @@ func TestOverlaysCloseWhenTheConversationChanges(t *testing.T) {
 
 	url := "https://example.com/guide"
 	g := newFixture(t, wideW, wideH, "w1", workerSays("Read [the guide]("+url+") first."))
-	g.click("the guide")
+	g.clickLink("the guide")
 	g.wantShown(locales.ChatLinkTitle())
 	g.visit("w2")
 	g.wantHidden(locales.ChatLinkTitle())

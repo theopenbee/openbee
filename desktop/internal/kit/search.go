@@ -1,6 +1,7 @@
 package kit
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -15,31 +16,29 @@ const (
 	clearGlyph  = 16
 )
 
-type searchKey struct{}
-
-func SearchField(c *ui.Context, tk theme.Tokens, query *string, label, placeholder string) ui.Element {
-	field := ui.Row(c).MinHeight(theme.ControlMD).Gap(searchGap).PaddingX(searchPadX).
-		Radius(theme.RadiusControl).Background(tk.Surface)
-	input := ui.Local(field, searchKey{}, func() ui.Handle { return ui.Handle{} })
-	focused := field.FocusWithin()
-	border, glyph := tk.BorderStrong, tk.TextMuted
-	if focused || field.Hovered() {
-		border = tk.Foreground
-	}
-	if focused || *query != "" {
-		glyph = tk.Foreground
-	}
-	return field.Border(1, field.AnimateColor("border", border, fast)).Children(func() {
-		ui.Icon(c, icons.Get("search")).Size(searchGlyph, searchGlyph).Shrink(0).TextColor(field.AnimateColor("glyph", glyph, fast))
-		ui.TextInputBase(c, query).Bind(input).Label(label).Placeholder(placeholder).
-			FontSize(bodyFontSize).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).FocusRing(false).OnTextKey(clearOnEscape)
-		ui.Box(c).Size(clearBox, clearBox).Shrink(0).Children(func() {
-			if *query != "" {
-				clearSearch(c, tk).OnClick(func() {
-					*query = ""
+func SearchField(tk theme.Tokens, query *ui.Signal[string], label, placeholder string) ui.Element {
+	field := ui.Row().Style(
+		s.MinHeight(theme.ControlMD), s.Gap(searchGap), s.Padding(0, searchPadX, 0, searchPadX),
+		s.Radius(theme.RadiusControl), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.BorderStrong),
+		s.Hover(s.BorderColor(tk.Foreground)), s.FocusWithin(s.BorderColor(tk.Foreground)), fastColors,
+	)
+	filled := func() bool { return query.Get() != "" }
+	return field.Children(func() {
+		ui.Icon(icons.Get("search")).Style(
+			s.Width(searchGlyph), s.Height(searchGlyph), s.NoShrink(true), s.TextColor(tk.TextMuted),
+			s.When(func() bool { return field.FocusWithin() || filled() }, s.TextColor(tk.Foreground)), fastColors,
+		)
+		var input ui.Element
+		ui.TextInputBase(query).Placeholder(placeholder).OnTextKey(clearOnEscape).
+			Label(label).Ref(&input).
+			Style(s.FontSize(bodyFontSize), s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch)).FocusRing(false)
+		ui.Box().Style(s.Width(clearBox), s.Height(clearBox), s.NoShrink(true)).Children(func() {
+			ui.Show(filled, func() {
+				clearSearch(tk).OnClick(func() {
+					query.Set("")
 					input.Focus()
 				})
-			}
+			})
 		})
 	})
 }
@@ -52,13 +51,6 @@ func clearOnEscape(k ui.TextKey) bool {
 	return true
 }
 
-func clearSearch(c *ui.Context, tk theme.Tokens) ui.Element {
-	b := ui.ButtonBase(c).Label(locales.ArcSearchFieldClear()).Size(clearBox, clearBox).Radius(theme.RadiusControl).KeepFocus()
-	bg, fg := tk.SurfaceMuted.Alpha(0), tk.TextMuted
-	if b.Hovered() || b.Pressed() {
-		bg, fg = tk.SurfaceMuted, tk.Foreground
-	}
-	return b.Background(b.AnimateColor("bg", bg, fast)).TextColor(b.AnimateColor("fg", fg, fast)).Children(func() {
-		ui.Icon(c, icons.Get("x")).Size(clearGlyph, clearGlyph)
-	})
+func clearSearch(tk theme.Tokens) ui.Element {
+	return quiet(tk, ui.ButtonBase().KeepFocus(), "x", locales.ArcSearchFieldClear(), clearBox, clearGlyph, theme.RadiusControl)
 }

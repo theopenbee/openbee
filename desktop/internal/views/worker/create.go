@@ -4,12 +4,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -22,6 +24,7 @@ const (
 	togglePadY           = 4
 	toggleGap            = 8
 	toggleSize           = 16
+	toggleTurn           = 180
 	advancedHeadGap      = 4
 	helperSize           = 14
 	groupGap             = 8
@@ -36,177 +39,232 @@ const (
 	skeletonFieldGap     = 8
 )
 
+var chevronTurn = ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true})
+
 type createState struct {
-	form     model.CreateForm
-	name     nameState
-	seeded   bool
-	advanced bool
-	creating bool
-	err      error
-	reveal   bool
+	name, engine, description, constraints, workDir *ui.Signal[string]
+	engineArgs, engineModels                        *ui.Signal[map[string]string]
+	scopes                                          *ui.Signal[[]string]
+	naming                                          *nameState
+	advanced                                        *ui.Signal[bool]
+	creating                                        *ui.Signal[bool]
+	err                                             *ui.Signal[error]
+	reveal                                          *ui.Signal[int]
 }
 
-type createKey struct{}
+type createSeed struct {
+	ready   bool
+	enabled []string
+}
 
-func newCreate() createState {
-	return createState{form: model.CreateForm{EngineArgs: map[string]string{}, EngineModels: map[string]string{}}}
+func newCreate() *createState {
+	return &createState{
+		name:         ui.NewSignal(""),
+		engine:       ui.NewSignal(""),
+		description:  ui.NewSignal(""),
+		constraints:  ui.NewSignal(""),
+		workDir:      ui.NewSignal(""),
+		engineArgs:   draftMap(map[string]string{}),
+		engineModels: draftMap(map[string]string{}),
+		scopes:       ui.NewSignalFunc[[]string](nil, slices.Equal),
+		naming:       newNameState(),
+		advanced:     ui.NewSignal(false),
+		creating:     ui.NewSignal(false),
+		err:          newError(),
+		reveal:       ui.NewSignal(0),
+	}
+}
+
+func (cs *createState) form() model.CreateForm {
+	return model.CreateForm{
+		Name:         cs.name.Get(),
+		Engine:       cs.engine.Get(),
+		Description:  cs.description.Get(),
+		Constraints:  cs.constraints.Get(),
+		WorkDir:      cs.workDir.Get(),
+		EngineArgs:   cs.engineArgs.Get(),
+		EngineModels: cs.engineModels.Get(),
+		Scopes:       cs.scopes.Get(),
+	}
 }
 
 func (cs *createState) fail(err error) {
-	cs.err, cs.reveal = err, true
+	cs.err.Set(err)
+	cs.reveal.Update(func(n int) int { return n + 1 })
 }
 
 func (cs *createState) named() bool {
-	return strings.TrimSpace(cs.form.Name) != ""
+	return strings.TrimSpace(cs.name.Get()) != ""
 }
 
 func (cs *createState) toggleScope(scope string, on bool) {
-	cs.form.Scopes = slices.DeleteFunc(slices.Clone(cs.form.Scopes), func(s string) bool { return s == scope })
+	next := slices.DeleteFunc(slices.Clone(cs.scopes.Peek()), func(s string) bool { return s == scope })
 	if on {
-		cs.form.Scopes = append(cs.form.Scopes, scope)
+		next = append(next, scope)
 	}
+	cs.scopes.Set(next)
 }
 
-func (p *Panel) createView(c *ui.Context) {
-	tk := theme.Apply(c)
+func (p *Panel) createView(tk theme.Tokens) {
 	configs := p.s.SystemConfigs
-	configs.Ensure()
-	installed := p.s.EnabledEngines()
-	root := ui.Column(c).Key(createKey{}).MinWidth(0).Gap(formGap)
-	cs := ui.Local(root, createKey{}, newCreate)
-	if (!configs.Loaded && configs.Err == nil) || (!p.s.Config.Loaded && p.s.Config.Err == nil) {
-		root.Children(func() { createSkeleton(c, tk) })
-		return
-	}
-	enabled := model.EngineIDs(installed)
-	if !cs.seeded {
-		cs.seeded = true
-		cs.form.Engine = model.DefaultEngine(configs.Data["default_engine"], enabled)
-	}
-	cs.form.Engine = model.AvailableEngine(cs.form.Engine, enabled)
-	submit := func() { p.createWorker(cs) }
-	root.Children(func() {
-		p.basicSection(c, tk, cs, installed, submit)
-		p.advancedSection(c, tk, cs, installed, submit)
-		if cs.err != nil {
-			alert := kit.Alert(c, tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.WorkersFormCreateError(), Body: l10n.ErrorText(cs.err)})
-			if cs.reveal {
-				cs.reveal = false
-				alert.ScrollIntoView()
-			}
-		}
-		formFooter(c, tk, cs.creating, p.closePanel,
-			locales.WorkersCreateWorker(), kit.ButtonOpts{Loading: cs.creating, Disabled: !cs.named()}, submit)
-	})
-}
-
-func (p *Panel) basicSection(c *ui.Context, tk theme.Tokens, cs *createState, installed []api.EngineInfo, submit func()) {
-	ui.Column(c).MinWidth(0).Gap(fieldsGap).Disabled(cs.creating).Children(func() {
-		heading(c, locales.WorkersFormSectionBasic(), 2)
-		p.nameField(c, tk, &cs.form.Name, &cs.name, cs.fail, submit)
-		options := kit.EngineOptions(installed, "")
-		kit.Field(c, tk, locales.WorkersFormEngine(), engineHelper(options), "", func() {
-			kit.Select(c, tk, &cs.form.Engine, locales.WorkersFormEngine(), options, locales.WorkersFormEngineDefault()).Disabled(len(options) == 0)
-		})
-		if cs.form.Engine != "" {
-			p.modelField(c, tk, installed, cs.form.Engine, "", cs.form.EngineModels, submit)
-		}
-		kit.Field(c, tk, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionCreateHelper(), "", func() {
-			kit.TextArea(c, tk, &cs.form.Description, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionPlaceholder(),
-				descriptionRows, descriptionRows).MinHeight(descriptionMinHeight)
-		})
-	})
-}
-
-func (p *Panel) advancedSection(c *ui.Context, tk theme.Tokens, cs *createState, installed []api.EngineInfo, submit func()) {
-	ui.Column(c).MinWidth(0).Gap(fieldsGap).Children(func() {
-		ui.Column(c).MinWidth(0).Gap(advancedHeadGap).Children(func() {
-			advancedToggle(c, tk, cs)
-			ui.Text(c, locales.WorkersFormAdvancedHelper()).FontSize(helperSize).TextColor(tk.TextSecondary)
-		})
-		if !cs.advanced {
+	ensure(p.s, configs.Ensure, p.s.Config.Ensure)
+	cs := newCreate()
+	ready := ui.NewMemo(store.Get(p.s, func() bool {
+		return (configs.Loaded || configs.Err != nil) && (p.s.Config.Loaded || p.s.Config.Err != nil)
+	}))
+	enabled := ui.NewMemoFunc(store.Get(p.s, func() []string { return model.EngineIDs(p.installed()) }), slices.Equal)
+	seeded := false
+	ui.WatchFunc(func() createSeed { return createSeed{ready: ready.Get(), enabled: enabled.Get()} }, func(v, _ createSeed) {
+		if !v.ready {
 			return
 		}
-		ui.Column(c).MinWidth(0).Gap(fieldsGap).Disabled(cs.creating).Children(func() {
-			kit.Field(c, tk, locales.WorkersFormConstraints(), locales.WorkersFormConstraintsHelper(), "", func() {
-				kit.TextArea(c, tk, &cs.form.Constraints, locales.WorkersFormConstraints(), locales.WorkersFormConstraintsPlaceholder(),
-					constraintsRows, constraintsRows).MinHeight(constraintsMinHeight)
-			})
-			if cs.form.Engine == "" {
-				ui.Text(c, locales.WorkersFormNoEngine()).TextColor(tk.TextSecondary)
-			} else {
-				engineArgsField(c, tk, model.FindEngine(installed, cs.form.Engine), cs.form.EngineArgs, submit)
-			}
-			kit.Field(c, tk, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirHelper(), "", func() {
-				kit.TextInput(c, tk, &cs.form.WorkDir, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirPlaceholder()).OnSubmit(submit)
-			})
-			permissionsGroup(c, tk, cs)
+		engine := cs.engine.Peek()
+		if !seeded {
+			seeded = true
+			engine = model.DefaultEngine(p.systemEngine(), v.enabled)
+		}
+		cs.engine.Set(model.AvailableEngine(engine, v.enabled))
+	}, nil)
+	submit := func() { p.createWorker(cs) }
+	ui.Column().Style(style.MinWidth(0), style.Gap(formGap)).Children(func() {
+		ui.Show(ready, func() {
+			p.basicSection(tk, cs, submit)
+			p.advancedSection(tk, cs, submit)
+			createError(tk, cs)
+			formFooter(tk, cs.creating.Get, p.closePanel,
+				locales.WorkersCreateWorker(), kit.ButtonOpts{Loading: cs.creating.Get, Disabled: kit.Not(cs.named)}, submit)
+		}, func() { createSkeleton(tk) })
+	})
+}
+
+func createError(tk theme.Tokens, cs *createState) {
+	ui.Show(func() bool { return cs.err.Get() != nil }, func() {
+		ui.DynamicOn(func() string { return l10n.ErrorText(cs.err.Get()) }, func(text string) {
+			alert := kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.WorkersFormCreateError(), Body: text})
+			ui.Watch(cs.reveal.Get, func(int, int) { alert.ScrollIntoView(ui.ScrollIntoViewOptions{}) })
 		})
 	})
 }
 
-func advancedToggle(c *ui.Context, tk theme.Tokens, cs *createState) {
-	b := ui.ButtonBase(c).Label(locales.WorkersFormSectionAdvanced()).Expanded(cs.advanced).PaddingX(toggleBleed).MarginX(-toggleBleed).
-		PaddingY(togglePadY).Gap(toggleGap).AlignItems(ui.Center).Justify(ui.Start).Radius(theme.RadiusControl).
-		FontSize(headingSize).FontWeight(mediumWeight)
-	bg := tk.SurfaceMuted.Alpha(0)
-	if b.Hovered() || b.Pressed() {
-		bg = tk.SurfaceMuted
-	}
-	b.Background(b.AnimateColor("bg", bg, fast)).OnClick(func() { cs.advanced = !cs.advanced }).Children(func() {
-		ui.Text(c, locales.WorkersFormSectionAdvanced()).SingleLine().TextColor(tk.Foreground)
-		if count := cs.form.AdvancedCount(); !cs.advanced && count > 0 {
-			kit.SmallBadge(c, tk, locales.WorkersFormAdvancedSet(count), kit.ToneInfo)
-		}
-		turn := float32(0)
-		if cs.advanced {
-			turn = 180
-		}
-		chevron := ui.Icon(c, icons.Get("chevron-down")).Size(toggleSize, toggleSize).Shrink(0).MarginStart(ui.Auto).TextColor(tk.TextMuted)
-		chevron.Rotate(chevron.AnimateTo("turn", turn, ui.Snappy))
+func (p *Panel) basicSection(tk theme.Tokens, cs *createState, submit func()) {
+	options := store.Get(p.s, func() []kit.SelectOption { return kit.EngineOptions(p.installed(), "") })
+	chosen := store.Get(p.s, func() engineSpec { return p.engineSpec(cs.engine.Get()) })
+	ui.Column().Style(style.MinWidth(0), style.Gap(fieldsGap)).Disabled(cs.creating).Children(func() {
+		heading(locales.WorkersFormSectionBasic(), 2)
+		p.nameField(tk, cs.name, cs.naming, cs.fail, submit)
+		kit.Field(tk, locales.WorkersFormEngine(), func() string { return engineHelper(options()) }, "", func() {
+			kit.Select(tk, cs.engine, locales.WorkersFormEngine(), options, locales.WorkersFormEngineDefault()).Disabled(func() bool { return len(options()) == 0 })
+		})
+		ui.DynamicOn(chosen, func(spec engineSpec) {
+			if spec.id != "" {
+				p.modelField(tk, spec, "", cs.engineModels, submit)
+			}
+		})
+		kit.Field(tk, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionCreateHelper(), "", func() {
+			kit.TextArea(tk, cs.description, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionPlaceholder(),
+				descriptionRows, descriptionRows).Style(style.MinHeight(descriptionMinHeight))
+		})
 	})
 }
 
-func permissionsGroup(c *ui.Context, tk theme.Tokens, cs *createState) {
-	ui.Column(c).MinWidth(0).Gap(groupGap).Label(locales.WorkersFormSectionPermissions()).Children(func() {
-		ui.Text(c, locales.WorkersFormSectionPermissions()).FontWeight(mediumWeight)
-		ui.Text(c, locales.WorkersFormPermissionsHelper()).FontSize(permissionsNoteSize).TextColor(tk.TextMuted)
-		ui.Column(c).MinWidth(0).MarginStart(checkboxBleed).Gap(checkboxesGap).Children(func() {
+func (p *Panel) advancedSection(tk theme.Tokens, cs *createState, submit func()) {
+	chosen := store.Get(p.s, func() engineSpec { return p.engineSpec(cs.engine.Get()) })
+	ui.Column().Style(style.MinWidth(0), style.Gap(fieldsGap)).Children(func() {
+		ui.Column().Style(style.MinWidth(0), style.Gap(advancedHeadGap)).Children(func() {
+			advancedToggle(tk, cs)
+			ui.Text(locales.WorkersFormAdvancedHelper()).Style(style.FontSize(helperSize), style.TextColor(tk.TextSecondary))
+		})
+		ui.Show(cs.advanced, func() {
+			ui.Column().Style(style.MinWidth(0), style.Gap(fieldsGap)).Disabled(cs.creating).Children(func() {
+				kit.Field(tk, locales.WorkersFormConstraints(), locales.WorkersFormConstraintsHelper(), "", func() {
+					kit.TextArea(tk, cs.constraints, locales.WorkersFormConstraints(), locales.WorkersFormConstraintsPlaceholder(),
+						constraintsRows, constraintsRows).Style(style.MinHeight(constraintsMinHeight))
+				})
+				ui.DynamicOn(chosen, func(spec engineSpec) {
+					if spec.id == "" {
+						ui.Text(locales.WorkersFormNoEngine()).Style(style.TextColor(tk.TextSecondary))
+						return
+					}
+					engineArgsField(tk, spec, cs.engineArgs, submit)
+				})
+				kit.Field(tk, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirHelper(), "", func() {
+					kit.TextInput(tk, cs.workDir, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirPlaceholder()).OnSubmit(submit)
+				})
+				permissionsGroup(tk, cs)
+			})
+		})
+	})
+}
+
+func advancedToggle(tk theme.Tokens, cs *createState) {
+	b := ui.ButtonBase().Label(locales.WorkersFormSectionAdvanced()).Expanded(cs.advanced).Style(
+		style.Padding(togglePadY, toggleBleed, togglePadY, toggleBleed), style.Margin(0, -toggleBleed, 0, -toggleBleed), style.Gap(toggleGap),
+		style.Align(style.Center), style.Justify(style.Start), style.Radius(theme.RadiusControl), style.FontSize(headingSize), style.FontWeight(style.Weight(mediumWeight)),
+		style.Background(tk.SurfaceMuted.Alpha(0)), style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)),
+		fastColors,
+	)
+	count := ui.NewMemo(func() int {
+		if cs.advanced.Get() {
+			return 0
+		}
+		return cs.form().AdvancedCount()
+	})
+	b.OnClick(func() { cs.advanced.Set(!cs.advanced.Peek()) }).Children(func() {
+		ui.Text(locales.WorkersFormSectionAdvanced()).Style(style.SingleLine(true), style.TextColor(tk.Foreground))
+		ui.DynamicOn(count.Get, func(n int) {
+			if n > 0 {
+				kit.SmallBadge(tk, locales.WorkersFormAdvancedSet(n), kit.ToneInfo)
+			}
+		})
+		ui.Icon(icons.Get("chevron-down")).Style(
+			style.Width(toggleSize), style.Height(toggleSize), style.NoShrink(true), style.MarginStart(style.AutoMargin), style.TextColor(tk.TextMuted),
+			style.Rotate(0), style.When(cs.advanced, style.Rotate(toggleTurn)), chevronTurn,
+		)
+	})
+}
+
+func permissionsGroup(tk theme.Tokens, cs *createState) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(groupGap)).Label(locales.WorkersFormSectionPermissions()).Children(func() {
+		ui.Text(locales.WorkersFormSectionPermissions()).Style(style.FontWeight(style.Weight(mediumWeight)))
+		ui.Text(locales.WorkersFormPermissionsHelper()).Style(style.FontSize(permissionsNoteSize), style.TextColor(tk.TextMuted))
+		ui.Column().Style(style.MinWidth(0), style.MarginStart(checkboxBleed), style.Gap(checkboxesGap)).Children(func() {
 			for _, scope := range scopeRows {
-				on := slices.Contains(cs.form.Scopes, scope.id)
-				kit.CheckboxRow(c, tk, &on, scope.title(), scope.description()).OnChange(func() { cs.toggleScope(scope.id, on) })
+				on := scopeSwitch(cs.scopes, scope.id)
+				kit.CheckboxRow(tk, on, scope.title(), scope.description()).OnChange(func() { cs.toggleScope(scope.id, on.Peek()) })
 			}
 		})
 	})
 }
 
-func createSkeleton(c *ui.Context, tk theme.Tokens) {
-	ui.Column(c).MinWidth(0).Gap(formGap).Children(func() {
-		ui.Column(c).MinWidth(0).Gap(fieldsGap).Children(func() {
-			kit.SkeletonBar(c, tk, skeletonHeadingW, skeletonHeadingH)
+func createSkeleton(tk theme.Tokens) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(formGap)).Children(func() {
+		ui.Column().Style(style.MinWidth(0), style.Gap(fieldsGap)).Children(func() {
+			kit.SkeletonBar(tk, skeletonHeadingW, skeletonHeadingH)
 			for range skeletonFields {
-				ui.Column(c).MinWidth(0).Gap(skeletonFieldGap).Children(func() {
-					kit.SkeletonBar(c, tk, skeletonLabelW, skeletonLabelH)
-					kit.SkeletonBar(c, tk, 0, theme.ControlMD)
+				ui.Column().Style(style.MinWidth(0), style.Gap(skeletonFieldGap)).Children(func() {
+					kit.SkeletonBar(tk, skeletonLabelW, skeletonLabelH)
+					kit.SkeletonBar(tk, 0, theme.ControlMD)
 				})
 			}
 		})
-		kit.SkeletonBar(c, tk, skeletonHeadingW, skeletonHeadingH)
+		kit.SkeletonBar(tk, skeletonHeadingW, skeletonHeadingH)
 	})
 }
 
 func (p *Panel) createWorker(cs *createState) {
-	if cs.creating || !cs.named() {
+	if cs.creating.Peek() || !ui.Untrack(cs.named) {
 		return
 	}
-	cs.creating, cs.err = true, nil
-	p.s.CreateWorker(cs.form.Request(), func(w api.Worker, err error) {
-		cs.creating = false
+	form := ui.Untrack(cs.form)
+	cs.creating.Set(true)
+	cs.err.Set(nil)
+	p.s.CreateWorker(form.Request(), func(w api.Worker, err error) {
+		cs.creating.Set(false)
 		if err != nil {
-			if cs.err = failure(err); cs.err != nil {
-				cs.reveal = true
-				if cs.form.AdvancedCount() > 0 {
-					cs.advanced = true
+			if err = failure(err); err != nil {
+				cs.fail(err)
+				if ui.Untrack(cs.form).AdvancedCount() > 0 {
+					cs.advanced.Set(true)
 				}
 			}
 			return

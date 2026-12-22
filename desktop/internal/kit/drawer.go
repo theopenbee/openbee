@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -17,24 +18,27 @@ const (
 
 var easeDrawer = ui.CubicBezier(0.32, 0.72, 0, 1)
 
-func Drawer(c *ui.Context, tk theme.Tokens, open *bool, title string, width float32, body func()) ui.Element {
-	w, _ := c.Size()
+func Drawer[T ui.StringValue](tk theme.Tokens, open *ui.Signal[bool], title T, width float32, body func()) {
+	c := ui.Current()
 	if width <= 0 {
 		width = theme.DrawerMaxWidth
 	}
-	width = min(width, w)
 	radius := theme.Concentric(theme.RadiusSurface, drawerInset)
-	return ui.DialogBase(c, open, func(backdrop, panel ui.Element) {
-		backdrop.Background(tk.DrawerScrim.Alpha(fadeIn(backdrop)))
-		slide := panel.Keyframes("slide", []ui.Keyframe{{At: 0, Value: 0}, {At: drawerSlideTime, Value: 1, Ease: easeDrawer}})
-		floatingPanel(panel, tk, radius).Radius(radius, squareCorner, squareCorner, radius).BorderWidth(1, 0, 1, 1).
-			Label(title).Absolute().Top(0).Right(0).Bottom(0).Width(width).Clip().Translate(width*(1-slide), 0)
-		overlayHeader(c, tk, title, "", func() {
-			closeButton(c, tk, locales.ArcDrawerClose(), drawerCloseRest).
-				Margin(closeOffset, 0, 0, 0).OnClick(func() { *open = false })
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(tk.DrawerScrim))
+		floatingPanel(panel, tk, radius).Style(
+			s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0),
+			s.Width(func() float32 { return min(width, c.Size().Get().Width) }),
+			s.Overflow(s.Clip), s.BorderWidth(1, 0, 1, 1), s.Radius(radius, squareCorner, squareCorner, radius),
+			s.Enter(s.TranslatePercent(100, 0)),
+			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: drawerSlideTime, Ease: easeDrawer}, Pose: true, ExitDuration: -1}),
+		).Label(title)
+		overlayHeader(tk, title, "", func() {
+			closeButton(tk, locales.ArcDrawerClose(), drawerCloseRest).
+				Style(s.Margin(closeOffset, 0, 0, 0)).OnClick(func() { open.Set(false) })
 		})
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(dialogPadding).FontSize(bodyFontSize).Children(body)
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Padding(dialogPadding), s.FontSize(bodyFontSize)).Children(body)
 		})
 	})
 }

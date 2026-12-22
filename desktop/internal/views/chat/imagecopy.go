@@ -23,87 +23,95 @@ const (
 var pngSignature = []byte("\x89PNG\r\n\x1a\n")
 
 type imageCopy struct {
-	busy     string
-	copied   string
-	copiedAt time.Time
+	busy   *ui.Signal[string]
+	copied *ui.Signal[string]
+	cancel *func()
 }
 
-func (v *View) copyInput(svc ui.Services, name string) func(ui.InputEvent) bool {
-	return func(ev ui.InputEvent) bool {
-		if ev.Kind != ui.InputCommand || ev.Text != copyCommand {
-			return false
+func newImageCopy() imageCopy {
+	return imageCopy{busy: ui.NewSignal(""), copied: ui.NewSignal(""), cancel: new(func())}
+}
+
+func (ic imageCopy) reset() {
+	ic.busy.Set("")
+	ic.copied.Set("")
+	if *ic.cancel != nil {
+		(*ic.cancel)()
+		*ic.cancel = nil
+	}
+}
+
+func (v *View) copyCommands(c *ui.Context, name string) func(ui.InputEvent) {
+	return func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputCommand && ev.Text == copyCommand {
+			v.copyImage(c, name)
 		}
-		v.copyImage(svc, name)
-		return true
 	}
 }
 
-func (v *View) copyAction(c *ui.Context, name string, input func(ui.InputEvent) bool) viewerAction {
-	text, icon := locales.ArcCopyButtonCopy(), "copy"
-	if v.copied(c, name) {
-		text, icon = locales.ArcCopyButtonCopied(), "check"
-	}
+func (v *View) copyAction(c *ui.Context, name string) viewerAction {
+	copied := func() bool { return v.copying.copied.Get() == name }
 	return viewerAction{
-		text:    text,
+		text: func() string {
+			if copied() {
+				return locales.ArcCopyButtonCopied()
+			}
+			return locales.ArcCopyButtonCopy()
+		},
 		reserve: locales.ArcCopyButtonCopied(),
 		label:   locales.ChatCopyImage(),
-		icon:    icon,
-		busy:    v.copying.busy == name,
-		click:   func() { v.copyImage(c.Services(), name) },
-		input:   input,
+		icon: func() string {
+			if copied() {
+				return "check"
+			}
+			return "copy"
+		},
+		busy:  func() bool { return v.copying.busy.Get() == name },
+		click: func() { v.copyImage(c, name) },
 	}
 }
 
-func (v *View) copied(c *ui.Context, name string) bool {
-	if v.copying.copied != name {
-		return false
-	}
-	if v.copying.copiedAt.IsZero() {
-		v.copying.copiedAt = c.Now()
-	}
-	left := imageCopyFeedback - c.Now().Sub(v.copying.copiedAt)
-	if left <= 0 {
-		v.copying.copied = ""
-		return false
-	}
-	c.After(left)
-	return true
-}
-
-func (v *View) copyImage(svc ui.Services, name string) {
-	if v.copying.busy != "" {
+func (v *View) copyImage(c *ui.Context, name string) {
+	if v.copying.busy.Peek() != "" {
 		return
 	}
-	v.copying.busy = name
+	v.copying.busy.Set(name)
 	gen := v.mediaGen
 	v.s.MediaFile(name, func(localPath string, err error) {
 		if v.mediaGen != gen {
 			return
 		}
 		if err != nil {
-			v.copyDone(svc, name, nil, err)
+			v.copyDone(c, name, nil, err)
 			return
 		}
 		go func() {
 			data, err := clipboardPNG(localPath)
 			v.s.Post(func() {
 				if v.mediaGen == gen {
-					v.copyDone(svc, name, data, err)
+					v.copyDone(c, name, data, err)
 				}
 			})
 		}()
 	})
 }
 
-func (v *View) copyDone(svc ui.Services, name string, data []byte, err error) {
-	v.copying.busy = ""
+func (v *View) copyDone(c *ui.Context, name string, data []byte, err error) {
+	v.copying.busy.Set("")
 	if err != nil {
 		log.Printf("chat: copy image %s: %v", name, err)
 		v.s.Toast(kit.Toast{Tone: kit.ToneDanger, Title: locales.ChatCopyImageFailed()})
 		return
 	}
-	svc.WriteClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, data))))
-	v.copying.copied, v.copying.copiedAt = name, time.Time{}
+	c.Clipboard().SetData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, data))))
+	v.copying.copied.Set(name)
+	if cancel := *v.copying.cancel; cancel != nil {
+		cancel()
+	}
+	*v.copying.cancel = c.After(imageCopyFeedback, func() {
+		*v.copying.cancel = nil
+		v.copying.copied.Set("")
+	})
 }
 
 func clipboardPNG(path string) ([]byte, error) {

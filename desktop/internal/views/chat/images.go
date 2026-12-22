@@ -72,7 +72,6 @@ type cachedImage struct {
 	key  string
 	src  ui.ImageSource
 	size int64
-	used uint64
 }
 
 type photoSize struct {
@@ -100,7 +99,7 @@ type imageCache struct {
 	order list.List
 	size  int64
 	limit int64
-	frame uint64
+	holds map[string]int
 }
 
 type mediaResult struct {
@@ -109,16 +108,19 @@ type mediaResult struct {
 }
 
 type imageLoads struct {
-	mu     sync.Mutex
-	known  map[string]bool
-	seen   map[string]bool
-	bytes  int64
-	fresh  bool
-	failed bool
+	mu       sync.Mutex
+	known    map[string]bool
+	seen     map[string]bool
+	bytes    int64
+	fresh    bool
+	failed   bool
+	held     []func()
+	released bool
+	onLoad   func()
 }
 
-func newImageLoads(prev *imageLoads) *imageLoads {
-	l := &imageLoads{seen: map[string]bool{}}
+func newImageLoads(prev *imageLoads, onLoad func()) *imageLoads {
+	l := &imageLoads{seen: map[string]bool{}, onLoad: onLoad}
 	if prev != nil {
 		prev.mu.Lock()
 		l.known = maps.Clone(prev.seen)
@@ -130,12 +132,19 @@ func newImageLoads(prev *imageLoads) *imageLoads {
 func (l *imageLoads) track(ic *imageCache) func(address string) (ui.ImageSource, error) {
 	return func(address string) (ui.ImageSource, error) {
 		src, size, err := ic.load(address)
-		l.note(address, size, err)
+		var release func()
+		if ref, ok := imageRefOf(address); ok && err == nil {
+			release = ic.hold(ref.key)
+		}
+		l.note(address, size, err, release)
+		if err == nil && l.onLoad != nil {
+			l.onLoad()
+		}
 		return src, err
 	}
 }
 
-func (l *imageLoads) note(address string, size int64, err error) {
+func (l *imageLoads) note(address string, size int64, err error, release func()) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	switch {
@@ -145,6 +154,24 @@ func (l *imageLoads) note(address string, size int64, err error) {
 		l.seen[address] = true
 		l.bytes += size
 		l.fresh = l.fresh || !l.known[address]
+	}
+	if release == nil {
+		return
+	}
+	if l.released {
+		defer release()
+		return
+	}
+	l.held = append(l.held, release)
+}
+
+func (l *imageLoads) release() {
+	l.mu.Lock()
+	held := l.held
+	l.held, l.released = nil, true
+	l.mu.Unlock()
+	for _, release := range held {
+		release()
 	}
 }
 
@@ -156,7 +183,7 @@ func (l *imageLoads) due(retryFailed bool) bool {
 
 func newImageCache(media, web func(string) ([]byte, error)) *imageCache {
 	return &imageCache{media: media, web: web, decode: decodeScaled, slots: make(chan struct{}, photoDecodeSlots), items: map[string]*list.Element{},
-		limit: maxCachedImageBytes}
+		limit: maxCachedImageBytes, holds: map[string]int{}}
 }
 
 func (ic *imageCache) Load(address string) (ui.ImageSource, error) {
@@ -217,10 +244,20 @@ func (ic *imageCache) decodeBounded(data []byte, svg bool, edge int) (ui.ImageSo
 	return ic.decode(data, svg, edge)
 }
 
-func (ic *imageCache) nextFrame() {
+func (ic *imageCache) hold(key string) func() {
 	ic.mu.Lock()
 	defer ic.mu.Unlock()
-	ic.frame++
+	ic.holds[key]++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			ic.mu.Lock()
+			defer ic.mu.Unlock()
+			if ic.holds[key]--; ic.holds[key] <= 0 {
+				delete(ic.holds, key)
+			}
+		})
+	}
 }
 
 func (ic *imageCache) get(key string) (ui.ImageSource, int64, bool) {
@@ -232,7 +269,6 @@ func (ic *imageCache) get(key string) (ui.ImageSource, int64, bool) {
 	}
 	ic.order.MoveToFront(e)
 	img := e.Value.(*cachedImage)
-	img.used = ic.frame
 	return img.src, img.size, true
 }
 
@@ -242,10 +278,10 @@ func (ic *imageCache) put(key string, src ui.ImageSource, size int64) {
 	if e, ok := ic.items[key]; ok {
 		img := e.Value.(*cachedImage)
 		ic.size += size - img.size
-		img.src, img.size, img.used = src, size, ic.frame
+		img.src, img.size = src, size
 		ic.order.MoveToFront(e)
 	} else {
-		ic.items[key] = ic.order.PushFront(&cachedImage{key: key, src: src, size: size, used: ic.frame})
+		ic.items[key] = ic.order.PushFront(&cachedImage{key: key, src: src, size: size})
 		ic.size += size
 	}
 	for e := ic.order.Back(); e != nil && ic.order.Len() > 1 && ic.over(); {
@@ -264,7 +300,7 @@ func (ic *imageCache) over() bool {
 }
 
 func (ic *imageCache) pinned(img *cachedImage) bool {
-	return ic.frame > 0 && img.used+1 >= ic.frame
+	return ic.holds[img.key] > 0
 }
 
 func imageRefOf(address string) (imageRef, bool) {

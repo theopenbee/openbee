@@ -74,7 +74,7 @@ func (f *fixture) dropOnComposer(paths ...string) {
 	if !ok {
 		f.t.Fatalf("no message field; texts %q", f.T.Texts())
 	}
-	if !f.T.DropFiles(r.X+r.W/2, r.Y+r.H/2, paths...) {
+	if !f.T.DropFiles(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, paths...) {
 		f.t.Fatal("the composer did not take the dropped files")
 	}
 	f.settleMotion()

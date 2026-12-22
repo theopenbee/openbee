@@ -81,7 +81,7 @@ func newPanelFixture(t *testing.T, seed func(st *fakeapi.State)) *fixture {
 		seed = crew
 	}
 	f := newFixture(t, wideW, newPanel, seed)
-	f.T.SetSize(wideW, tallH)
+	f.T.Resize(wideW, tallH)
 	f.settle()
 	return f
 }
@@ -269,6 +269,7 @@ func TestCreateAdvancedBadgeCount(t *testing.T) {
 	f.click(locales.ScopesReadTasksTitle())
 	f.openAdvanced()
 	f.wantShown(locales.WorkersFormAdvancedSet(3))
+	f.wantTracked()
 }
 
 func TestCreateEngineArgsFollowEngine(t *testing.T) {
@@ -295,6 +296,7 @@ func TestCreateEngineArgsFollowEngine(t *testing.T) {
 	if body["engine"] != "codex" || len(args) != 1 || args["claude"] != "--model opus" {
 		t.Fatalf("POST body = %v, want codex with the claude args kept as typed", body)
 	}
+	f.wantTracked()
 }
 
 func TestCreateErrorReopensAdvanced(t *testing.T) {
@@ -326,6 +328,7 @@ func TestCreateErrorReopensAdvanced(t *testing.T) {
 	if n := len(f.posts()); n != 3 {
 		t.Fatalf("POST calls = %d, want 3", n)
 	}
+	f.wantTracked()
 }
 
 func TestCreateSuccessOpensWorkerConstraints(t *testing.T) {
@@ -388,6 +391,7 @@ func TestMoreMenuOpensDeleteDialog(t *testing.T) {
 	if n := len(f.deletes(alicePath)); n != 0 {
 		t.Fatalf("cancel sent %d deletes", n)
 	}
+	f.wantTracked()
 }
 
 func openDelete(f *fixture, actions string) {
@@ -506,6 +510,7 @@ func TestDeleteNavigatesToBee(t *testing.T) {
 	if n := len(f.Fake.Calls(http.MethodGet, alicePath)); n != 1 {
 		t.Fatalf("deleted worker detail calls = %d, want only the first load", n)
 	}
+	f.wantTracked()
 }
 
 func TestDeleteErrorKeepsDialog(t *testing.T) {

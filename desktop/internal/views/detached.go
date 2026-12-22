@@ -1,6 +1,7 @@
 package views
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
@@ -63,21 +64,29 @@ func (d *Detached) Title() string {
 	return ""
 }
 
-func (d *Detached) View(c *ui.Context) {
-	tk := theme.Apply(c)
-	ui.Column(c).Fill().Background(tk.Background).TextColor(tk.Foreground).Children(func() {
-		if d.s.Phase == store.PhaseReady {
-			d.chat.View(c, d.cid, route.Panel{})
+func (d *Detached) View() {
+	theme.Install()
+	tk := theme.Adaptive()
+	ready := ui.NewMemo(store.Get(d.s, func() bool { return d.s.Phase == store.PhaseReady }))
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Background), style.TextColor(tk.Foreground)).Children(func() {
+		ui.Show(ready.Get, func() {
+			d.chat.View(d.cid, func() route.Panel { return route.Panel{} })
+		})
+	})
+	ui.Watch(store.Get(d.s, d.Title), func(title, _ string) {
+		if title != "" && title != d.title {
+			d.title = title
+			if d.o.SetTitle != nil {
+				d.o.SetTitle(title)
+			}
 		}
 	})
-	if title := d.Title(); title != "" && title != d.title {
-		d.title = title
-		if d.o.SetTitle != nil {
-			d.o.SetTitle(title)
+	kit.ShowToastsWhen(tk, func() bool {
+		d.s.Track()
+		if d.s.FocusedDetached() != d.cid {
+			return false
 		}
-	}
-	if d.s.FocusedDetached() == d.cid {
 		d.s.PruneToasts()
-		kit.ShowToasts(c, tk, &d.s.Toasts)
-	}
+		return true
+	}, &d.s.Toasts)
 }

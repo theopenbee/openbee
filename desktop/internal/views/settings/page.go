@@ -4,7 +4,9 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
@@ -24,9 +26,13 @@ const (
 	contentFade      = 240 * time.Millisecond
 )
 
-var easeEnter = ui.CubicBezier(0.16, 1, 0.3, 1)
-
-type mainKey struct{}
+var (
+	easeEnter     = ui.CubicBezier(0.16, 1, 0.3, 1)
+	contentFadeIn = s.Of(
+		s.Enter(s.Opacity(0)),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: contentFade, Ease: easeEnter}, Opacity: true, ExitDuration: -1}),
+	)
+)
 
 type section struct {
 	id    string
@@ -42,6 +48,11 @@ var sections = []section{
 	{SectionAbout, "info", locales.AboutTitle, locales.AboutTitle},
 }
 
+type place struct {
+	section string
+	plugin  string
+}
+
 type Page struct {
 	s          *store.Store
 	router     route.Nav
@@ -49,14 +60,19 @@ type Page struct {
 	shown      bool
 	section    string
 	pluginID   string
-	pluginsTab int
-	setup      setupState
+	pluginsTab *ui.Signal[int]
+	setup      *setupState
 	revealed   string
-	winW       float32
+	wide       func() bool
+	width      func() float32
 }
 
 func New(s *store.Store, nav route.Nav, leave func()) *Page {
-	return &Page{s: s, router: nav, leave: leave, section: SectionEnv}
+	return &Page{
+		s: s, router: nav, leave: leave, section: SectionEnv,
+		pluginsTab: ui.NewSignal(tabMarket), setup: newSetupState(),
+		wide: func() bool { return false }, width: func() float32 { return 0 },
+	}
 }
 
 func Routable(path string) bool {
@@ -76,7 +92,7 @@ func (d *Page) Open(id, pluginID string) {
 }
 
 func (d *Page) show(id, pluginID string, tab int) {
-	d.pluginsTab = tab
+	d.pluginsTab.Set(tab)
 	d.router.Push(route.Settings(id, pluginID))
 }
 
@@ -100,9 +116,9 @@ func (d *Page) syncPolling() {
 }
 
 func current(id string) section {
-	for _, s := range sections {
-		if s.id == id {
-			return s
+	for _, sec := range sections {
+		if sec.id == id {
+			return sec
 		}
 	}
 	return sections[0]
@@ -110,10 +126,6 @@ func current(id string) section {
 
 func (d *Page) choose(id string) {
 	d.show(id, "", tabMarket)
-}
-
-func (d *Page) wide() bool {
-	return d.winW >= theme.BreakTwoPane
 }
 
 func (d *Page) contentPad() float32 {
@@ -124,53 +136,74 @@ func (d *Page) contentPad() float32 {
 }
 
 func (d *Page) contentWidth() float32 {
-	w := d.winW
-	if d.wide() {
-		w -= theme.SidebarWidth + sidebarBorder
-	}
-	return min(w, theme.SettingsColumnMax) - 2*d.contentPad()
+	return d.width()
 }
 
-func (d *Page) View(c *ui.Context, id, pluginID string) {
-	tk := theme.Apply(c)
-	d.winW, _ = c.Size()
-	d.shown = true
-	d.section, d.pluginID = current(id).id, pluginID
-	cur := current(d.section)
-	if c.Shortcut(0, ui.KeyEscape) {
-		d.leave()
-	}
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(tk.Background).Children(func() {
-		if d.wide() {
-			d.sidebar(c, tk, cur)
+func (d *Page) ensure(loads ...func()) {
+	ui.Watch(func() uint64 {
+		d.s.Track()
+		return d.s.Revision()
+	}, func(uint64, uint64) {
+		for _, load := range loads {
+			load()
 		}
-		ui.Column(c).Key(mainKey{}).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
-			d.header(c, tk, cur)
-			if !d.wide() {
-				d.nav(c, tk, cur)
-			}
-			d.content(c, tk, cur)
+	})
+}
+
+func (d *Page) View(section func() string, plugin func() string) {
+	c := ui.Current()
+	tk := theme.Adaptive()
+	size := c.Size()
+	wide := ui.NewMemo(func() bool { return size.Get().Width >= theme.BreakTwoPane })
+	width := ui.NewMemo(func() float32 {
+		w := size.Get().Width
+		pad := float32(contentPadNarrow)
+		if wide.Get() {
+			w -= theme.SidebarWidth + sidebarBorder
+			pad = contentPadWide
+		}
+		return min(w, theme.SettingsColumnMax) - 2*pad
+	})
+	d.wide, d.width = wide.Get, width.Get
+	at := ui.NewMemo(func() place { return place{current(section()).id, plugin()} })
+	ui.Watch(at.Get, func(p, _ place) {
+		d.shown = true
+		d.section, d.pluginID = p.section, p.plugin
+		d.syncPolling()
+	})
+	ui.Watch(d.setup.open.Get, func(open, _ bool) {
+		if !open {
+			d.syncSetup()
+		}
+	})
+	ui.Shortcut(0, ui.KeyEscape, d.leave)
+	active := func() string { return at.Get().section }
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(tk.Background)).Children(func() {
+		ui.Show(wide, func() { d.sidebar(tk, active) })
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
+			d.header(tk, active)
+			ui.Show(kit.Not(wide.Get), func() { d.nav(tk, active) })
+			d.content(tk, at)
 		})
 	})
-	d.syncPolling()
 }
 
-func (d *Page) content(c *ui.Context, tk theme.Tokens, cur section) {
-	pane := ui.Scroll(c).Key(cur.id + ":" + d.pluginID).Grow(1).Shrink(1).MinWidth(0).MinHeight(0)
-	shown := pane.Keyframes("fade", []ui.Keyframe{{At: 0, Value: 0}, {At: contentFade, Value: 1, Ease: easeEnter}})
-	pane.Opacity(shown).Children(func() {
-		ui.Column(c).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(theme.SettingsColumnMax).Padding(d.contentPad()).MinWidth(0).FontSize(textSize).Children(func() {
-				switch cur.id {
-				case SectionSystem:
-					d.system(c, tk)
-				case SectionPlugins:
-					d.plugins(c, tk)
-				case SectionAbout:
-					d.about(c, tk)
-				default:
-					d.env(c)
-				}
+func (d *Page) content(tk theme.Tokens, at *ui.Memo[place]) {
+	ui.DynamicOn(at.Get, func(p place) {
+		ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.MinHeight(0), contentFadeIn).Children(func() {
+			ui.Column().Style(s.Align(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Percent(100)), s.MaxWidth(theme.SettingsColumnMax), s.Padding(d.contentPad), s.MinWidth(0), s.FontSize(textSize)).Children(func() {
+					switch p.section {
+					case SectionSystem:
+						d.system(tk)
+					case SectionPlugins:
+						d.plugins(tk, p.plugin)
+					case SectionAbout:
+						d.about(tk)
+					default:
+						d.env()
+					}
+				})
 			})
 		})
 	})

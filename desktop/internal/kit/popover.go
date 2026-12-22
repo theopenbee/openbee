@@ -3,6 +3,7 @@ package kit
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
@@ -23,48 +24,59 @@ const (
 )
 
 var (
-	easeEnter = ui.CubicBezier(0.16, 1, 0.3, 1)
-	morph     = ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond}}
-	instant   = ui.Animation{Duration: durationInstant, Ease: easeStandard}
-	standard  = ui.Animation{Duration: durationStandard, Ease: easeStandard}
+	easeEnter     = ui.CubicBezier(0.16, 1, 0.3, 1)
+	morph         = ui.Animation{Spring: ui.SpringOptions{Duration: 420 * time.Millisecond}}
+	instant       = ui.Animation{Duration: durationInstant, Ease: easeStandard}
+	standard      = ui.Animation{Duration: durationStandard, Ease: easeStandard}
+	instantColors = ui.Animate(&ui.Transition{Animation: instant, Colors: true})
 )
 
-func Popover(c *ui.Context, tk theme.Tokens, anchor ui.Element, open *bool, width float32, body func()) ui.Element {
-	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		if width > 0 {
-			panel.Width(width)
-		} else {
-			panel.MinWidth(anchor.Bounds().W)
+func Popover(tk theme.Tokens, anchor ui.Element, open *ui.Signal[bool], width float32, body func(), place ...ui.Placement) {
+	at := ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: popoverOffset}
+	if len(place) > 0 {
+		at = place[0]
+		if at.Offset == 0 {
+			at.Offset = popoverOffset
 		}
-		floatingPanel(panel, tk, theme.RadiusPanel).Margin(popoverOffset, 0, 0, 0).Padding(popoverPadding)
-		appear(panel, durationFast, popoverRise, popoverScale)
+	}
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		if width > 0 {
+			panel.Style(s.Width(width))
+		} else {
+			size := anchor.Size()
+			panel.Style(s.MinWidth(func() float32 { return size.Get().Width }))
+		}
+		floatingPanel(panel, tk, theme.RadiusPanel).Style(s.Padding(popoverPadding), appear(durationFast, popoverRise, popoverScale))
 		body()
-	})
+	}, at)
 }
 
-func Tooltip(c *ui.Context, tk theme.Tokens, anchor ui.Element, text string) ui.Element {
-	if text == "" {
+func Tooltip[T ui.StringValue](tk theme.Tokens, anchor ui.Element, text T) ui.Element {
+	if t, ok := Static(text); ok && t == "" {
 		return anchor
 	}
-	ui.TooltipBase(c, anchor, func(tip ui.Element) {
-		tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, tooltipOffset, 0).
-			MaxWidth(tooltipMaxWidth).Padding(tooltipPaddingY, tooltipPaddingX).Radius(theme.RadiusControl).
-			Background(tk.Foreground).Border(1, tk.Foreground.Mix(tk.Background, tooltipBorderMix)).
-			TextColor(tk.Background).FontSize(bodyFontSize).FontWeight(regularWeight)
-		theme.WithShadow(tip, tk.ShadowRaised)
-		appear(tip, durationFast, 0, popoverScale)
-		tip.Children(func() { ui.Text(c, text) })
+	ui.TooltipBase(anchor, text, func(tip ui.Element) {
+		tip.Style(
+			s.MaxWidth(tooltipMaxWidth), s.Padding(tooltipPaddingY, tooltipPaddingX), s.Radius(theme.RadiusControl),
+			s.Background(tk.Foreground), s.BorderWidth(1), s.BorderColor(tk.Foreground.Mix(tk.Background, tooltipBorderMix)),
+			s.TextColor(tk.Background), s.FontSize(bodyFontSize), s.FontWeight(s.Weight(regularWeight)),
+			theme.Raised.Attr(), theme.LayerText(), appear(durationFast, 0, popoverScale),
+		)
+		ui.Text(text)
 	})
-	return anchor.Description(text)
+	return anchor.TooltipPlacement(ui.Placement{Side: ui.SideTop, Align: s.Center, Offset: tooltipOffset})
 }
 
 func floatingPanel(panel ui.Element, tk theme.Tokens, radius float32) ui.Element {
-	panel.Radius(radius).Background(tk.SurfaceRaised).Border(1, tk.Border).TextColor(tk.Foreground)
-	return theme.WithShadow(panel, tk.ShadowFloating)
+	return panel.Style(
+		s.Radius(radius), s.Background(tk.SurfaceRaised), s.BorderWidth(1), s.BorderColor(tk.Border),
+		s.TextColor(tk.Foreground), theme.Floating.Attr(), theme.LayerText(),
+	)
 }
 
-func appear(e ui.Element, d time.Duration, rise, from float32) ui.Element {
-	p := e.Keyframes("appear", []ui.Keyframe{{At: 0, Value: 0}, {At: d, Value: 1, Ease: easeEnter}})
-	scale := from + (1-from)*p
-	return e.Opacity(p).Translate(0, rise*(1-p)).Scale(scale, scale)
+func appear(d time.Duration, rise, from float32) s.Attr {
+	return s.Of(
+		s.Enter(s.Opacity(0), s.Y(rise), s.Scale(from)),
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: d, Ease: easeEnter}, Opacity: true, Pose: true, ExitDuration: -1}),
+	)
 }

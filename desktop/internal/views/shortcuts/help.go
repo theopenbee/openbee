@@ -1,6 +1,7 @@
 package shortcuts
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -47,40 +48,43 @@ func groups() []group {
 }
 
 type Help struct {
-	Open   bool
+	Open   *ui.Signal[bool]
 	OnSwap func()
 }
 
-func (h *Help) Toggle() {
-	h.Open = !h.Open
+func NewHelp() *Help {
+	return &Help{Open: ui.NewSignal(false)}
 }
 
-func (h *Help) View(c *ui.Context, tk theme.Tokens) {
-	panel := kit.Dialog(c, tk, &h.Open, kit.DialogOpts{Title: locales.ShortcutsTitle()}, func() {
-		ui.Column(c).Gap(groupGap).Children(func() {
+func (h *Help) Toggle() {
+	h.Open.Update(func(open bool) bool { return !open })
+}
+
+func (h *Help) View(tk theme.Tokens) {
+	kit.Dialog(tk, h.Open, kit.DialogOpts{Title: locales.ShortcutsTitle()}, func() {
+		ShowShortcuts.Register(func() { h.Open.Set(false) })
+		if h.OnSwap != nil {
+			QuickSearch.Register(func() {
+				h.Open.Set(false)
+				h.OnSwap()
+			})
+		}
+		ui.Column().Style(s.Gap(groupGap)).Children(func() {
 			for _, g := range groups() {
-				ui.Column(c).Children(func() {
-					ui.Text(c, g.title()).FontSize(headingSize).FontWeight(mediumWeight).TextColor(tk.TextMuted).
-						Margin(0, 0, headingGap, 0).Role(ui.RoleHeading).Level(3)
+				ui.Column().Children(func() {
+					ui.Text(g.title).Style(s.FontSize(headingSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted), s.Margin(0, 0, headingGap, 0)).Role(ui.RoleHeading).Level(3)
 					for i, e := range g.entries {
-						row := ui.Row(c).Height(rowHeight).AlignItems(ui.Center).Gap(rowGap)
+						row := ui.Row().Style(s.Height(rowHeight), s.Align(s.Center), s.Gap(rowGap))
 						if i > 0 {
-							row.BorderWidth(1, 0, 0, 0).BorderColor(tk.BorderSubtle)
+							row.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(tk.BorderSubtle))
 						}
 						row.Children(func() {
-							ui.Text(c, e.label()).FontSize(labelSize).TextColor(tk.TextSecondary).SingleLine().Grow(1).MinWidth(0)
-							kit.Keys(c, tk, e.shortcut.Caps())
+							ui.Text(e.label).Style(s.FontSize(labelSize), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+							kit.Keys(tk, e.shortcut.Caps())
 						})
 					}
 				})
 			}
 		})
 	})
-	ShowShortcuts.On(panel, func() { h.Open = false })
-	if h.OnSwap != nil {
-		QuickSearch.On(panel, func() {
-			h.Open = false
-			h.OnSwap()
-		})
-	}
 }

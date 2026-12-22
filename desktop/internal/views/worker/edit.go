@@ -1,14 +1,16 @@
 package worker
 
 import (
-	"slices"
+	"maps"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -22,67 +24,122 @@ const (
 )
 
 type editState struct {
-	form   model.EditForm
-	saving bool
-	err    error
-	name   nameState
-	picker pickerState
+	name, description, workDir, engine, avatar *ui.Signal[string]
+	engineArgs, engineModels                   *ui.Signal[map[string]string]
+	initialModels                              map[string]string
+	saving                                     *ui.Signal[bool]
+	err                                        *ui.Signal[error]
+	naming                                     *nameState
+	pickerOpen                                 *ui.Signal[bool]
 }
 
-type editKey struct{}
+func newEdit(w api.Worker) *editState {
+	f := model.NewEditForm(w)
+	return &editState{
+		name:          ui.NewSignal(f.Name),
+		description:   ui.NewSignal(f.Description),
+		workDir:       ui.NewSignal(f.WorkDir),
+		engine:        ui.NewSignal(f.Engine),
+		avatar:        ui.NewSignal(f.Avatar),
+		engineArgs:    draftMap(f.EngineArgs),
+		engineModels:  draftMap(f.EngineModels),
+		initialModels: f.InitialEngineModels,
+		saving:        ui.NewSignal(false),
+		err:           newError(),
+		naming:        newNameState(),
+		pickerOpen:    ui.NewSignal(false),
+	}
+}
 
-func newEdit(w api.Worker) editState {
-	return editState{form: model.NewEditForm(w)}
+func (es *editState) form() model.EditForm {
+	return model.EditForm{
+		Name:                es.name.Peek(),
+		Description:         es.description.Peek(),
+		WorkDir:             es.workDir.Peek(),
+		Engine:              es.engine.Peek(),
+		EngineArgs:          es.engineArgs.Peek(),
+		EngineModels:        es.engineModels.Peek(),
+		InitialEngineModels: es.initialModels,
+		Avatar:              es.avatar.Peek(),
+	}
 }
 
 func (es *editState) complete() bool {
-	return strings.TrimSpace(es.form.Name) != "" && strings.TrimSpace(es.form.WorkDir) != ""
+	return strings.TrimSpace(es.name.Get()) != "" && strings.TrimSpace(es.workDir.Get()) != ""
 }
 
-func (p *Panel) editForm(c *ui.Context, tk theme.Tokens, st *panelState, w api.Worker) {
-	configs := p.s.SystemConfigs
-	configs.Ensure()
-	installed := p.s.EnabledEngines()
-	box := ui.Column(c).Key(editKey{}).MinWidth(0).Gap(formGap)
-	es := ui.Local(box, editKey{}, func() editState { return newEdit(w) })
+func draftMap(m map[string]string) *ui.Signal[map[string]string] {
+	return ui.NewSignalFunc[map[string]string](m, nil)
+}
+
+func draftEntry(all *ui.Signal[map[string]string], key string) *ui.Signal[string] {
+	value := ui.NewSignal(all.Peek()[key])
+	ui.Watch(value.Get, func(text, _ string) {
+		if all.Peek()[key] == text {
+			return
+		}
+		next := maps.Clone(all.Peek())
+		if next == nil {
+			next = map[string]string{}
+		}
+		next[key] = text
+		all.Set(next)
+	})
+	return value
+}
+
+func (p *Panel) editForm(tk theme.Tokens, st *panelState, w func() api.Worker) {
+	current := ui.Untrack(w)
+	es := newEdit(current)
+	ensure(p.s, p.s.SystemConfigs.Ensure, p.s.Config.Ensure)
 	submit := func() { p.saveInfo(st, es, w) }
-	followed := model.FollowedEngine(es.form.Engine, configs.Data["default_engine"], model.EngineIDs(installed))
-	placeholder := locales.WorkersFormEngineSystemDefault()
-	if followed != "" {
-		placeholder = locales.WorkersFormEngineSystemDefaultNamed(l10n.EngineName(model.FindEngine(installed, followed)))
-	}
-	box.Children(func() {
-		ui.Column(c).MinWidth(0).Gap(fieldsGap).Disabled(es.saving).Children(func() {
-			heading(c, locales.WorkerDetailEditInfoTitle(), 4)
-			p.avatarField(c, tk, box, es, w)
-			p.nameField(c, tk, &es.form.Name, &es.name, func(err error) { es.err = err }, submit)
-			kit.Field(c, tk, locales.WorkersFormDescription(), locales.WorkersFormDescriptionHelper(), "", func() {
-				kit.TextArea(c, tk, &es.form.Description, locales.WorkersFormDescription(), locales.WorkersFormDescriptionPlaceholder(),
-					descriptionRows, descriptionRows).MinHeight(descriptionMinHeight)
+	options := store.Get(p.s, func() []kit.SelectOption { return kit.EngineOptions(p.installed(), w().Engine) })
+	placeholder := ui.NewMemo(store.Get(p.s, func() string {
+		installed := p.installed()
+		if followed := model.FollowedEngine("", p.systemEngine(), model.EngineIDs(installed)); followed != "" {
+			return locales.WorkersFormEngineSystemDefaultNamed(l10n.EngineName(model.FindEngine(installed, followed)))
+		}
+		return locales.WorkersFormEngineSystemDefault()
+	}))
+	followed := store.Get(p.s, func() engineSpec {
+		return p.engineSpec(model.FollowedEngine(es.engine.Get(), p.systemEngine(), model.EngineIDs(p.installed())))
+	})
+	ui.Column().Style(style.MinWidth(0), style.Gap(formGap)).Children(func() {
+		ui.Column().Style(style.MinWidth(0), style.Gap(fieldsGap)).Disabled(es.saving).Children(func() {
+			heading(locales.WorkerDetailEditInfoTitle(), 4)
+			p.avatarField(tk, es, w)
+			p.nameField(tk, es.name, es.naming, func(err error) { es.err.Set(err) }, submit)
+			kit.Field(tk, locales.WorkersFormDescription(), locales.WorkersFormDescriptionHelper(), "", func() {
+				kit.TextArea(tk, es.description, locales.WorkersFormDescription(), locales.WorkersFormDescriptionPlaceholder(),
+					descriptionRows, descriptionRows).Style(style.MinHeight(descriptionMinHeight))
 			})
-			kit.Field(c, tk, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirEditHelper(), "", func() {
-				kit.TextInput(c, tk, &es.form.WorkDir, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirPlaceholder()).OnSubmit(submit)
+			kit.Field(tk, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirEditHelper(), "", func() {
+				kit.TextInput(tk, es.workDir, locales.WorkersFormWorkDir(), locales.WorkersFormWorkDirPlaceholder()).OnSubmit(submit)
 			})
-			options := kit.EngineOptions(installed, w.Engine)
-			kit.Field(c, tk, locales.WorkersFormEngine(), engineHelper(options), "", func() {
-				kit.Select(c, tk, &es.form.Engine, locales.WorkersFormEngine(), options, placeholder).Disabled(len(options) == 0)
+			kit.Field(tk, locales.WorkersFormEngine(), func() string { return engineHelper(options()) }, "", func() {
+				ui.DynamicOn(placeholder.Get, func(text string) {
+					kit.Select(tk, es.engine, locales.WorkersFormEngine(), options, text).Disabled(func() bool { return len(options()) == 0 })
+				})
 			})
-			if followed != "" {
-				p.modelField(c, tk, installed, followed, w.ID, es.form.EngineModels, submit)
-				engineArgsField(c, tk, model.FindEngine(installed, followed), es.form.EngineArgs, submit)
-			}
+			ui.DynamicOn(followed, func(spec engineSpec) {
+				if spec.id == "" {
+					return
+				}
+				p.modelField(tk, spec, current.ID, es.engineModels, submit)
+				engineArgsField(tk, spec, es.engineArgs, submit)
+			})
 		})
-		errorAlert(c, tk, locales.WorkersFormSaveError(), es.err)
-		formFooter(c, tk, es.saving, func() { st.editing = false },
-			locales.WorkerDetailSaveInfo(), kit.ButtonOpts{Loading: es.saving, Disabled: !es.complete()}, submit)
+		errorAlert(tk, locales.WorkersFormSaveError(), es.err)
+		formFooter(tk, es.saving.Get, func() { st.editing.Set(false) },
+			locales.WorkerDetailSaveInfo(), kit.ButtonOpts{Loading: es.saving.Get, Disabled: kit.Not(es.complete)}, submit)
 	})
 }
 
-func formFooter(c *ui.Context, tk theme.Tokens, busy bool, cancel func(), label string, o kit.ButtonOpts, submit func()) {
-	ui.Row(c).Justify(ui.End).Gap(buttonsGap).Padding(footerPadTop, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(tk.BorderSubtle).Children(func() {
-		kit.Button(c, tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: busy}).OnClick(cancel)
+func formFooter(tk theme.Tokens, busy func() bool, cancel func(), label string, o kit.ButtonOpts, submit func()) {
+	ui.Row().Style(style.Justify(style.End), style.Gap(buttonsGap), style.Padding(footerPadTop, 0, 0, 0), style.BorderColor(tk.BorderSubtle), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		kit.Button(tk, locales.CommonCancel(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeMD, Disabled: busy}).OnClick(cancel)
 		o.Size = kit.SizeMD
-		kit.Button(c, tk, label, o).OnClick(submit)
+		kit.Button(tk, label, o).OnClick(submit)
 	})
 }
 
@@ -93,78 +150,86 @@ func engineHelper(options []kit.SelectOption) string {
 	return locales.WorkersFormEngineHelper()
 }
 
-func engineArgsField(c *ui.Context, tk theme.Tokens, engine api.EngineInfo, all map[string]string, submit func()) {
-	args := all[engine.ID]
-	kit.Field(c, tk, locales.WorkersFormEngineArgs(), locales.WorkersFormEngineArgsHelper(l10n.EngineName(engine)), "", func() {
-		ui.Column(c).Key(engine.ID).MinWidth(0).Children(func() {
-			kit.TextInput(c, tk, &args, locales.WorkersFormEngineArgs(), locales.WorkersFormEngineArgsPlaceholder()).
-				OnChange(func() { all[engine.ID] = args }).OnSubmit(submit)
+func engineArgsField(tk theme.Tokens, spec engineSpec, all *ui.Signal[map[string]string], submit func()) {
+	kit.Field(tk, locales.WorkersFormEngineArgs(), locales.WorkersFormEngineArgsHelper(spec.name), "", func() {
+		ui.Column().Style(style.MinWidth(0)).Children(func() {
+			kit.TextInput(tk, draftEntry(all, spec.id), locales.WorkersFormEngineArgs(), locales.WorkersFormEngineArgsPlaceholder()).OnSubmit(submit)
 		})
 	})
 }
 
-func (p *Panel) modelField(c *ui.Context, tk theme.Tokens, installed []api.EngineInfo, engineID, workerID string, all map[string]string, submit func()) {
-	engine := model.FindEngine(installed, engineID)
-	listed := slices.Contains(model.EngineIDs(installed), engineID)
-	value := all[engineID]
-	help, placeholder := locales.WorkersFormModelHelper(l10n.EngineName(engine)), locales.WorkersFormModelPlaceholder()
-	if fallback := p.s.DefaultModels()[engineID]; fallback != "" {
-		help, placeholder = locales.WorkersFormModelHelperDefault(), locales.WorkersFormModelDefault(fallback)
+func (p *Panel) modelField(tk theme.Tokens, spec engineSpec, workerID string, all *ui.Signal[map[string]string], submit func()) {
+	help, placeholder := locales.WorkersFormModelHelper(spec.name), locales.WorkersFormModelPlaceholder()
+	if spec.fallback != "" {
+		help, placeholder = locales.WorkersFormModelHelperDefault(), locales.WorkersFormModelDefault(spec.fallback)
 	}
-	kit.Field(c, tk, locales.WorkersFormModel(), "", "", func() {
-		box := ui.Column(c).Key(engineID).MinWidth(0)
-		opts := kit.ComboOpts{Help: help, NoMatches: locales.WorkersFormModelNoMatches()}
-		if listed {
-			opts = p.modelOptions(box, engineID, workerID, opts)
-		}
-		box.Children(func() {
-			kit.Combobox(c, tk, &value, locales.WorkersFormModel(), placeholder, opts).
-				OnChange(func() { all[engineID] = value }).OnSubmit(submit)
+	kit.Field(tk, locales.WorkersFormModel(), "", "", func() {
+		ui.Column().Style(style.MinWidth(0)).Children(func() {
+			opts := kit.ComboOpts{Help: help, NoMatches: locales.WorkersFormModelNoMatches()}
+			if spec.listed {
+				opts = p.modelOptions(spec.id, workerID, opts)
+			}
+			kit.Combobox(tk, draftEntry(all, spec.id), locales.WorkersFormModel(), placeholder, opts).OnSubmit(submit)
 		})
 	})
 }
 
-type modelRetryKey struct{}
-
-func (p *Panel) modelOptions(box ui.Element, engineID, workerID string, opts kit.ComboOpts) kit.ComboOpts {
+func (p *Panel) modelOptions(engineID, workerID string, opts kit.ComboOpts) kit.ComboOpts {
 	list := p.s.EngineModels(engineID, workerID)
-	ui.Local(box, modelRetryKey{}, func() bool {
-		if list.Err != nil && !list.Loading {
-			list.Invalidate()
+	mounted := false
+	ensure(p.s, func() {
+		if !mounted {
+			mounted = true
+			if list.Err != nil && !list.Loading {
+				list.Invalidate()
+			}
 		}
-		return true
+		list.Ensure()
 	})
-	list.Ensure()
-	switch {
-	case list.Loaded:
-		opts.Options = make([]kit.ComboOption, len(list.Data))
-		for i, m := range list.Data {
-			opts.Options[i] = kit.ComboOption{Value: m.ID, Detail: m.Name}
+	failed := func() bool { return !list.Loaded && list.Err != nil && !list.Loading }
+	opts.Options = store.Get(p.s, func() []kit.ComboOption {
+		if !list.Loaded {
+			return nil
 		}
-	case list.Err != nil && !list.Loading:
-		opts.Failed = locales.WorkersFormModelListError()
-	default:
-		opts.Loading = locales.WorkersFormModelLoading()
-	}
+		out := make([]kit.ComboOption, len(list.Data))
+		for i, m := range list.Data {
+			out[i] = kit.ComboOption{Value: m.ID, Detail: m.Name}
+		}
+		return out
+	})
+	opts.Failed = store.Get(p.s, func() string {
+		if failed() {
+			return locales.WorkersFormModelListError()
+		}
+		return ""
+	})
+	opts.Loading = store.Get(p.s, func() string {
+		if list.Loaded || failed() {
+			return ""
+		}
+		return locales.WorkersFormModelLoading()
+	})
 	return opts
 }
 
-func (p *Panel) saveInfo(st *panelState, es *editState, w api.Worker) {
-	if es.saving || !es.complete() {
+func (p *Panel) saveInfo(st *panelState, es *editState, w func() api.Worker) {
+	if es.saving.Peek() || !ui.Untrack(es.complete) {
 		return
 	}
-	req, changed := model.EditUpdate(w, es.form)
+	current := ui.Untrack(w)
+	req, changed := model.EditUpdate(current, es.form())
 	if !changed {
-		st.editing = false
+		st.editing.Set(false)
 		return
 	}
-	es.saving, es.err = true, nil
-	p.s.UpdateWorker(w.ID, req, func(_ api.Worker, err error) {
-		es.saving = false
+	es.saving.Set(true)
+	es.err.Set(nil)
+	p.s.UpdateWorker(current.ID, req, func(_ api.Worker, err error) {
+		es.saving.Set(false)
 		if err != nil {
-			es.err = failure(err)
+			es.err.Set(failure(err))
 			return
 		}
-		st.editing = false
+		st.editing.Set(false)
 	})
 }

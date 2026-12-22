@@ -268,7 +268,7 @@ func TestImageThumbnailOpensLightbox(t *testing.T) {
 	}
 	f.click(locales.ChatViewImage(photoName))
 	f.wantShown(locales.ChatCloseImage(), locales.ChatOpenOriginal(), photoName)
-	f.T.Frame()
+	f.awaitPhoto()
 	if got, want := f.pixel(wideW/2, stageMiddle), (color.RGBA{R: photoW / 2, G: photoH / 2, B: 160, A: 255}); !near(got, want) {
 		t.Fatalf("centre of the lightbox stage = %v, want the photo's centre %v", got, want)
 	}
@@ -293,16 +293,16 @@ func TestLightboxClosesFromButtonAndBackdrop(t *testing.T) {
 	f.wantHidden(locales.ChatCloseImage())
 
 	f.click(locales.ChatViewImage(photoName))
-	f.T.ClickAt(wideW/2, wideH/2)
+	f.T.ClickAt(ui.Point{X: wideW / 2, Y: wideH / 2})
 	f.settleMotion()
 	f.wantShown(locales.ChatCloseImage())
 
-	f.T.ClickAt(wideW/2, wideH-lightboxEdge)
+	f.T.ClickAt(ui.Point{X: wideW / 2, Y: wideH - lightboxEdge})
 	f.settleMotion()
 	f.wantHidden(locales.ChatCloseImage())
 
 	f.click(locales.ChatViewImage(photoName))
-	f.T.ClickAt(lightboxEdge, wideH/2)
+	f.T.ClickAt(ui.Point{X: lightboxEdge, Y: wideH / 2})
 	f.settleMotion()
 	f.wantHidden(locales.ChatCloseImage())
 }
