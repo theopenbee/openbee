@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Process panel shows each run's token usage.
+
 ### Changed
 - Desktop downloads put the file ID after the name.
 
