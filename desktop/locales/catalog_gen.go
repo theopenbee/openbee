@@ -7786,6 +7786,294 @@ func (msgs Messages) TrayUnread(count int) string {
 	return Catalog.Format(msgs.locale, "trayUnread", map[string]any{"count": count})
 }
 
+// UiBlockAlreadySubmitted says "This form was already sent"
+// in the language the app shows.
+func UiBlockAlreadySubmitted() string {
+	return Catalog.Say("uiBlockAlreadySubmitted", nil)
+}
+
+// UiBlockAlreadySubmitted says "This form was already sent"
+// in the language of msgs.
+func (msgs Messages) UiBlockAlreadySubmitted() string {
+	return Catalog.Format(msgs.locale, "uiBlockAlreadySubmitted", nil)
+}
+
+// UiBlockBack says "Back"
+// in the language the app shows.
+func UiBlockBack() string {
+	return Catalog.Say("uiBlockBack", nil)
+}
+
+// UiBlockBack says "Back"
+// in the language of msgs.
+func (msgs Messages) UiBlockBack() string {
+	return Catalog.Format(msgs.locale, "uiBlockBack", nil)
+}
+
+// UiBlockCards says "Cards"
+// in the language the app shows.
+func UiBlockCards() string {
+	return Catalog.Say("uiBlockCards", nil)
+}
+
+// UiBlockCards says "Cards"
+// in the language of msgs.
+func (msgs Messages) UiBlockCards() string {
+	return Catalog.Format(msgs.locale, "uiBlockCards", nil)
+}
+
+// UiBlockChart says "Chart"
+// in the language the app shows.
+func UiBlockChart() string {
+	return Catalog.Say("uiBlockChart", nil)
+}
+
+// UiBlockChart says "Chart"
+// in the language of msgs.
+func (msgs Messages) UiBlockChart() string {
+	return Catalog.Format(msgs.locale, "uiBlockChart", nil)
+}
+
+// UiBlockCheckFailed says "Couldn't save the change"
+// in the language the app shows.
+func UiBlockCheckFailed() string {
+	return Catalog.Say("uiBlockCheckFailed", nil)
+}
+
+// UiBlockCheckFailed says "Couldn't save the change"
+// in the language of msgs.
+func (msgs Messages) UiBlockCheckFailed() string {
+	return Catalog.Format(msgs.locale, "uiBlockCheckFailed", nil)
+}
+
+// UiBlockChecklist says "Checklist"
+// in the language the app shows.
+func UiBlockChecklist() string {
+	return Catalog.Say("uiBlockChecklist", nil)
+}
+
+// UiBlockChecklist says "Checklist"
+// in the language of msgs.
+func (msgs Messages) UiBlockChecklist() string {
+	return Catalog.Format(msgs.locale, "uiBlockChecklist", nil)
+}
+
+// UiBlockColorCopied says "Copied {hex}"
+// in the language the app shows.
+func UiBlockColorCopied(hex string) string {
+	return Catalog.Say("uiBlockColorCopied", map[string]any{"hex": hex})
+}
+
+// UiBlockColorCopied says "Copied {hex}"
+// in the language of msgs.
+func (msgs Messages) UiBlockColorCopied(hex string) string {
+	return Catalog.Format(msgs.locale, "uiBlockColorCopied", map[string]any{"hex": hex})
+}
+
+// UiBlockCopyColor says "Copy {hex}"
+// in the language the app shows.
+func UiBlockCopyColor(hex string) string {
+	return Catalog.Say("uiBlockCopyColor", map[string]any{"hex": hex})
+}
+
+// UiBlockCopyColor says "Copy {hex}"
+// in the language of msgs.
+func (msgs Messages) UiBlockCopyColor(hex string) string {
+	return Catalog.Format(msgs.locale, "uiBlockCopyColor", map[string]any{"hex": hex})
+}
+
+// UiBlockForm says "Form"
+// in the language the app shows.
+func UiBlockForm() string {
+	return Catalog.Say("uiBlockForm", nil)
+}
+
+// UiBlockForm says "Form"
+// in the language of msgs.
+func (msgs Messages) UiBlockForm() string {
+	return Catalog.Format(msgs.locale, "uiBlockForm", nil)
+}
+
+// UiBlockMetrics says "Metrics"
+// in the language the app shows.
+func UiBlockMetrics() string {
+	return Catalog.Say("uiBlockMetrics", nil)
+}
+
+// UiBlockMetrics says "Metrics"
+// in the language of msgs.
+func (msgs Messages) UiBlockMetrics() string {
+	return Catalog.Format(msgs.locale, "uiBlockMetrics", nil)
+}
+
+// UiBlockNext says "Next"
+// in the language the app shows.
+func UiBlockNext() string {
+	return Catalog.Say("uiBlockNext", nil)
+}
+
+// UiBlockNext says "Next"
+// in the language of msgs.
+func (msgs Messages) UiBlockNext() string {
+	return Catalog.Format(msgs.locale, "uiBlockNext", nil)
+}
+
+// UiBlockNo says "No"
+// in the language the app shows.
+func UiBlockNo() string {
+	return Catalog.Say("uiBlockNo", nil)
+}
+
+// UiBlockNo says "No"
+// in the language of msgs.
+func (msgs Messages) UiBlockNo() string {
+	return Catalog.Format(msgs.locale, "uiBlockNo", nil)
+}
+
+// UiBlockOpenLink says "Open link"
+// in the language the app shows.
+func UiBlockOpenLink() string {
+	return Catalog.Say("uiBlockOpenLink", nil)
+}
+
+// UiBlockOpenLink says "Open link"
+// in the language of msgs.
+func (msgs Messages) UiBlockOpenLink() string {
+	return Catalog.Format(msgs.locale, "uiBlockOpenLink", nil)
+}
+
+// UiBlockProgress says "{done} of {total} done"
+// in the language the app shows.
+func UiBlockProgress(done string, total string) string {
+	return Catalog.Say("uiBlockProgress", map[string]any{"done": done, "total": total})
+}
+
+// UiBlockProgress says "{done} of {total} done"
+// in the language of msgs.
+func (msgs Messages) UiBlockProgress(done string, total string) string {
+	return Catalog.Format(msgs.locale, "uiBlockProgress", map[string]any{"done": done, "total": total})
+}
+
+// UiBlockReply says "Reply with:"
+// in the language the app shows.
+func UiBlockReply() string {
+	return Catalog.Say("uiBlockReply", nil)
+}
+
+// UiBlockReply says "Reply with:"
+// in the language of msgs.
+func (msgs Messages) UiBlockReply() string {
+	return Catalog.Format(msgs.locale, "uiBlockReply", nil)
+}
+
+// UiBlockRequired says "Required"
+// in the language the app shows.
+func UiBlockRequired() string {
+	return Catalog.Say("uiBlockRequired", nil)
+}
+
+// UiBlockRequired says "Required"
+// in the language of msgs.
+func (msgs Messages) UiBlockRequired() string {
+	return Catalog.Format(msgs.locale, "uiBlockRequired", nil)
+}
+
+// UiBlockSent says "Sent"
+// in the language the app shows.
+func UiBlockSent() string {
+	return Catalog.Say("uiBlockSent", nil)
+}
+
+// UiBlockSent says "Sent"
+// in the language of msgs.
+func (msgs Messages) UiBlockSent() string {
+	return Catalog.Format(msgs.locale, "uiBlockSent", nil)
+}
+
+// UiBlockStepOf says "Step {current} of {total}"
+// in the language the app shows.
+func UiBlockStepOf(current string, total string) string {
+	return Catalog.Say("uiBlockStepOf", map[string]any{"current": current, "total": total})
+}
+
+// UiBlockStepOf says "Step {current} of {total}"
+// in the language of msgs.
+func (msgs Messages) UiBlockStepOf(current string, total string) string {
+	return Catalog.Format(msgs.locale, "uiBlockStepOf", map[string]any{"current": current, "total": total})
+}
+
+// UiBlockSteps says "Steps"
+// in the language the app shows.
+func UiBlockSteps() string {
+	return Catalog.Say("uiBlockSteps", nil)
+}
+
+// UiBlockSteps says "Steps"
+// in the language of msgs.
+func (msgs Messages) UiBlockSteps() string {
+	return Catalog.Format(msgs.locale, "uiBlockSteps", nil)
+}
+
+// UiBlockSubmit says "Send"
+// in the language the app shows.
+func UiBlockSubmit() string {
+	return Catalog.Say("uiBlockSubmit", nil)
+}
+
+// UiBlockSubmit says "Send"
+// in the language of msgs.
+func (msgs Messages) UiBlockSubmit() string {
+	return Catalog.Format(msgs.locale, "uiBlockSubmit", nil)
+}
+
+// UiBlockSubmitFailed says "Couldn't send the form"
+// in the language the app shows.
+func UiBlockSubmitFailed() string {
+	return Catalog.Say("uiBlockSubmitFailed", nil)
+}
+
+// UiBlockSubmitFailed says "Couldn't send the form"
+// in the language of msgs.
+func (msgs Messages) UiBlockSubmitFailed() string {
+	return Catalog.Format(msgs.locale, "uiBlockSubmitFailed", nil)
+}
+
+// UiBlockSwatches says "Colors"
+// in the language the app shows.
+func UiBlockSwatches() string {
+	return Catalog.Say("uiBlockSwatches", nil)
+}
+
+// UiBlockSwatches says "Colors"
+// in the language of msgs.
+func (msgs Messages) UiBlockSwatches() string {
+	return Catalog.Format(msgs.locale, "uiBlockSwatches", nil)
+}
+
+// UiBlockTotal says "Total"
+// in the language the app shows.
+func UiBlockTotal() string {
+	return Catalog.Say("uiBlockTotal", nil)
+}
+
+// UiBlockTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) UiBlockTotal() string {
+	return Catalog.Format(msgs.locale, "uiBlockTotal", nil)
+}
+
+// UiBlockYes says "Yes"
+// in the language the app shows.
+func UiBlockYes() string {
+	return Catalog.Say("uiBlockYes", nil)
+}
+
+// UiBlockYes says "Yes"
+// in the language of msgs.
+func (msgs Messages) UiBlockYes() string {
+	return Catalog.Format(msgs.locale, "uiBlockYes", nil)
+}
+
 // WelcomeChannelDescription says "Optional. Once set up, you can message Bee from Feishu, Telegram and other chat apps. You can also just chat here in …"
 // in the language the app shows.
 func WelcomeChannelDescription() string {

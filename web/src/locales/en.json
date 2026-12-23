@@ -883,5 +883,31 @@
       "engine_unavailable": "The engine plugin isn't installed or is turned off, so the process can't be shown.",
       "transcript_failed": "Couldn't read the process. Try again later."
     }
+  },
+  "uiBlock": {
+    "stepOf": "Step {{current}} of {{total}}",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Send",
+    "sent": "Sent",
+    "submitFailed": "Couldn't send the form",
+    "alreadySubmitted": "This form was already sent",
+    "checkFailed": "Couldn't save the change",
+    "copyColor": "Copy {{hex}}",
+    "colorCopied": "Copied {{hex}}",
+    "progress": "{{done}} of {{total}} done",
+    "required": "Required",
+    "total": "Total",
+    "openLink": "Open link",
+    "reply": "Reply with:",
+    "yes": "Yes",
+    "no": "No",
+    "chart": "Chart",
+    "steps": "Steps",
+    "cards": "Cards",
+    "swatches": "Colors",
+    "metrics": "Metrics",
+    "checklist": "Checklist",
+    "form": "Form"
   }
 }

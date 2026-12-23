@@ -874,5 +874,31 @@
       "engine_unavailable": "引擎插件未安装或已停用，无法查看过程",
       "transcript_failed": "读取执行过程失败，请稍后重试"
     }
+  },
+  "uiBlock": {
+    "stepOf": "第 {{current}} 步，共 {{total}} 步",
+    "back": "上一步",
+    "next": "下一步",
+    "submit": "发送",
+    "sent": "已发送",
+    "submitFailed": "表单发送失败",
+    "alreadySubmitted": "这个表单已经发送过了",
+    "checkFailed": "勾选没有保存成功",
+    "copyColor": "复制 {{hex}}",
+    "colorCopied": "已复制 {{hex}}",
+    "progress": "已完成 {{done}}/{{total}}",
+    "required": "必填",
+    "total": "合计",
+    "openLink": "打开链接",
+    "reply": "请回复：",
+    "yes": "是",
+    "no": "否",
+    "chart": "图表",
+    "steps": "步骤",
+    "cards": "卡片",
+    "swatches": "色卡",
+    "metrics": "指标",
+    "checklist": "清单",
+    "form": "表单"
   }
 }
