@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.19] - 2026-12-22
 
 ### Added
 - Chat replies can show charts, checklists, forms and more.
