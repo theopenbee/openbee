@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.20] - 2026-12-22
 
 ### Added
 - Channel plugins can show chat components natively.
