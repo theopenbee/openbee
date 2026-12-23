@@ -32,6 +32,7 @@ import (
 	"github.com/theopenbee/openbee/internal/domain/pluginmgr"
 	"github.com/theopenbee/openbee/internal/domain/session"
 	"github.com/theopenbee/openbee/internal/domain/task"
+	"github.com/theopenbee/openbee/internal/domain/uiaction"
 	"github.com/theopenbee/openbee/internal/domain/worker"
 	"github.com/theopenbee/openbee/internal/infra/buildinfo"
 	"github.com/theopenbee/openbee/internal/infra/config"
@@ -181,7 +182,11 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 	sendersByPlatform.Set(local.PlatformID, localSender)
 	handoff := localchat.NewHandoff(s.msgStore, s.taskStore, localSender, localPub)
 
-	feeder, sched := buildBee(cfg.Bee, s, dispatchCh, failureNotifier, pluginMgr, engineCfg, envSvc, localMediaRoot, handoff, localTaskObserver{pub: localPub})
+	showsUI := func(id string) bool {
+		sender, ok := sendersByPlatform.Get(id)
+		return ok && platform.SendsUI(sender)
+	}
+	feeder, sched := buildBee(cfg.Bee, s, dispatchCh, failureNotifier, pluginMgr, engineCfg, envSvc, localMediaRoot, handoff, localTaskObserver{pub: localPub}, showsUI)
 
 	mgr.SetBotNameSource(pluginMgr.BotNameList)
 	mgr.SetAvatarSource(pluginMgr)
@@ -189,7 +194,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		localPub.WorkerStatus(id, string(status))
 	})
 
-	disp := buildDispatcher(s, mgr, dispatchCh, failureNotifier, engineCfg, localTaskObserver{pub: localPub})
+	disp := buildDispatcher(s, mgr, dispatchCh, failureNotifier, engineCfg, localTaskObserver{pub: localPub}, showsUI)
 	beeBusy := command.NewBeeBusyChecker(s.msgStore, s.execStore)
 	workerBusy := command.NewWorkerBusyChecker(s.execStore, s.taskStore)
 	engineCmdHandler := command.NewEngineCommandHandler(s.workerStore, s.systemConfigStore, sendersByPlatform, mgr, beeBusy, workerBusy, engineCfg)
@@ -333,7 +338,7 @@ func buildWorkerManager(bc config.BeeConfig, s appStores, engines ai.EngineSourc
 }
 
 func buildBee(cfg config.BeeConfig, s appStores, dispatchCh chan task.DispatchTask,
-	failureNotifier bee.FailureNotifier, engines ai.EngineSource, engineCfg *enginecfg.Store, envSvc *env.Service, localMediaRoot string, handoff *localchat.Handoff, runObserver bee.RunObserver) (*bee.Feeder, *task.Scheduler) {
+	failureNotifier bee.FailureNotifier, engines ai.EngineSource, engineCfg *enginecfg.Store, envSvc *env.Service, localMediaRoot string, handoff *localchat.Handoff, runObserver bee.RunObserver, showsUI func(string) bool) (*bee.Feeder, *task.Scheduler) {
 	dynamic := ai.NewDynamicAdapter(engines, engineCfg)
 	beeProcess := bee.NewBeeProcess(cfg, dynamic, envSvc, s.systemConfigStore, engineCfg)
 	feeder := bee.NewFeeder(s.msgStore, s.taskStore, s.sessionStore, s.execStore, beeProcess, config.DefaultBeeWorkDir(), cfg, engineCfg,
@@ -341,7 +346,8 @@ func buildBee(cfg config.BeeConfig, s appStores, dispatchCh chan task.DispatchTa
 		bee.WithWorkerDispatch(s.workerStore),
 		bee.WithLocalMediaRoot(localMediaRoot),
 		bee.WithHandoff(handoff),
-		bee.WithRunObserver(runObserver))
+		bee.WithRunObserver(runObserver),
+		bee.WithUIChats(showsUI))
 	sched := task.NewScheduler(s.taskStore, dispatchCh, bee.PollInterval)
 	return feeder, sched
 }
@@ -353,12 +359,14 @@ func buildDispatcher(
 	failureNotifier task.FailureNotifier,
 	engineCfg *enginecfg.Store,
 	observer task.TaskObserver,
+	showsUI func(string) bool,
 ) *task.TaskDispatcher {
 	return task.New(mgr, s.taskStore, s.sessionStore, s.execStore, dispatchCh, engineCfg,
 		task.WithFailureNotifier(failureNotifier),
 		task.WithWorkerLookup(s.workerStore),
 		task.WithTaskObserver(observer),
 		task.WithStopSettler(mgr),
+		task.WithUIChats(showsUI),
 	)
 }
 
@@ -423,7 +431,7 @@ func buildPluginManager(cfg config.Config, s appStores, senders *platform.Sender
 		WrapSender: func(id string, sender platform.PlatformSenderAdapter) platform.PlatformSenderAdapter {
 			return store.NewLoggingPlatformSenderAdapter(sender, s.outboundMsgStore, id)
 		},
-		Factory: pluginmgr.PluginChannelFactory(runtime, media.NewService(), s.taskStore, cfg.Language),
+		Factory: pluginmgr.PluginChannelFactory(runtime, media.NewService(), s.taskStore, uiaction.New(s.outboundMsgStore, s.workerStore), cfg.Language),
 		EngineFactory: func(spec pluginengine.Spec) pluginmgr.EngineRunner {
 			spec.Runtime = runtime
 			return pluginengine.New(spec)

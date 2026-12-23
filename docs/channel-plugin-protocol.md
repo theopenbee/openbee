@@ -120,7 +120,7 @@ A plugin whose manifest declares `setup` can be set up from the terminal or from
 
 ## Transport
 
-UTF-8 JSON-RPC 2.0, one message per line (`\n`-terminated). Lines longer than 8 MiB are dropped. Both sides ignore unknown fields, so new optional fields can be added within version 1. openbee answers any request a plugin sends with error `-32601`.
+UTF-8 JSON-RPC 2.0, one message per line (`\n`-terminated). Lines longer than 8 MiB are dropped. Both sides ignore unknown fields, so new optional fields can be added within version 1. A plugin may send openbee the requests listed under [plugin → openbee](#plugin--openbee); openbee answers any other request with error `-32601`.
 
 ### openbee → plugin
 
@@ -144,12 +144,13 @@ Reply `{"protocol_version": 1}` once the plugin is connected to its platform. Af
 The reply may also declare optional features:
 
 ```json
-{ "protocol_version": 1, "capabilities": { "buttons": true } }
+{ "protocol_version": 1, "capabilities": { "buttons": true, "ui_blocks": true } }
 ```
 
 | Capability | Meaning |
 |---|---|
 | `buttons` | The plugin can show `send.buttons`. Without it openbee sends no buttons, and the text alone tells the user what to reply. |
+| `ui_blocks` | The plugin can show `send.ui` as native components and reports clicks with `ui_action`. Without it a message's `openbee-ui` blocks arrive only as Markdown in `content`. See [UI blocks](#ui-blocks). |
 
 Errors:
 
@@ -172,7 +173,14 @@ Errors:
   "buttons": [
     { "label": "Clear", "text": "/clear", "style": "danger" },
     { "label": "Cancel", "text": "/clear cancel" }
-  ]
+  ],
+  "ui": {
+    "message_id": "4f6c…",
+    "parts": [
+      { "text": "Here is your packing list." },
+      { "block": { "type": "checklist", "id": "b1", "items": [{ "label": "Passport" }] }, "text": "- [ ] Passport" }
+    ]
+  }
 }
 ```
 
@@ -182,6 +190,7 @@ Errors:
 - `proactive: true` means openbee is starting the conversation (scheduled task results, notifications). The plugin should post to `chat_id` without quoting a message.
 - Reply `{}` or `{"platform_message_id": "..."}`. Error messages are passed to the caller (for example a worker calling the `send_message` MCP tool).
 - `buttons` is only sent to plugins that declared the `buttons` capability, and only together with `content`. Show them under the text. `style` is omitted or `danger` (a destructive action). See [Buttons](#buttons) for what a click does.
+- `ui` is only sent to plugins that declared the `ui_blocks` capability, and only when the message has `openbee-ui` blocks. `content` then still holds the whole message as Markdown, for chats or clients that cannot show the components. See [UI blocks](#ui-blocks).
 - The deadline follows the caller and is capped at 120s; for replies sent through the `send_message` MCP tool it is 50s. When the caller gives up, openbee sends `$/cancelRequest`.
 
 #### `$/cancelRequest` (notification)
@@ -224,6 +233,27 @@ Disconnect from the platform, reply `{}`, then exit.
 
 Invalid messages are logged and dropped. openbee renders attachments into the message text itself, so plugins do not need to know openbee's attachment markup.
 
+#### `ui_action` (request, 10s)
+
+```json
+{
+  "message_id": "4f6c…",
+  "block_id": "b2",
+  "action": "submit",
+  "values": { "city": "Paris" },
+  "inbound": { "chat_id": "123", "sender_id": "456", "session_scope": "456", "message_id": "om_1#b2", "raw": "…" }
+}
+```
+
+Reports a click on a component from `send.ui`. `message_id` and `block_id` come from `send.ui`. `inbound` names the user who clicked, with the same fields and rules as an `inbound` notification (`text` and `attachments` are ignored).
+
+| `action` | Fields | What openbee does |
+|---|---|---|
+| `check` | `item` (index in `items`), `checked` | Saves the item's state. |
+| `submit` | `values`: field `name` → value as text (`true`/`false` for toggles) | Checks and saves the values, then posts the answer as a message from `inbound`, as if the user typed it. |
+
+The reply is the message's `ui` with every part's current `state`, so the plugin can redraw it. Errors use the codes below; `-32005` means the form was already submitted.
+
 #### `migrate_chat` (notification)
 
 ```json
@@ -252,12 +282,25 @@ Only the session's owner should be able to click: in a group, refuse clicks whos
 
 openbee uses buttons for `/clear` confirmations, `/status`, `/engine`, `/cancel`, confirmations of scheduled and countdown tasks, and `send_message` calls with `options`. A worker's options carry `@<worker name> <option>` as `text`, so the answer goes straight back to that worker.
 
+## UI blocks
+
+`send.ui.parts` is the message in order. A part has `text` (Markdown) and, for a component, `block`: one `openbee-ui` block as described in [the agent reference](../backend/internal/infra/skillinstall/skills/openbee-worker/references/ui-blocks.md), already checked by openbee. A component part's `text` is that block as Markdown; show it for any block type the plugin cannot draw. Only `checklist` and `form` blocks have an `id` and take clicks.
+
+`state` appears once a user has acted: `checked` (one boolean per item) for a checklist, `values` for a submitted form. Without `state`, a checklist shows the items' own `checked` and a form is open. Draw a submitted form read-only with its values.
+
+The session that owns the message decides who may act: openbee only accepts an action whose `inbound` maps to the message's session key. Refuse clicks from other users in a group, as for [buttons](#buttons). Give each form submission its own `inbound.message_id` (for example `<message id>#<block id>`), because openbee deduplicates on it.
+
+Agents see `ui_blocks: true` in their task metadata for chats on such plugins, so they only ask users to click where clicking works.
+
 ## Error codes
 
 | Code | Used for |
 |---|---|
 | `-32001` | `initialize`: config invalid. |
+| `-32004` | `ui_action`: message or block not found in that session. |
+| `-32005` | `ui_action`: form already submitted. |
 | `-32601` | Unknown method. |
+| `-32602` | `ui_action`: invalid request, item or values. |
 | `-32603` | `initialize`: unexpected start failure (Node SDK). |
-| `-32000` | `send` failed (Node SDK). |
+| `-32000` | `send` failed (Node SDK); `ui_action` could not be handled. |
 | `-32800` | `send` cancelled (Node SDK). |

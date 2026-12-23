@@ -1,6 +1,10 @@
 package pluginchannel
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/theopenbee/openbee/internal/uiblock"
+)
 
 const ProtocolVersion = 1
 
@@ -21,18 +25,40 @@ type InitializeResult struct {
 }
 
 type Capabilities struct {
-	Buttons bool `json:"buttons,omitempty"`
+	Buttons  bool `json:"buttons,omitempty"`
+	UIBlocks bool `json:"ui_blocks,omitempty"`
 }
 
 type SendParams struct {
-	SessionKey   string   `json:"session_key"`
-	ChatID       string   `json:"chat_id"`
-	SessionScope string   `json:"session_scope"`
-	Proactive    bool     `json:"proactive"`
-	ReplyTo      *ReplyTo `json:"reply_to,omitempty"`
-	Content      string   `json:"content,omitempty"`
-	Media        *Media   `json:"media,omitempty"`
-	Buttons      []Button `json:"buttons,omitempty"`
+	SessionKey   string     `json:"session_key"`
+	ChatID       string     `json:"chat_id"`
+	SessionScope string     `json:"session_scope"`
+	Proactive    bool       `json:"proactive"`
+	ReplyTo      *ReplyTo   `json:"reply_to,omitempty"`
+	Content      string     `json:"content,omitempty"`
+	Media        *Media     `json:"media,omitempty"`
+	Buttons      []Button   `json:"buttons,omitempty"`
+	UI           *UIMessage `json:"ui,omitempty"`
+}
+
+type UIMessage struct {
+	MessageID string         `json:"message_id"`
+	Parts     []uiblock.Part `json:"parts"`
+}
+
+const (
+	UIActionCheck  = "check"
+	UIActionSubmit = "submit"
+)
+
+type UIActionParams struct {
+	MessageID string            `json:"message_id"`
+	BlockID   string            `json:"block_id"`
+	Action    string            `json:"action"`
+	Item      int               `json:"item"`
+	Checked   bool              `json:"checked"`
+	Values    map[string]string `json:"values,omitempty"`
+	Inbound   InboundParams     `json:"inbound"`
 }
 
 type Button struct {

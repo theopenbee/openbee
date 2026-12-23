@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"mime"
 	"net/http"
 	"os"
@@ -488,16 +487,6 @@ func (h *LocalChatHandler) ChooseButton(c *gin.Context) {
 	c.JSON(http.StatusOK, updated)
 }
 
-var (
-	errBlockNotFound = errors.New("block not found")
-	errFormSubmitted = errors.New("form already submitted")
-	errInvalidItem   = errors.New("invalid item index")
-)
-
-type invalidValuesError struct{ err error }
-
-func (e invalidValuesError) Error() string { return e.err.Error() }
-
 func (h *LocalChatHandler) CheckItem(c *gin.Context) {
 	_, conv, ok := h.resolveConversation(c)
 	if !ok {
@@ -513,27 +502,7 @@ func (h *LocalChatHandler) CheckItem(c *gin.Context) {
 	}
 	bid := c.Param("bid")
 	msg, err := h.outboundStore.UpdateUIState(c.Request.Context(), conv.sessionKey, c.Param("mid"), func(m store.OutboundMessage) (map[string]uiblock.State, error) {
-		b, ok := uiblock.Find(m.Content, bid)
-		if !ok || b.Type != uiblock.TypeChecklist {
-			return nil, errBlockNotFound
-		}
-		if *body.Item < 0 || *body.Item >= len(b.Items) {
-			return nil, errInvalidItem
-		}
-		state := maps.Clone(m.UIState)
-		if state == nil {
-			state = map[string]uiblock.State{}
-		}
-		checked := slices.Clone(state[bid].Checked)
-		if len(checked) != len(b.Items) {
-			checked = make([]bool, len(b.Items))
-			for i, it := range b.Items {
-				checked[i] = it.Checked
-			}
-		}
-		checked[*body.Item] = body.Checked
-		state[bid] = uiblock.State{Checked: checked}
-		return state, nil
+		return uiblock.Check(m.Content, m.UIState, bid, *body.Item, body.Checked)
 	})
 	if !h.uiStateSaved(c, err) {
 		return
@@ -561,24 +530,9 @@ func (h *LocalChatHandler) SubmitForm(c *gin.Context) {
 	var block uiblock.Block
 	var values map[string]string
 	msg, err := h.outboundStore.UpdateUIState(ctx, conv.sessionKey, c.Param("mid"), func(m store.OutboundMessage) (map[string]uiblock.State, error) {
-		b, ok := uiblock.Find(m.Content, bid)
-		if !ok || b.Type != uiblock.TypeForm {
-			return nil, errBlockNotFound
-		}
-		if len(m.UIState[bid].Values) > 0 {
-			return nil, errFormSubmitted
-		}
-		v, err := uiblock.Values(b, body.Values)
-		if err != nil {
-			return nil, invalidValuesError{err}
-		}
-		state := maps.Clone(m.UIState)
-		if state == nil {
-			state = map[string]uiblock.State{}
-		}
-		state[bid] = uiblock.State{Values: v}
+		state, b, v, err := uiblock.Submit(m.Content, m.UIState, bid, body.Values)
 		block, values = b, v
-		return state, nil
+		return state, err
 	})
 	if !h.uiStateSaved(c, err) {
 		return
@@ -589,12 +543,10 @@ func (h *LocalChatHandler) SubmitForm(c *gin.Context) {
 	h.publisher.MessageUpdate(conv.sessionKey, updated)
 
 	labels := i18n.M.Runtime.UIBlock.Labels()
-	text := h.replyPrefix(conv, msg) + cmp.Or(uiblock.Reply(block, values, labels), block.Submit, labels.Form)
+	text := h.replyPrefix(conv, msg) + uiblock.SubmitText(block, values, labels)
 	if _, queued := h.postUserMessage(uid, conv, uuid.New().String(), text, nil); !queued {
 		reverted, err := h.outboundStore.UpdateUIState(context.WithoutCancel(ctx), conv.sessionKey, msg.ID, func(m store.OutboundMessage) (map[string]uiblock.State, error) {
-			state := maps.Clone(m.UIState)
-			delete(state, bid)
-			return state, nil
+			return uiblock.Unsubmit(m.UIState, bid), nil
 		})
 		if err != nil {
 			logger.Error("reset local chat form", zap.String("message_id", msg.ID), zap.Error(err))
@@ -609,17 +561,17 @@ func (h *LocalChatHandler) SubmitForm(c *gin.Context) {
 }
 
 func (h *LocalChatHandler) uiStateSaved(c *gin.Context, err error) bool {
-	var invalid invalidValuesError
+	var invalid uiblock.InvalidValuesError
 	switch {
 	case err == nil:
 		return true
 	case errors.Is(err, sql.ErrNoRows):
 		c.JSON(http.StatusNotFound, gin.H{"error": "message not found"})
-	case errors.Is(err, errBlockNotFound):
+	case errors.Is(err, uiblock.ErrBlockNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-	case errors.Is(err, errFormSubmitted):
+	case errors.Is(err, uiblock.ErrFormSubmitted):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-	case errors.Is(err, errInvalidItem), errors.As(err, &invalid):
+	case errors.Is(err, uiblock.ErrInvalidItem), errors.As(err, &invalid):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

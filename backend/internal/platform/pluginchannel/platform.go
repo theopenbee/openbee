@@ -12,6 +12,7 @@ import (
 
 	"github.com/theopenbee/openbee/internal/infra/media"
 	"github.com/theopenbee/openbee/internal/platform"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 const (
@@ -27,14 +28,16 @@ type Platform struct {
 	id       string
 	mediaSvc *media.Service
 	migrator SessionKeyMigrator
+	actions  UIActions
 	sup      *Supervisor
 
 	mu       sync.RWMutex
 	dispatch func(platform.InboundMessage)
 }
 
-func New(spec Spec, mediaSvc *media.Service, migrator SessionKeyMigrator) *Platform {
-	p := &Platform{id: spec.ChannelID, mediaSvc: mediaSvc, migrator: migrator}
+func New(spec Spec, mediaSvc *media.Service, migrator SessionKeyMigrator, actions UIActions) *Platform {
+	p := &Platform{id: spec.ChannelID, mediaSvc: mediaSvc, migrator: migrator, actions: actions}
+	spec.OnRequest = p.handleRequest
 	p.sup = NewSupervisor(spec, p.handleNotify)
 	return p
 }
@@ -125,6 +128,8 @@ func (s sender) SendsTextWithMedia() bool { return true }
 
 func (s sender) SendsButtons() bool { return s.p.sup.Capabilities().Buttons }
 
+func (s sender) SendsUI() bool { return s.p.actions != nil && s.p.sup.Capabilities().UIBlocks }
+
 func (s sender) Send(ctx context.Context, msg platform.OutboundMessage) error {
 	key := msg.ReplyTo.SessionKey
 	if key == "" {
@@ -142,7 +147,10 @@ func (s sender) Send(ctx context.Context, msg platform.OutboundMessage) error {
 		ChatID:       chatID,
 		SessionScope: scope,
 		Proactive:    msg.Proactive,
-		Content:      msg.Content,
+		Content:      uiblock.Markdown(msg.Content, labels()),
+	}
+	if msg.Content != "" && s.SendsUI() {
+		params.UI = uiMessage(msg.ID, msg.Content, nil)
 	}
 	params.ReplyTo = replyTo(msg.ReplyTo.Raw)
 	if msg.MediaPath != "" {
@@ -165,4 +173,5 @@ var (
 	_ platform.PlatformSenderAdapter   = sender{}
 	_ platform.CombinedSender          = sender{}
 	_ platform.ButtonSender            = sender{}
+	_ platform.UISender                = sender{}
 )

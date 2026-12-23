@@ -29,6 +29,7 @@ type messageMeta struct {
 	From       string `json:"from"`
 	SessionKey string `json:"session_key"`
 	MessageID  string `json:"message_id"`
+	UIBlocks   bool   `json:"ui_blocks,omitempty"`
 }
 
 // FailureNotifier sends a notification to the user when a message is permanently failed.
@@ -67,6 +68,10 @@ func WithRunObserver(o RunObserver) Option {
 	return func(f *Feeder) { f.runObserver = o }
 }
 
+func WithUIChats(showsUI func(platformID string) bool) Option {
+	return func(f *Feeder) { f.showsUI = showsUI }
+}
+
 // Feeder polls platform_messages for unprocessed messages and feeds them to bee.
 type Feeder struct {
 	msgStore        *store.MessageStore
@@ -83,6 +88,7 @@ type Feeder struct {
 	localMediaRoot  string
 	handoff         *localchat.Handoff
 	runObserver     RunObserver
+	showsUI         func(platformID string) bool
 	runningMu       sync.Mutex
 	running         map[string]context.CancelFunc
 }
@@ -231,7 +237,7 @@ func (f *Feeder) processBeeGroup(ctx context.Context, sessionKey string, msgs []
 	if !resume {
 		prefix = ai.BuildBeeSessionPrefix()
 	}
-	prompt := buildPrompt(msgs, prefix)
+	prompt := buildPrompt(msgs, prefix, f.showsUI)
 
 	// Create execution record first — we need exec.ID before launching the process
 	// so we can prepare the log path (which is based on the ID).
@@ -388,7 +394,7 @@ func messageIDs(msgs []store.ClaimedMessage) []string {
 	return ids
 }
 
-func buildPrompt(msgs []store.ClaimedMessage, prefix string) string {
+func buildPrompt(msgs []store.ClaimedMessage, prefix string, showsUI func(string) bool) string {
 	var sb strings.Builder
 	sb.Grow(len(msgs) * 128)
 	if prefix != "" {
@@ -403,6 +409,7 @@ func buildPrompt(msgs []store.ClaimedMessage, prefix string) string {
 			From:       m.Platform,
 			SessionKey: m.SessionKey,
 			MessageID:  m.ID,
+			UIBlocks:   showsUI != nil && showsUI(m.Platform),
 		}
 		b, _ := json.Marshal(meta)
 		fmt.Fprintf(&sb, "<message_meta>%s</message_meta>\n<message_content>\n%s\n</message_content>\n", b, m.Content)

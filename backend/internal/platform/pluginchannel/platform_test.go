@@ -45,7 +45,7 @@ func newTestPlatform(t *testing.T, mode string) *Platform {
 		Command:   fakePluginCommand(),
 		Env:       fakePluginEnv(mode),
 		Init:      InitializeParams{ProtocolVersion: 1, ChannelID: "good"},
-	}, newTestMedia(t), nil)
+	}, newTestMedia(t), nil, nil)
 	p.sup.initialBackoff = 10 * time.Millisecond
 	return p
 }
@@ -217,7 +217,7 @@ func (m *fakeMigrator) MigrateSessionKeyPrefix(_ context.Context, from, to strin
 
 func TestPlatform_MigrateChat(t *testing.T) {
 	m := &fakeMigrator{}
-	p := New(Spec{ChannelID: "good"}, newTestMedia(t), m)
+	p := New(Spec{ChannelID: "good"}, newTestMedia(t), m, nil)
 
 	p.handleNotify("migrate_chat", json.RawMessage(`{"from_chat_id":"-123","to_chat_id":"-100999"}`))
 	for _, bad := range []string{
@@ -233,7 +233,7 @@ func TestPlatform_MigrateChat(t *testing.T) {
 }
 
 func TestPlatform_MigrateChatWithoutMigrator(t *testing.T) {
-	p := New(Spec{ChannelID: "good"}, newTestMedia(t), nil)
+	p := New(Spec{ChannelID: "good"}, newTestMedia(t), nil, nil)
 	p.handleNotify("migrate_chat", json.RawMessage(`{"from_chat_id":"-1","to_chat_id":"-2"}`))
 }
 

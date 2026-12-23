@@ -40,6 +40,7 @@ type Spec struct {
 	Runtime   *plugin.RuntimeResolver
 	Init      InitializeParams
 	OnState   func(state State, err error)
+	OnRequest RequestHandler
 }
 
 type permanentError struct{ err error }
@@ -192,6 +193,9 @@ func (s *Supervisor) start(ctx context.Context) (*child, error) {
 
 	c := &child{proc: ai.NewCmdProcess(cmd), stdin: stdin, waitDone: make(chan error, 1)}
 	c.conn = NewConn(stdout, stdin, s.handleNotify, s.log)
+	if s.spec.OnRequest != nil {
+		c.conn.ServeRequests(s.spec.OnRequest)
+	}
 	connDone := make(chan struct{})
 	stderrDone := make(chan struct{})
 	go func() {
@@ -236,7 +240,7 @@ func (s *Supervisor) runOnce(ctx context.Context) error {
 	}
 
 	s.setConn(c.conn, res.Capabilities)
-	s.log.Info("plugin channel started", zap.Bool("buttons", res.Capabilities.Buttons))
+	s.log.Info("plugin channel started", zap.Bool("buttons", res.Capabilities.Buttons), zap.Bool("ui_blocks", res.Capabilities.UIBlocks))
 	s.report(StateRunning, nil)
 	select {
 	case err := <-c.waitDone:

@@ -189,3 +189,31 @@ func TestConn_CallRespectsContextWhenPeerNotReading(t *testing.T) {
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Less(t, time.Since(start), time.Second)
 }
+
+func TestConn_ServesPeerRequests(t *testing.T) {
+	hostR, peerW := io.Pipe()
+	peerR, hostW := io.Pipe()
+	conn := NewConn(hostR, hostW, nil, nil)
+	conn.ServeRequests(func(_ context.Context, method string, params json.RawMessage) (any, *RPCError) {
+		if method == "fail" {
+			return nil, &RPCError{Code: CodeUISubmitted, Message: "already"}
+		}
+		return map[string]string{"method": method, "params": string(params)}, nil
+	})
+	go func() { _ = conn.Run() }()
+	t.Cleanup(func() {
+		peerW.Close()
+		hostW.Close()
+	})
+	p := &peer{t: t, in: bufio.NewReaderSize(peerR, 1<<20), out: peerW}
+
+	p.write(`{"jsonrpc":"2.0","id":"a1","method":"echo","params":{"x":1}}`)
+	resp := p.readMessage()
+	assert.Equal(t, "a1", resp["id"])
+	assert.Equal(t, map[string]any{"method": "echo", "params": `{"x":1}`}, resp["result"])
+
+	p.write(`{"jsonrpc":"2.0","id":2,"method":"fail"}`)
+	resp = p.readMessage()
+	assert.Equal(t, float64(2), resp["id"])
+	assert.Equal(t, map[string]any{"code": float64(CodeUISubmitted), "message": "already"}, resp["error"])
+}

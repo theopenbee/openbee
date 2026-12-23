@@ -10,6 +10,7 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -17,10 +18,16 @@ import (
 )
 
 const (
+	CodeRequestFailed  = -32000
 	CodeConfigInvalid  = -32001
+	CodeUINotFound     = -32004
+	CodeUISubmitted    = -32005
 	CodeMethodNotFound = -32601
+	CodeInvalidParams  = -32602
+	CodeInternalError  = -32603
 
-	maxLineBytes = 8 << 20
+	maxLineBytes   = 8 << 20
+	requestTimeout = 10 * time.Second
 )
 
 var (
@@ -40,6 +47,8 @@ func (e *RPCError) Error() string {
 }
 
 type NotificationHandler func(method string, params json.RawMessage)
+
+type RequestHandler func(ctx context.Context, method string, params json.RawMessage) (any, *RPCError)
 
 type wireMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -65,10 +74,11 @@ type response struct {
 }
 
 type Conn struct {
-	r        *bufio.Reader
-	w        io.Writer
-	onNotify NotificationHandler
-	log      *logger.Logger
+	r         *bufio.Reader
+	w         io.Writer
+	onNotify  NotificationHandler
+	onRequest RequestHandler
+	log       *logger.Logger
 
 	writeMu sync.Mutex
 	nextID  atomic.Int64
@@ -90,6 +100,10 @@ func NewConn(r io.Reader, w io.Writer, onNotify NotificationHandler, l *logger.L
 		pending:  make(map[int64]chan response),
 		closed:   make(chan struct{}),
 	}
+}
+
+func (c *Conn) ServeRequests(h RequestHandler) {
+	c.onRequest = h
 }
 
 func (c *Conn) Run() error {
@@ -148,7 +162,11 @@ func (c *Conn) handle(line []byte) {
 	hasID := len(msg.ID) > 0 && string(msg.ID) != "null"
 	switch {
 	case msg.Method != "" && hasID:
-		_ = c.write(outgoing{JSONRPC: "2.0", ID: msg.ID, Error: &RPCError{Code: CodeMethodNotFound, Message: "method not found: " + msg.Method}})
+		if c.onRequest == nil {
+			_ = c.write(outgoing{JSONRPC: "2.0", ID: msg.ID, Error: &RPCError{Code: CodeMethodNotFound, Message: "method not found: " + msg.Method}})
+			return
+		}
+		go c.serve(msg.ID, msg.Method, msg.Params)
 	case msg.Method != "":
 		if c.onNotify != nil {
 			c.onNotify(msg.Method, msg.Params)
@@ -166,6 +184,22 @@ func (c *Conn) handle(line []byte) {
 			ch <- response{result: msg.Result, err: msg.Error}
 		}
 	}
+}
+
+func (c *Conn) serve(id json.RawMessage, method string, params json.RawMessage) {
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	result, rpcErr := c.onRequest(ctx, method, params)
+	if rpcErr != nil {
+		_ = c.write(outgoing{JSONRPC: "2.0", ID: id, Error: rpcErr})
+		return
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		_ = c.write(outgoing{JSONRPC: "2.0", ID: id, Error: &RPCError{Code: CodeInternalError, Message: err.Error()}})
+		return
+	}
+	_ = c.write(outgoing{JSONRPC: "2.0", ID: id, Result: data})
 }
 
 func (c *Conn) shutdown() {

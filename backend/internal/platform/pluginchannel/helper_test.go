@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -89,6 +90,9 @@ func fakePluginMain() {
 			case "buttons":
 				reply(msg.ID, map[string]any{"protocol_version": 1, "capabilities": map[string]any{"buttons": true}})
 				continue
+			case "ui_blocks":
+				reply(msg.ID, map[string]any{"protocol_version": 1, "capabilities": map[string]any{"buttons": true, "ui_blocks": true}})
+				continue
 			}
 			reply(msg.ID, map[string]any{"protocol_version": 1})
 			notify("log", map[string]any{"level": "info", "message": "fake plugin ready"})
@@ -101,6 +105,11 @@ func fakePluginMain() {
 		case "send":
 			notify("inbound", map[string]any{"chat_id": "echo", "sender_id": "echo", "text": string(msg.Params)})
 			reply(msg.ID, map[string]any{})
+			if action := os.Getenv("FAKE_PLUGIN_UI_ACTION"); action != "" && strings.Contains(string(msg.Params), `"ui":`) {
+				_ = out.Encode(map[string]any{"jsonrpc": "2.0", "id": "ui1", "method": "ui_action", "params": json.RawMessage(action)})
+			}
+		case "":
+			notify("inbound", map[string]any{"chat_id": "uiresult", "sender_id": "x", "text": sc.Text()})
 		case "shutdown":
 			if mode == "ignore_shutdown" {
 				continue

@@ -1,6 +1,6 @@
 # Interactive Answers (openbee-ui blocks)
 
-The web and desktop chats can show parts of a `send_message` answer as interactive components: charts, step-by-step guides, cards, color swatches, metrics, checklists and forms. Write each component as a fenced code block with the language `openbee-ui` holding one JSON object, among ordinary Markdown text:
+Some chats show parts of a `send_message` answer as interactive components: charts, step-by-step guides, cards, color swatches, metrics, checklists and forms. Write each component as a fenced code block with the language `openbee-ui` holding one JSON object, among ordinary Markdown text:
 
 ````markdown
 Here is how your spending split this month.
@@ -17,8 +17,8 @@ Food is up 12% on last month, mostly from eating out.
 - Use a block when it makes the answer clearly easier to read or act on: numbers to compare, a procedure to follow, options to browse, colors to pick, items to tick off, details to collect from the user.
 - Plain text stays the default. A short answer, an explanation or a single fact needs no block.
 - Keep the explanation in the Markdown around the block. Do not repeat the block's data as text.
-- Only the web and desktop chats show components; there `task_meta.platform` is `local`. Every other chat (Telegram, Feishu and other IM channels) gets each block as plain Markdown automatically, so the same message works everywhere.
-- When it is not `local`, the user cannot click, tick or submit anything. Do not ask them to, and do not call the reply interactive or mention components; ask them to reply with a message instead.
+- Components show only where `task_meta.ui_blocks` is `true`: the OpenBee web and desktop chats, and IM channels whose plugin supports them, such as Feishu. Every other chat gets each block as plain Markdown automatically, so the same message works everywhere.
+- When `ui_blocks` is missing, the user cannot click, tick or submit anything. Do not ask them to, and do not call the reply interactive or mention components; ask them to reply with a message instead.
 
 ## Rules
 

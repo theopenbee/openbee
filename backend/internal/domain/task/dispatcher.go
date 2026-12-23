@@ -28,6 +28,7 @@ type taskMeta struct {
 	SessionKey      string          `json:"session_key,omitempty"`
 	TaskID          string          `json:"task_id,omitempty"`
 	Platform        string          `json:"platform,omitempty"`
+	UIBlocks        bool            `json:"ui_blocks,omitempty"`
 	PlatformContext json.RawMessage `json:"platform_context,omitempty"`
 }
 
@@ -128,6 +129,7 @@ type TaskDispatcher struct {
 	cancelCh        chan string
 	observer        TaskObserver
 	stopSettler     StopSettler
+	showsUI         func(platformID string) bool
 	aborted         sync.Map
 }
 
@@ -171,6 +173,10 @@ func WithTaskObserver(o TaskObserver) Option {
 
 func WithStopSettler(s StopSettler) Option {
 	return func(d *TaskDispatcher) { d.stopSettler = s }
+}
+
+func WithUIChats(showsUI func(platformID string) bool) Option {
+	return func(d *TaskDispatcher) { d.showsUI = showsUI }
 }
 
 // Run processes tasks until ctx is cancelled. Call in a goroutine.
@@ -367,11 +373,12 @@ func (d *TaskDispatcher) handleClear(req clearRequest) {
 
 // buildInstruction prepends task metadata to the instruction so workers
 // can call mark_task_success and send_message via RPC.
-func buildInstruction(t DispatchTask) string {
+func buildInstruction(t DispatchTask, showsUI func(string) bool) string {
 	if t.TaskID != "" || t.MessageID != "" {
 		meta := taskMeta{TaskID: t.TaskID}
 		if p, _, ok := strings.Cut(t.SessionKey, ":"); ok {
 			meta.Platform = p
+			meta.UIBlocks = showsUI != nil && showsUI(p)
 		}
 		if t.Proactive() {
 			meta.SessionKey = t.SessionKey
@@ -397,7 +404,7 @@ func (d *TaskDispatcher) executeAsync(taskCtx context.Context, cancel context.Ca
 	}()
 
 	engineName, worker := d.resolveWorkerEngine(task.WorkerID)
-	instruction := buildInstruction(task)
+	instruction := buildInstruction(task, d.showsUI)
 	exec, err := d.resolveExecution(taskCtx, task, instruction, engineName, worker)
 	if err != nil {
 		if _, aborted := d.aborted.Load(task.TaskID); aborted && taskCtx.Err() != nil {

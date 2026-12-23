@@ -61,7 +61,7 @@ func TestBuildPrompt(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := buildPrompt(tc.msgs, tc.hint)
+			got := buildPrompt(tc.msgs, tc.hint, nil)
 			if tc.wantPrefix != "" {
 				assert.True(t, strings.HasPrefix(got, tc.wantPrefix))
 			}
@@ -82,7 +82,17 @@ func TestBuildPrompt_NeverHasPlatformContext(t *testing.T) {
 	msgs := []store.ClaimedMessage{
 		{ID: "msg-1", Platform: "testplatform2", SessionKey: "testplatform2:chat_xyz:user_abc", Content: "hello"},
 	}
-	got := buildPrompt(msgs, "")
+	got := buildPrompt(msgs, "", nil)
 
 	assert.NotContains(t, got, `"platform_context"`, "platform_context must never appear in bee message_meta")
+}
+
+func TestBuildPrompt_MarksChatsThatShowUIBlocks(t *testing.T) {
+	msgs := []store.ClaimedMessage{
+		{ID: "msg-1", Platform: "lark", SessionKey: "lark:c:u", Content: "a"},
+		{ID: "msg-2", Platform: "telegram", SessionKey: "telegram:c:u", Content: "b"},
+	}
+	got := buildPrompt(msgs, "", func(id string) bool { return id == "lark" })
+	assert.Contains(t, got, `<message_meta>{"from":"lark","session_key":"lark:c:u","message_id":"msg-1","ui_blocks":true}</message_meta>`)
+	assert.Contains(t, got, `<message_meta>{"from":"telegram","session_key":"telegram:c:u","message_id":"msg-2"}</message_meta>`)
 }

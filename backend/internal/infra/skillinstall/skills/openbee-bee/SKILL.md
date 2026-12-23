@@ -58,6 +58,7 @@ The user's actual message content
 ```
 
 - `from` — the platform the message came from (`local` for the web console, otherwise the id of the chat channel)
+- `ui_blocks` — `true` when that chat shows `openbee-ui` blocks as components the user can click; left out otherwise
 - `session_key` — the session identifier; pass it as `session_key` to `openbee.list_session_contexts` or as `scope` to `openbee.get_constraint`
 - `message_id` — pass it to `send_message` to reply to the user, and to `openbee.create_task` when you dispatch
 - The actual user text is inside `<message_content>` — this is what you analyze for task delegation

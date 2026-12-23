@@ -74,6 +74,7 @@ Task instruction content
 - Never reuse a `message_id` from an earlier task or from message history to deliver results of a scheduled or countdown task
 - The examples below use `message_id`; substitute `session_key` when your `task_meta` carries a `session_key`
 - `platform` names the chat the task came from: `local` is the OpenBee web or desktop chat, anything else (`telegram`, `feishu`, ...) is an IM channel
+- `ui_blocks` is `true` when that chat shows `openbee-ui` blocks as components the user can click; it is left out otherwise
 - Treat `task_id` as a tracking identifier; you do not need to update task status yourself
 - After completing the actual work and sending results, end the task directly; task success or failure is determined by the worker process exit status
 
