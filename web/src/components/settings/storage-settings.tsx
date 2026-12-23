@@ -80,7 +80,7 @@ function UsageBreakdown({ usage }: { usage: StorageUsage }) {
 
   return (
     <SettingsGroup>
-      <div className="flex justify-center px-4 py-6 @lg:px-6">
+      <div className="px-4 py-6 @lg:px-6">
         <DonutChart
           data={usage.items.map((item, i) => ({
             key: item.key,
