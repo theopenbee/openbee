@@ -236,6 +236,8 @@ func markdown(b Block, l Labels) string {
 			line := "- " + f.Label
 			if f.Input == InputSelect {
 				line += ": " + strings.Join(f.Options, " / ")
+			} else if f.Input == InputToggle {
+				line += ": " + l.Yes + " / " + l.No
 			} else if f.Unit != "" {
 				line += " (" + f.Unit + ")"
 			}

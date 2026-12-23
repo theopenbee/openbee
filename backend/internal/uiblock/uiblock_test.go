@@ -118,13 +118,13 @@ func TestMarkdownFallback(t *testing.T) {
 	content := "Summary\n" +
 		ui(`{"type":"chart","chart":"line","title":"Sales","unit":"k","labels":["Jan","Feb"],"series":[{"name":"2025","values":[1,2.5]},{"name":"2026","values":[3,4]}]}`) + "\n" +
 		ui(`{"type":"checklist","items":["Passport",{"label":"Charger","checked":true}]}`) + "\n" +
-		ui(`{"type":"form","title":"Split","fields":[{"name":"total","label":"Total","input":"number","unit":"$"},{"name":"tip","label":"Tip","input":"select","options":["10%","15%"]}]}`) + "\n" +
+		ui(`{"type":"form","title":"Split","fields":[{"name":"total","label":"Total","input":"number","unit":"$"},{"name":"tip","label":"Tip","input":"select","options":["10%","15%"]},{"name":"veg","label":"Vegetarian","input":"toggle"}]}`) + "\n" +
 		ui(`{"type":"swatches","colors":[{"name":"Sea","hex":"#2c67c5","note":"calm"}]}`)
 	got := Markdown(content, testLabels)
 	want := "Summary\n" +
 		"**Sales**\n\n- Jan: 2025 1 k · 2026 3 k\n- Feb: 2025 2.5 k · 2026 4 k\n" +
 		"- [ ] Passport\n- [x] Charger\n" +
-		"**Split**\n\nReply with:\n- Total ($)\n- Tip: 10% / 15%\n" +
+		"**Split**\n\nReply with:\n- Total ($)\n- Tip: 10% / 15%\n- Vegetarian: Yes / No\n" +
 		"- Sea `#2C67C5` calm"
 	assert.Equal(t, want, got)
 }
