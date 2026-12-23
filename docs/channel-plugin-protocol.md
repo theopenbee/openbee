@@ -252,7 +252,7 @@ Reports a click on a component from `send.ui`. `message_id` and `block_id` come 
 | `check` | `item` (index in `items`), `checked` | Saves the item's state. |
 | `submit` | `values`: field `name` → value as text (`true`/`false` for toggles) | Checks and saves the values, then posts the answer as a message from `inbound`, as if the user typed it. |
 
-The reply is the message's `ui` with every part's current `state`, so the plugin can redraw it. Errors use the codes below; `-32005` means the form was already submitted.
+The reply is the message's `ui` with every part's current `state`, so the plugin can redraw it. Errors use the codes below; `-32005` means the form was already submitted. For rejected form values, the `-32602` message names the field in openbee's language and can be shown to the user as is.
 
 #### `migrate_chat` (notification)
 

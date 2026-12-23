@@ -109,7 +109,10 @@ func invalidParams(msg string) *RPCError {
 
 func (p *Platform) uiError(err error) *RPCError {
 	var invalid uiblock.InvalidValuesError
+	var field uiblock.FieldError
 	switch {
+	case errors.As(err, &field):
+		return invalidParams(field.Text(labels()))
 	case errors.Is(err, sql.ErrNoRows), errors.Is(err, uiblock.ErrBlockNotFound):
 		return &RPCError{Code: CodeUINotFound, Message: "message or block not found"}
 	case errors.Is(err, uiblock.ErrFormSubmitted):

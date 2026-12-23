@@ -119,16 +119,21 @@ type CancelCommandMessages struct {
 }
 
 type UIBlockMessages struct {
-	Reply     string `yaml:"reply"`
-	Yes       string `yaml:"yes"`
-	No        string `yaml:"no"`
-	Chart     string `yaml:"chart"`
-	Steps     string `yaml:"steps"`
-	Cards     string `yaml:"cards"`
-	Swatches  string `yaml:"swatches"`
-	Metrics   string `yaml:"metrics"`
-	Checklist string `yaml:"checklist"`
-	Form      string `yaml:"form"`
+	Reply      string `yaml:"reply"`
+	Yes        string `yaml:"yes"`
+	No         string `yaml:"no"`
+	Chart      string `yaml:"chart"`
+	Steps      string `yaml:"steps"`
+	Cards      string `yaml:"cards"`
+	Swatches   string `yaml:"swatches"`
+	Metrics    string `yaml:"metrics"`
+	Checklist  string `yaml:"checklist"`
+	Form       string `yaml:"form"`
+	Required   string `yaml:"required"`
+	OutOfRange string `yaml:"out_of_range"`
+	NotNumber  string `yaml:"not_number"`
+	NotOption  string `yaml:"not_option"`
+	TooLong    string `yaml:"too_long"`
 }
 
 func (m UIBlockMessages) Labels() uiblock.Labels {
@@ -136,6 +141,7 @@ func (m UIBlockMessages) Labels() uiblock.Labels {
 		Reply: m.Reply, Yes: m.Yes, No: m.No,
 		Chart: m.Chart, Steps: m.Steps, Cards: m.Cards, Swatches: m.Swatches,
 		Metrics: m.Metrics, Checklist: m.Checklist, Form: m.Form,
+		Required: m.Required, OutOfRange: m.OutOfRange, NotNumber: m.NotNumber, NotOption: m.NotOption, TooLong: m.TooLong,
 	}
 }
 

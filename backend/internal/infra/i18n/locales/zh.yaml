@@ -102,3 +102,8 @@ runtime:
     metrics: "指标"
     checklist: "清单"
     form: "表单"
+    required: "请填写「%s」"
+    out_of_range: "「%s」超出范围（%s）"
+    not_number: "「%s」需要填数字"
+    not_option: "「%s」不是可选的值"
+    too_long: "「%s」不能超过 %d 个字"

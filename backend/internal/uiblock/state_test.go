@@ -77,3 +77,27 @@ func TestPartsKeepBrokenBlocksAsText(t *testing.T) {
 	assert.Equal(t, []Part{{Text: "plain"}}, Parts("plain", nil, testLabels))
 	assert.Empty(t, Parts("\n\n", nil, testLabels))
 }
+
+func TestFieldErrorsSpeakTheUsersLanguage(t *testing.T) {
+	l := testLabels
+	l.Required, l.OutOfRange, l.NotNumber, l.NotOption, l.TooLong = "fill %s", "%s outside %s", "%s needs a number", "%s not allowed", "%s over %d"
+	b, err := Parse(`{"type":"form","id":"b1","fields":[
+		{"name":"budget","label":"Budget","input":"number","min":100,"max":5000,"required":true},
+		{"name":"low","label":"Low","input":"number","min":1},
+		{"name":"room","label":"Room","input":"select","options":["A","C"]}]}`)
+	require.NoError(t, err)
+	for in, want := range map[string]map[string]string{
+		"fill Budget":               {},
+		"Budget outside 100 – 5000": {"budget": "12000"},
+		"Budget needs a number":     {"budget": "lots"},
+		"Low outside ≥ 1":           {"budget": "200", "low": "0"},
+		"Room not allowed":          {"budget": "200", "room": "B"},
+	} {
+		_, err := Values(b, want)
+		var fe FieldError
+		require.ErrorAs(t, err, &fe, in)
+		assert.Equal(t, in, fe.Text(l))
+	}
+	_, err = Values(b, map[string]string{"budget": "12000"})
+	assert.Equal(t, "budget is out of range", err.Error())
+}

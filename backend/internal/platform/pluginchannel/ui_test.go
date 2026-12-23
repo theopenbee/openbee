@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -246,4 +247,17 @@ func TestPlatform_UIActionsUnavailable(t *testing.T) {
 	_, rpcErr = p.handleRequest(context.Background(), "other", nil)
 	assert.Equal(t, CodeMethodNotFound, rpcErr.Code)
 	assert.True(t, strings.Contains(rpcErr.Message, "other"))
+}
+
+func TestPlatform_UIFormErrorsNameTheField(t *testing.T) {
+	rec := &inboundRecorder{}
+	content := uiContent(t)
+	action := `{"message_id":"m1","block_id":"b2","action":"submit","values":{},"inbound":{"chat_id":"c1","sender_id":"u1"}}`
+	p := newUIPlatform(t, "ui_blocks", &fakeActions{content: content}, action)
+	startPlatform(t, p, rec)
+	require.NoError(t, p.Sender().Send(context.Background(), platform.OutboundMessage{ID: "m1", SessionKey: "good:c1:u1", Content: content}))
+	res := uiResponses(t, rec, 1)[0]
+	require.NotNil(t, res.Error)
+	assert.Equal(t, CodeInvalidParams, res.Error.Code)
+	assert.Equal(t, fmt.Sprintf(labels().Required, "City"), res.Error.Message)
 }

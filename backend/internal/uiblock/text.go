@@ -12,16 +12,63 @@ import (
 )
 
 type Labels struct {
-	Reply     string
-	Yes       string
-	No        string
-	Chart     string
-	Steps     string
-	Cards     string
-	Swatches  string
-	Metrics   string
-	Checklist string
-	Form      string
+	Reply      string
+	Yes        string
+	No         string
+	Chart      string
+	Steps      string
+	Cards      string
+	Swatches   string
+	Metrics    string
+	Checklist  string
+	Form       string
+	Required   string
+	OutOfRange string
+	NotNumber  string
+	NotOption  string
+	TooLong    string
+}
+
+const (
+	ProblemRequired   = "required"
+	ProblemOutOfRange = "out_of_range"
+	ProblemNotNumber  = "not_number"
+	ProblemNotOption  = "not_option"
+	ProblemTooLong    = "too_long"
+)
+
+type FieldError struct {
+	Field   Field
+	Problem string
+	msg     string
+}
+
+func (e FieldError) Error() string { return e.msg }
+
+func (e FieldError) Text(l Labels) string {
+	switch e.Problem {
+	case ProblemRequired:
+		return fmt.Sprintf(l.Required, e.Field.Label)
+	case ProblemOutOfRange:
+		return fmt.Sprintf(l.OutOfRange, e.Field.Label, Range(e.Field))
+	case ProblemNotNumber:
+		return fmt.Sprintf(l.NotNumber, e.Field.Label)
+	case ProblemTooLong:
+		return fmt.Sprintf(l.TooLong, e.Field.Label, maxText)
+	}
+	return fmt.Sprintf(l.NotOption, e.Field.Label)
+}
+
+func Range(f Field) string {
+	switch {
+	case f.Min != nil && f.Max != nil:
+		return Number(*f.Min) + " – " + Number(*f.Max)
+	case f.Min != nil:
+		return "≥ " + Number(*f.Min)
+	case f.Max != nil:
+		return "≤ " + Number(*f.Max)
+	}
+	return ""
 }
 
 type State struct {
@@ -270,13 +317,16 @@ func Values(b Block, in map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(b.Fields))
 	for _, f := range b.Fields {
 		v := strings.TrimSpace(in[f.Name])
+		fail := func(problem, format string, args ...any) error {
+			return FieldError{Field: f, Problem: problem, msg: fmt.Sprintf(format, append([]any{f.Name}, args...)...)}
+		}
 		switch f.Input {
 		case InputToggle:
 			if v == "" {
 				v = "false"
 			}
 			if v != "true" && v != "false" {
-				return nil, fmt.Errorf("%s must be true or false", f.Name)
+				return nil, fail(ProblemNotOption, "%s must be true or false")
 			}
 		case InputNumber, InputSlider:
 			if v == "" {
@@ -284,23 +334,23 @@ func Values(b Block, in map[string]string) (map[string]string, error) {
 			}
 			n, err := strconv.ParseFloat(v, 64)
 			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
-				return nil, fmt.Errorf("%s is not a number", f.Name)
+				return nil, fail(ProblemNotNumber, "%s is not a number")
 			}
 			if f.Min != nil && n < *f.Min || f.Max != nil && n > *f.Max {
-				return nil, fmt.Errorf("%s is out of range", f.Name)
+				return nil, fail(ProblemOutOfRange, "%s is out of range")
 			}
 			v = Number(n)
 		case InputSelect:
 			if v != "" && !slices.Contains(f.Options, v) {
-				return nil, fmt.Errorf("%s is not one of the options", f.Name)
+				return nil, fail(ProblemNotOption, "%s is not one of the options")
 			}
 		default:
 			if utf8.RuneCountInString(v) > maxText {
-				return nil, fmt.Errorf("%s is longer than %d characters", f.Name, maxText)
+				return nil, fail(ProblemTooLong, "%s is longer than %d characters", maxText)
 			}
 		}
 		if v == "" && f.Required {
-			return nil, fmt.Errorf("%s is required", f.Name)
+			return nil, fail(ProblemRequired, "%s is required")
 		}
 		out[f.Name] = v
 	}

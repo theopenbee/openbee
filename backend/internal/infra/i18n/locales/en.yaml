@@ -102,3 +102,8 @@ runtime:
     metrics: "Metrics"
     checklist: "Checklist"
     form: "Form"
+    required: "%s is required"
+    out_of_range: "%s is out of range (%s)"
+    not_number: "%s must be a number"
+    not_option: "%s is not one of the options"
+    too_long: "%s is longer than %d characters"
