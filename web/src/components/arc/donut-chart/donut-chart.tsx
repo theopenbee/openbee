@@ -197,7 +197,7 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
     onHiddenKeysChange?.(next);
     const item = slices.find(slice => slice.key === key);
     const nextTotal = slices.reduce((sum, slice) => sum + (next.includes(slice.key) ? 0 : slice.value), 0);
-    if (item) setAnnouncement(`${item.label} ${isHidden ? "shown" : "hidden"}. ${totalLabel} ${formatValue(nextTotal)}${suffix}.`);
+    if (item) setAnnouncement(t(isHidden ? "arc.donutChart.shown" : "arc.donutChart.hiddenNow", isHidden ? "{{label}} shown. {{totalLabel}} {{total}}." : "{{label}} hidden. {{totalLabel}} {{total}}.", { label: item.label, totalLabel, total: `${formatValue(nextTotal)}${suffix}` }));
   };
 
   const c = size / 2, outer = c - MARGIN, inner = Math.max(8, outer - thickness);
@@ -306,7 +306,7 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
   };
 
   const format = (value: number) => `${formatValue(value)}${suffix}`;
-  const describe = (item: Slice) => `${item.label}, ${format(item.value)}, ${shareText(item.value / (total || 1))}${item.members ? `. Includes ${item.members.map(member => member.label).join(", ")}` : ""}`;
+  const describe = (item: Slice) => t("arc.donutChart.segment", "{{label}}, {{value}}, {{share}}", { label: item.label, value: format(item.value), share: shareText(item.value / (total || 1)) }) + (item.members ? t("arc.donutChart.includes", ". Includes {{members}}", { members: item.members.map(member => member.label).join(t("arc.donutChart.separator", ", ")) }) : "");
 
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
   const step = (key: string, index: number, count: number) => ({ ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: count - 1 } as Record<string, number>)[key];
@@ -335,9 +335,9 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
   const readouts = [{ key: "__total", label: total ? totalLabel : emptyLabel, value: total, meta: null as Slice | null }, ...slices.map(item => ({ key: item.key, label: item.label, value: item.value, meta: item as Slice | null }))];
   const activeIndex = Math.max(0, readouts.findIndex(item => item.key === (identity === "__empty" ? "__total" : identity)));
 
-  const summary = total ? `${label}. ${totalLabel} ${format(total)}. ${visible.map(describe).join(". ")}.` : `${label}. ${emptyLabel}.`;
-  const members = (item: Slice) => item.members ? item.members.length > 2 ? `${item.members.slice(0, 2).map(member => member.label).join(", ")} and ${item.members.length - 2} more` : item.members.map(member => member.label).join(" and ") : null;
-  const ringLabel = `${label}. Use the arrow keys to read each segment.`;
+  const summary = total ? t("arc.donutChart.summary", "{{label}}. {{totalLabel}} {{total}}. {{segments}}.", { label, totalLabel, total: format(total), segments: visible.map(describe).join(t("arc.donutChart.segmentSeparator", ". ")) }) : t("arc.donutChart.emptySummary", "{{label}}. {{message}}.", { label, message: emptyLabel });
+  const members = (item: Slice) => item.members ? item.members.length > 2 ? t("arc.donutChart.membersMore", "{{names}} and {{count}} more", { names: item.members.slice(0, 2).map(member => member.label).join(t("arc.donutChart.separator", ", ")), count: item.members.length - 2 }) : item.members.map(member => member.label).join(t("arc.donutChart.and", " and ")) : null;
+  const ringLabel = t("arc.donutChart.ring", "{{label}}. Use the arrow keys to read each segment.", { label });
 
   return <figure ref={figure} className={[styles.figure, className].filter(Boolean).join(" ")} aria-label={label} data-legend={legend || undefined}>
     <div className={styles.ring} style={{ width: size, "--inner": `${(inner * 2) / size * 100}%` } as CSSProperties}
@@ -354,11 +354,11 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
         </motion.span>)}
       </div>
     </div>
-    {legend && slices.length > 0 && <ul className={styles.legend} aria-label={`${label}, segments${legendAction === "toggle" ? ". Press a segment to show or hide it" : ""}`} id={legendId} onPointerLeave={() => setPreview(null)}>
+    {legend && slices.length > 0 && <ul className={styles.legend} aria-label={legendAction === "toggle" ? t("arc.donutChart.legendToggle", "{{label}}, segments. Press a segment to show or hide it", { label }) : t("arc.donutChart.legend", "{{label}}, segments", { label })} id={legendId} onPointerLeave={() => setPreview(null)}>
       <AnimatePresence initial={false}>{slices.map((item, index) => {
         const off = hidden.has(item.key);
         return <motion.li key={item.key} className={styles.item} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduced ? { duration: 0 } : spring.smooth}>
-          <button ref={node => { if (node) rows.current[index] = node; }} type="button" className={styles.row} aria-pressed={legendAction === "toggle" ? !off : selected === item.key} aria-label={off ? `${item.label}, hidden` : describe(item)} data-active={item.key === current || undefined} data-pinned={selected === item.key || undefined} data-hidden={off || undefined} style={{ "--slice": colorFor(item) } as CSSProperties}
+          <button ref={node => { if (node) rows.current[index] = node; }} type="button" className={styles.row} aria-pressed={legendAction === "toggle" ? !off : selected === item.key} aria-label={off ? t("arc.donutChart.hidden", "{{label}}, hidden", { label: item.label }) : describe(item)} data-active={item.key === current || undefined} data-pinned={selected === item.key || undefined} data-hidden={off || undefined} style={{ "--slice": colorFor(item) } as CSSProperties}
             onClick={() => legendAction === "toggle" ? setHidden(item.key) : select(selected === item.key ? null : item.key)}
             onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(off ? null : item.key); }}
             onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPreview(off ? null : item.key); }} onBlur={onLegendBlur} onKeyDown={event => onLegendKey(event, index)}>
@@ -377,7 +377,7 @@ export function DonutChart({ data, label, unit = "", formatValue = value => grou
     <p className={styles.srOnly} aria-live="polite">{announcement}</p>
     {total > 0 && <div className={styles.srOnly}><table>
       <caption>{label}</caption>
-      <thead><tr><th scope="col">Segment</th><th scope="col">Value</th><th scope="col">Share</th></tr></thead>
+      <thead><tr><th scope="col">{t("arc.donutChart.segmentColumn", "Segment")}</th><th scope="col">{t("arc.donutChart.valueColumn", "Value")}</th><th scope="col">{t("arc.donutChart.shareColumn", "Share")}</th></tr></thead>
       <tbody>{visible.flatMap(item => item.members ? item.members.map(member => ({ key: member.key, label: `${member.label} (${otherLabel})`, value: member.value })) : [item]).map(item => <tr key={item.key}><th scope="row">{item.label}</th><td>{format(item.value)}</td><td>{shareText(item.value / total)}</td></tr>)}</tbody>
     </table></div>}
   </figure>;

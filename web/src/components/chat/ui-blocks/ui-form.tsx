@@ -31,7 +31,7 @@ function FieldControl({
 }) {
   const { t, i18n } = useTranslation()
   const canBeEmpty = field.input === "text" || field.input === "select"
-  const description = hintRequired && field.required && canBeEmpty ? t("uiBlock.required") : undefined
+  const description = hintRequired && field.required && canBeEmpty && !value.trim() ? t("uiBlock.required") : undefined
   switch (field.input) {
     case "number":
       return (

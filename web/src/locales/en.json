@@ -711,6 +711,23 @@
       "close": "Close dialog"
     },
     "donutChart": {
+      "segment": "{{label}}, {{value}}, {{share}}",
+      "includes": ". Includes {{members}}",
+      "separator": ", ",
+      "and": " and ",
+      "membersMore": "{{names}} and {{count}} more",
+      "summary": "{{label}}. {{totalLabel}} {{total}}. {{segments}}.",
+      "segmentSeparator": ". ",
+      "emptySummary": "{{label}}. {{message}}.",
+      "ring": "{{label}}. Use the arrow keys to read each segment.",
+      "legendToggle": "{{label}}, segments. Press a segment to show or hide it",
+      "legend": "{{label}}, segments",
+      "hidden": "{{label}}, hidden",
+      "shown": "{{label}} shown. {{totalLabel}} {{total}}.",
+      "hiddenNow": "{{label}} hidden. {{totalLabel}} {{total}}.",
+      "segmentColumn": "Segment",
+      "valueColumn": "Value",
+      "shareColumn": "Share",
       "ofTotal": "of {{total}}"
     },
     "drawer": {
@@ -901,6 +918,7 @@
     "progress": "{{done}} of {{total}} done",
     "required": "Required",
     "total": "Total",
+    "unit": "Unit: {{unit}}",
     "openLink": "Open link",
     "reply": "Reply with:",
     "yes": "Yes",
@@ -915,6 +933,7 @@
     "average": "Average",
     "value": "Value",
     "category": "Category",
-    "other": "Other"
+    "other": "Other",
+    "noData": "No data yet"
   }
 }

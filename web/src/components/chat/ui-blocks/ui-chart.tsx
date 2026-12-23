@@ -31,6 +31,7 @@ export function UiChart({ block }: { block: UiChartBlock }) {
           formatValue={format}
           totalLabel={t("uiBlock.total")}
           otherLabel={t("uiBlock.other")}
+          emptyLabel={t("uiBlock.noData")}
           maxSegments={8}
           size={184}
         />
@@ -59,7 +60,12 @@ export function UiChart({ block }: { block: UiChartBlock }) {
   }
 
   return (
-    <BlockSurface type="chart" title={block.title} label={label}>
+    <BlockSurface
+      type="chart"
+      title={block.title}
+      label={label}
+      aside={unit ? <span className="shrink-0 text-xs text-muted">{t("uiBlock.unit", { unit })}</span> : undefined}
+    >
       <LineChart
         data={block.labels.map((name, i) => ({
           key: String(i),

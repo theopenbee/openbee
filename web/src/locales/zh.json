@@ -706,6 +706,23 @@
       "close": "关闭对话框"
     },
     "donutChart": {
+      "segment": "{{label}}，{{value}}，{{share}}",
+      "includes": "。包括{{members}}",
+      "separator": "、",
+      "and": "和",
+      "membersMore": "{{names}}等 {{count}} 项",
+      "summary": "{{label}}。{{totalLabel}} {{total}}。{{segments}}。",
+      "segmentSeparator": "。",
+      "emptySummary": "{{label}}。{{message}}。",
+      "ring": "{{label}}。用方向键逐个读取各部分。",
+      "legendToggle": "{{label}}，各部分。按一下可显示或隐藏",
+      "legend": "{{label}}，各部分",
+      "hidden": "{{label}}，已隐藏",
+      "shown": "已显示{{label}}。{{totalLabel}} {{total}}。",
+      "hiddenNow": "已隐藏{{label}}。{{totalLabel}} {{total}}。",
+      "segmentColumn": "部分",
+      "valueColumn": "数值",
+      "shareColumn": "占比",
       "ofTotal": "占{{total}}"
     },
     "drawer": {
@@ -892,6 +909,7 @@
     "progress": "已完成 {{done}}/{{total}}",
     "required": "必填",
     "total": "合计",
+    "unit": "单位：{{unit}}",
     "openLink": "打开链接",
     "reply": "请回复：",
     "yes": "是",
@@ -906,6 +924,7 @@
     "average": "平均值",
     "value": "数值",
     "category": "类别",
-    "other": "其他"
+    "other": "其他",
+    "noData": "暂无数据"
   }
 }

@@ -21,11 +21,11 @@ const message = (content: string, extra: Partial<ChatMessage> = {}): ChatMessage
 
 const worker = { name: "Lin", avatar: null }
 
-const render = (msg: ChatMessage, sender: { name: string; avatar: null } | null = worker) =>
+const render = (msg: ChatMessage, sender: { name: string; avatar: null } | null = worker, language: "en" | "zh" = "en") =>
   renderToStaticMarkup(
     createElement(
       I18nextProvider,
-      { i18n: testI18n("en") },
+      { i18n: testI18n(language) },
       createElement(MessageBubble, {
         message: msg,
         sender,
@@ -86,6 +86,29 @@ describe("openbee-ui blocks in a message", () => {
   })
 })
 
+describe("chart block", () => {
+  it("names the unit of a line chart", () => {
+    const html = render(
+      message(ui('{"type":"chart","chart":"line","title":"Latency","unit":"ms","labels":["W1","W2"],"series":[{"values":[120,98]}]}')),
+    )
+
+    expect(html).toContain("Unit: ms")
+  })
+
+  it("reads a pie chart in the chat language", () => {
+    const html = render(
+      message(ui('{"type":"chart","chart":"pie","title":"Traffic","labels":["Search","Ads"],"series":[{"values":[60,40]}]}')),
+      worker,
+      "zh",
+    )
+
+    expect(html).toContain("各部分")
+    expect(html).toContain("占比")
+    expect(html).not.toContain("segments")
+    expect(html).not.toContain(">Share<")
+  })
+})
+
 describe("checklist block", () => {
   const checkboxes = (state?: UiBlockState) =>
     tags(render(message(checklist, state ? { ui_state: { b1: state } } : {})), "button").filter((tag) =>
@@ -125,6 +148,13 @@ describe("form block", () => {
     expect(html).toContain("Split it")
     expect(submit).toContain("disabled")
     expect(html).not.toContain("Sent")
+    expect(html).toContain("Required")
+  })
+
+  it("drops the required hint once the field has a value", () => {
+    const html = render(message(splitForm.replace('"required":true', '"required":true,"value":"Mia"')))
+
+    expect(html).not.toContain("Required")
   })
 
   it("turns read-only with the sent values once submitted", () => {
