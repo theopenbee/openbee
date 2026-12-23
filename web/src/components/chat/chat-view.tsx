@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -95,7 +95,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   const name = isBee ? t("chat.beeLabel") : (worker?.name ?? t("chat.deletedWorker"))
 
   const { data: conversations } = useConversations()
-  const [beeBusy, setBeeBusy] = useState(false)
+  const { beeBusy, setBeeBusy, setActive } = useActiveConversation()
   const summaryActivity = conversations?.find((item) => item.id === conversation)?.activity ?? IDLE
   const activity = isBee ? beeActivity(summaryActivity, beeBusy) : summaryActivity
   const status = statusText(activity, worker, t)
@@ -117,7 +117,6 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   const { mutateAsync: checkItem } = useCheckItem(conversation)
   const { mutateAsync: submitForm } = useSubmitForm(conversation)
   const { mutate: markRead } = useMarkRead(conversation)
-  const { setActive } = useActiveConversation()
 
   const [chat, dispatch] = useReducer(chatReducer, EMPTY_CHAT)
   const messages = chat.messages
@@ -153,14 +152,12 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
       if (id !== conversation) return
       dispatch({ type: "add", message: { ...message, pending: true } })
       if (message.sender.type === "user" || message.kind === "reset") return
-      if (isBee) setBeeBusy(false)
       if (isShowing(conversation)) markRead(message.ts)
     },
     onMessageUpdate: (id, message) => {
       if (id === conversation) dispatch({ type: "update", message })
     },
     onTask: (event) => {
-      if (isBee && event.conversation_id === conversation) setBeeBusy(false)
       if (showsHandoffTask(messages, event.task_id)) void refetch()
     },
     onResync: () => {
@@ -207,7 +204,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
         throw error
       }
     },
-    [isBee, sendMessage, stickToBottom, t],
+    [isBee, sendMessage, setBeeBusy, stickToBottom, t],
   )
 
   const handleChoose = useCallback(
@@ -226,7 +223,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
         toast.error(t("chat.choiceFailed"), { description: getErrorMessage(error) })
       }
     },
-    [chooseButton, isBee, refetch, stickToBottom, t],
+    [chooseButton, isBee, refetch, setBeeBusy, stickToBottom, t],
   )
 
   const handleCheckItem = useCallback(
@@ -256,7 +253,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
         toast.error(t("uiBlock.submitFailed"), { description: getErrorMessage(error) })
       }
     },
-    [isBee, refetch, stickToBottom, submitForm, t],
+    [isBee, refetch, setBeeBusy, stickToBottom, submitForm, t],
   )
 
   const openConversation = useCallback((id: ConversationId) => navigate(conversationPath(id)), [navigate])
@@ -289,9 +286,9 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   const loading = (isPending || workersPending) && messages.length === 0
   const failed = isError && !data && messages.length === 0
   const avatar = isBee ? (
-    <BeeAvatar size="sm" />
+    <BeeAvatar size="sm" busy={busy} />
   ) : (
-    worker && <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} size="sm" />
+    worker && <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} size="sm" />
   )
 
   return (

@@ -58,7 +58,7 @@ Tell the group before you turn it on.
 
 ## Avatars
 
-An avatar plugin is enabled when it is installed. New workers then get a random avatar that no other worker uses yet; existing workers keep their initials. To change a worker's avatar, edit the worker and pick another one, a random one, or initials. Disable or remove the plugin and workers show their initials again.
+An avatar plugin is enabled when it is installed. New workers get a random avatar, with unused pictures chosen first. Existing workers keep their avatars. To change a worker's avatar, edit the worker and choose a picture, a random one, or the default animated avatar. Disabling or removing the plugin restores animated avatars for workers using its pictures.
 
 ## Runtime
 

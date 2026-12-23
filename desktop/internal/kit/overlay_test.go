@@ -28,15 +28,6 @@ func distinctColorIDs(t *testing.T) (string, string) {
 	return "", ""
 }
 
-func pixelAbove(t *testing.T, tt *ui.Tester, text string) color.RGBA {
-	t.Helper()
-	r, ok := tt.Find(text)
-	if !ok {
-		t.Fatalf("%q not found", text)
-	}
-	return tt.Image().RGBAAt(int(r.X+r.W/2), int(r.Y-4))
-}
-
 func near(got color.RGBA, want s.Color) bool {
 	diff := func(a, b uint8) int {
 		if a > b {
@@ -51,7 +42,7 @@ func avatar(id, name, status string, img ui.ImageSource) func() kit.AvatarData {
 	return func() kit.AvatarData { return kit.AvatarData{ID: id, Name: name, Status: status, Image: img} }
 }
 
-func TestWorkerAvatarInitialsAndColor(t *testing.T) {
+func TestWorkerAvatarStableColor(t *testing.T) {
 	first, second := distinctColorIDs(t)
 	tt := newTester(400, 200, func(tk theme.Tokens) {
 		ui.Row().Style(s.Gap(16)).Children(func() {
@@ -61,7 +52,8 @@ func TestWorkerAvatarInitialsAndColor(t *testing.T) {
 		})
 	})
 	tk := theme.Light()
-	a, b := pixelAbove(t, tt, "AL"), pixelAbove(t, tt, "GH")
+	img := tt.Image()
+	a, b := img.RGBAAt(68, 50), img.RGBAAt(172, 50)
 	if !near(a, tk.Avatars[model.AvatarIndex(first)]) {
 		t.Errorf("avatar of %q is %v, want %+v", first, a, tk.Avatars[model.AvatarIndex(first)])
 	}
@@ -81,16 +73,25 @@ func TestWorkerAvatarFollowsItsData(t *testing.T) {
 	tt := newTester(200, 200, func(tk theme.Tokens) {
 		kit.WorkerAvatar(tk, data.Get, kit.AvatarXL, true)
 	})
-	if !tt.HasText("AL") {
-		t.Fatal("avatar does not show the initials")
+	idle := string(tt.Image().Pix)
+	data.Set(kit.AvatarData{ID: "w-1", Name: "Grace Hopper", Status: "idle"})
+	tt.Frame()
+	if string(tt.Image().Pix) != idle {
+		t.Error("renaming a worker changed their portrait")
 	}
 	data.Set(kit.AvatarData{ID: "w-1", Name: "Grace Hopper", Status: "working"})
 	tt.Frame()
-	if !tt.HasText("GH") || tt.HasText("AL") {
-		t.Errorf("texts = %q after a rename, want the new initials", tt.Texts())
+	working := string(tt.Image().Pix)
+	if working == idle {
+		t.Error("working face matches idle face")
 	}
-	if _, ok := tt.Find(locales.StatusesWorking()); !ok {
-		t.Error("the status dot does not follow the status")
+	if r, ok := tt.Find(locales.StatusesWorking()); !ok || r.W != 88 || r.H != 88 {
+		t.Errorf("the status label should cover the whole avatar, got %+v", r)
+	}
+	data.Set(kit.AvatarData{ID: "w-1", Name: "Grace Hopper", Status: "error"})
+	tt.Frame()
+	if failed := string(tt.Image().Pix); failed == working || failed == idle {
+		t.Error("missing error expression")
 	}
 }
 
@@ -106,15 +107,18 @@ func TestWorkerAvatarShowsTheImageInACircle(t *testing.T) {
 	const pad, d = 24, 88
 	red := color.RGBA{R: 220, G: 30, B: 40, A: 255}
 	pic := solidBitmap(64, 64, red)
+	status := ui.NewSignal("working")
 	tt := newTester(200, 200, func(tk theme.Tokens) {
-		kit.WorkerAvatar(tk, avatar("w-1", "Ada Lovelace", "working", pic), kit.AvatarXL, true)
+		kit.WorkerAvatar(tk, func() kit.AvatarData {
+			return kit.AvatarData{ID: "w-1", Name: "Ada Lovelace", Status: status.Get(), Image: pic}
+		}, kit.AvatarXL, true)
 	})
 	tk := theme.Light()
 	if tt.HasText("AL") {
 		t.Error("an avatar with an image still shows the initials")
 	}
 	if _, ok := tt.Find(locales.StatusesWorking()); !ok {
-		t.Error("an avatar with an image lost its status dot")
+		t.Error("an avatar with an image lost its status label")
 	}
 	img := tt.Image()
 	center := pad + d/2
@@ -126,6 +130,16 @@ func TestWorkerAvatarShowsTheImageInACircle(t *testing.T) {
 	}
 	if got := img.RGBAAt(pad+2, pad+2); !near(got, tk.Background) && !near(got, tk.Surface) {
 		t.Errorf("avatar corner is %v, want the page behind the circle", got)
+	}
+	for _, tc := range []struct {
+		status string
+		color  s.Color
+	}{{"working", tk.Accent}, {"error", tk.Danger}, {"idle", tk.Background}} {
+		status.Set(tc.status)
+		tt.Frame()
+		if got := tt.Image().RGBAAt(center, pad-1); !near(got, tc.color) {
+			t.Errorf("%s image border is %v, want %v", tc.status, got, tc.color)
+		}
 	}
 }
 
@@ -180,7 +194,7 @@ func TestPluginAvatarFallsBackToInitials(t *testing.T) {
 	}
 }
 
-func TestStatusDotLabels(t *testing.T) {
+func TestAvatarStatusLabels(t *testing.T) {
 	tt := newTester(400, 200, func(tk theme.Tokens) {
 		ui.Row().Style(s.Gap(16)).Children(func() {
 			kit.WorkerAvatar(tk, avatar("a", "Ada", "working", nil), kit.AvatarMD, true)
@@ -189,14 +203,15 @@ func TestStatusDotLabels(t *testing.T) {
 		})
 	})
 	if _, ok := tt.Find(locales.StatusesWorking()); !ok {
-		t.Error("working status dot has no label")
+		t.Error("working face has no status label")
 	}
 	if _, ok := tt.Find(locales.StatusesError()); ok {
-		t.Error("avatar without status shows a status dot")
+		t.Error("decorative avatar exposes a status label")
 	}
+	before := string(tt.Image().Pix)
 	tt.Advance(300 * time.Millisecond)
-	if !tt.FrameRequested() {
-		t.Error("working status dot does not ping")
+	if string(tt.Image().Pix) != before {
+		t.Error("the avatar moved with reduced motion enabled")
 	}
 }
 
@@ -694,11 +709,6 @@ func (g *widgetGallery) view() {
 				kit.InitialsAvatar(tk, "discord", kit.AvatarLG)
 				kit.PluginAvatar(tk, "Pi", squareLogo, kit.AvatarMD)
 				kit.PluginAvatar(tk, "Pi", squareLogo, kit.AvatarLG)
-			})
-			ui.Row().Style(s.Gap(16)).Children(func() {
-				for _, status := range []string{"idle", "working", "error", "paused"} {
-					kit.StatusDot(tk, status, 10)
-				}
 			})
 			kit.Segmented(tk, g.period, "Catalog", []kit.SegmentItem{{Text: "Market"}, {Text: "Installed"}, {Text: "Updates", Icon: "refresh-cw"}})
 			kit.Segmented(tk, g.theme, "Theme", []kit.SegmentItem{{Icon: "sun", Tooltip: "Light"}, {Icon: "moon", Tooltip: "Dark"}, {Icon: "monitor", Tooltip: "System"}})

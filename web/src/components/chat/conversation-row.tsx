@@ -13,11 +13,12 @@ const MAX_UNREAD = 99
 interface ConversationRowProps {
   conversation: ConversationSummary
   workers: Map<string, Worker>
+  beeBusy?: boolean
   active: boolean
   now: number
 }
 
-export function ConversationRow({ conversation, workers, active, now }: ConversationRowProps) {
+export function ConversationRow({ conversation, workers, beeBusy, active, now }: ConversationRowProps) {
   const { t, i18n } = useTranslation()
   const worker = conversation.worker_id ? workers.get(conversation.worker_id) : undefined
   const last = conversation.last_message
@@ -34,7 +35,11 @@ export function ConversationRow({ conversation, workers, active, now }: Conversa
         active && "bg-accent-subtle hover:bg-accent-subtle",
       )}
     >
-      {worker ? <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} /> : <BeeAvatar />}
+      {worker ? (
+        <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} />
+      ) : (
+        <BeeAvatar busy={beeBusy || conversation.activity.state !== "idle"} />
+      )}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-sm font-medium text-foreground">{name}</span>

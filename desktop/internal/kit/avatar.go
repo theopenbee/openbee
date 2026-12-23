@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/icons"
-	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
 
@@ -21,13 +20,7 @@ const (
 	AvatarXL
 )
 
-const (
-	avatarDot         = 10
-	avatarDotXL       = 14
-	avatarDotOffset   = -2
-	avatarDotOffsetXL = 4
-	unknownInitials   = "?"
-)
+const unknownInitials = "?"
 
 func (s AvatarSize) diameter() float32 {
 	switch s {
@@ -65,68 +58,76 @@ func (s AvatarSize) logo() float32 {
 	return 20
 }
 
-func (s AvatarSize) beePadding() float32 {
-	switch s {
-	case AvatarSM:
-		return 4
-	case AvatarLG:
-		return 8
-	case AvatarXL:
-		return 14
-	}
-	return 6
-}
-
-func (s AvatarSize) dot() (d, offset float32) {
-	if s == AvatarXL {
-		return avatarDotXL, avatarDotOffsetXL
-	}
-	return avatarDot, avatarDotOffset
-}
-
 type AvatarData struct {
 	ID, Name, Status string
 	Image            ui.ImageSource
 }
 
 func WorkerAvatar(tk theme.Tokens, data func() AvatarData, size AvatarSize, withStatus bool) ui.Element {
-	d := size.diameter()
-	now := ui.NewMemo(data)
-	hasImage := func() bool { return now.Get().Image != nil }
-	return ui.Box().Style(style.Width(d), style.Height(d), style.NoShrink(true), style.Radius(theme.RadiusPill), style.Background(func() style.Color {
-		if hasImage() {
-			return tk.SurfaceMuted
+	now := ui.NewMemo(func() AvatarData {
+		d := data()
+		if !withStatus {
+			d.Status = ""
 		}
-		return tk.Avatars[model.AvatarIndex(now.Get().ID)]
-	})).Children(func() {
-		ui.Show(hasImage, func() {
-			avatarRing(tk).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
+		return d
+	})
+	avatar := faceBox(size.diameter())
+	if withStatus {
+		label := func() string { return statusLabel(now.Get().Status) }
+		Tooltip(tk, avatar.Label(label).Role(ui.RoleImage), label)
+	}
+	return avatar.Children(func() {
+		ui.Show(func() bool { return now.Get().Image != nil }, func() {
+			avatarRing(tk).Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip), style.Background(tk.SurfaceMuted)).Children(func() {
 				ui.Image(func() ui.ImageSource { return now.Get().Image }).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
 			})
+			if withStatus {
+				ring := ui.Box().Style(fillParent).Draw(func(p *ui.Painter, r ui.Rect) {
+					photoStatus(p, r, now.Peek().Status, tk)
+				})
+				ui.Watch(now.Get, func(_, _ AvatarData) { ring.Repaint() })
+			}
 		}, func() {
-			avatarFace(tk, func() string { return model.Initials(now.Get().Name) }, size).Style(style.Width(style.Fill), style.Height(style.Fill), style.TextColor(tk.AvatarForeground))
+			drawFace(tk, faceBox(size.diameter()), now.Get, false)
 		})
-		if withStatus {
-			dot, offset := size.dot()
-			StatusDot(tk, func() string { return now.Get().Status }, dot).Style(style.Position(style.Absolute), style.Right(offset), style.Bottom(offset))
-		}
+	})
+}
+
+func faceBox(d float32) ui.Element {
+	return ui.Box().Style(style.Width(d), style.Height(d), style.NoShrink(true))
+}
+
+func drawFace(tk theme.Tokens, box ui.Element, data func() AvatarData, bee bool) ui.Element {
+	var motion faceMotion
+	var current AvatarData
+	ui.Watch(data, func(next, _ AvatarData) {
+		current = next
+		box.Repaint()
+	})
+	return box.Draw(func(p *ui.Painter, r ui.Rect) {
+		motion.paint(p, r, current, tk, bee)
 	})
 }
 
 func BeeAvatar(tk theme.Tokens, size AvatarSize) ui.Element {
-	d := size.diameter()
-	pad := size.beePadding()
-	return ui.Box().Style(style.Width(d), style.Height(d), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Padding(pad), style.Radius(theme.RadiusPill), style.Background(tk.AvatarBee), style.BorderWidth(1), style.BorderColor(tk.Border)).Children(func() {
-		inner := d - 2*(pad+1)
-		ui.Image(func() ui.ImageSource { return beeMark(theme.Now(), inner) }).Style(style.Width(inner), style.Height(inner))
-	})
+	return beeFace(tk, size.diameter(), nil)
 }
 
-func beeMark(tk theme.Tokens, inner float32) *ui.SVG {
-	if inner < 24 {
-		return icons.LogoMarkSmall(tk)
-	}
-	return icons.LogoMark(tk)
+func LiveBeeAvatar(tk theme.Tokens, size AvatarSize, busy func() bool) ui.Element {
+	return beeFace(tk, size.diameter(), busy)
+}
+
+func beeFace(tk theme.Tokens, diameter float32, busy func() bool) ui.Element {
+	return drawFace(tk, faceBox(diameter), func() AvatarData {
+		data := AvatarData{ID: "bee"}
+		if busy != nil {
+			data.Status = "idle"
+			if busy() {
+				data.Status = "working"
+			}
+		}
+		return data
+	}, true)
 }
 
 func UnknownAvatar(tk theme.Tokens, size AvatarSize) ui.Element {

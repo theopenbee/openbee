@@ -1,0 +1,114 @@
+.face {
+  display: block;
+  flex: none;
+}
+
+.antennae {
+  transform-origin: 50% 30%;
+}
+
+.eyes {
+  transform-origin: center;
+}
+
+.photo {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+.photo:is([data-status="working"], [data-status="error"])::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--danger);
+  pointer-events: none;
+}
+
+.photo[data-status="working"]::after {
+  border-color: var(--accent) transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .face[data-expression="idle"] .eyes {
+    animation: blink 5.4s ease-in-out var(--phase) infinite;
+  }
+
+  .face[data-expression="idle"]:hover {
+    transform: translateY(-3%) rotate(-6deg);
+  }
+
+  .face[data-expression="idle"]:hover .eyes {
+    animation: look-up .32s ease-out both;
+  }
+
+  .face[data-expression="idle"]:hover .antennae {
+    animation: flick .46s ease-in-out;
+  }
+
+  .face[data-expression="working"] {
+    animation: lean 1.28s ease-in-out var(--phase) infinite;
+  }
+
+  .face[data-expression="working"] .eyes {
+    animation: glance 1.28s ease-in-out var(--phase) infinite;
+  }
+
+  .face[data-expression="working"] .antennae {
+    animation: flick .64s ease-in-out var(--phase) infinite;
+  }
+
+  .face[data-expression="smile"] {
+    animation: bounce .58s ease-out;
+  }
+
+  .face[data-expression="error"] {
+    animation: shake .38s ease-in-out;
+  }
+
+  .photo[data-status="working"]::after {
+    animation: spin 1.4s linear infinite;
+  }
+}
+
+@keyframes blink {
+  0%, 94%, 98%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(.12); }
+}
+
+@keyframes look-up {
+  from { transform: translate(0, 0) rotate(0); }
+  to { transform: translate(9px, -8px) rotate(-15deg); }
+}
+
+@keyframes lean {
+  0%, 100% { transform: translate(-2%, 1%) rotate(-2deg); }
+  50% { transform: translate(2%, -3%) rotate(5deg); }
+}
+
+@keyframes glance {
+  0%, 100% { transform: translateX(-4px); }
+  50% { transform: translateX(7px); }
+}
+
+@keyframes flick {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18, .75); }
+}
+
+@keyframes bounce {
+  20% { transform: translateY(4%) scale(1.04, .92); }
+  55% { transform: translateY(-10%) scale(.96, 1.05); }
+  80% { transform: translateY(2%) scale(1.02, .98); }
+}
+
+@keyframes shake {
+  25%, 75% { transform: translateX(-5%); }
+  50% { transform: translateX(5%); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

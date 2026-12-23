@@ -1,30 +1,13 @@
-import { LogoMark, LogoMarkSmall } from "@/components/brand/logo"
-import type { AvatarSize } from "@/components/worker-avatar"
+import { AvatarFace, dimensions, type AvatarSize } from "@/components/avatar-face"
 import { cn } from "@/lib/utils"
 
 interface BeeAvatarProps {
   size?: AvatarSize
   className?: string
+  busy?: boolean
 }
 
-const dimensions: Record<AvatarSize, string> = {
-  sm: "size-7 p-1",
-  default: "size-9 p-1.5",
-  lg: "size-12 p-2",
-  xl: "size-22 p-3.5",
-}
-
-export function BeeAvatar({ size = "default", className }: BeeAvatarProps) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-avatar-bee",
-        dimensions[size],
-        className,
-      )}
-    >
-      {size === "sm" || size === "default" ? <LogoMarkSmall /> : <LogoMark />}
-    </span>
-  )
+export function BeeAvatar({ size = "default", className, busy }: BeeAvatarProps) {
+  const status = busy === undefined ? undefined : busy ? "working" : "idle"
+  return <AvatarFace status={status} className={cn(dimensions[size], className)} />
 }

@@ -49,7 +49,7 @@ func TestAvatarDetailHasNoSettingsOrBotName(t *testing.T) {
 	f.wantHidden(locales.PluginsDetailSettingsHintEngine(), locales.PluginsDetailBotName(), locales.PluginsDetailSave(), locales.PluginsDetailReset(), locales.PluginsSetupStart())
 }
 
-func TestAvatarUninstallDialogMentionsInitials(t *testing.T) {
+func TestAvatarUninstallDialogMentionsDefaultAvatar(t *testing.T) {
 	f := open(t, wideW, settings.SectionPlugins, withAvatarPacks)
 	f.installedTab()
 	f.click(locales.PluginsActionMoreFor("mfers"))

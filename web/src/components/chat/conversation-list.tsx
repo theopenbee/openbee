@@ -7,10 +7,12 @@ import { Button } from "@/components/arc/button/button"
 import { SearchField } from "@/components/arc/search-field/search-field"
 import { Tooltip } from "@/components/arc/tooltip/tooltip"
 import { LogoFull } from "@/components/brand/logo"
+import { BeeAvatar } from "@/components/chat/bee-avatar"
 import { ConversationRow } from "@/components/chat/conversation-row"
 import { NavUser } from "@/components/nav-user"
 import { useNow } from "@/components/plugin-ui"
 import { SettingsButton } from "@/components/settings/settings-button"
+import { useActiveConversation } from "@/hooks/use-chat-events"
 import { useCommand } from "@/hooks/use-command"
 import { useConversations } from "@/hooks/use-conversations"
 import { useWorkers } from "@/hooks/use-workers"
@@ -36,6 +38,7 @@ export function ConversationList({ active, className }: ConversationListProps) {
   const now = useNow(true, CLOCK_INTERVAL_MS)
   const conversations = useConversations()
   const workers = useWorkers()
+  const { beeBusy } = useActiveConversation()
   const reduced = useReducedMotion()
   const navRef = useRef<HTMLElement>(null)
   const revealedRef = useRef<ConversationId | null>(null)
@@ -90,7 +93,8 @@ export function ConversationList({ active, className }: ConversationListProps) {
     <aside className={cn("h-full min-h-0 flex-col bg-background", className)}>
       <div className="flex h-16 shrink-0 items-center justify-between gap-2 pr-3 pl-5">
         <Link to="/" aria-label="OpenBee" className="flex items-center rounded-control">
-          <LogoFull className="h-7 w-auto" />
+          <BeeAvatar size="sm" className="mr-0.5 size-6" />
+          <LogoFull wordmarkOnly className="h-7 w-auto" />
         </Link>
         <Tooltip content={newWorkerLabel}>
           <Button variant="ghost" size="sm" aria-label={newWorkerLabel} onClick={openNewWorker}>
@@ -120,7 +124,7 @@ export function ConversationList({ active, className }: ConversationListProps) {
             <ul className="grid gap-0.5">
               {rows.map((item) => (
                 <li key={item.id}>
-                  <ConversationRow conversation={item} workers={workerMap} active={item.id === active} now={now} />
+                  <ConversationRow conversation={item} workers={workerMap} beeBusy={beeBusy} active={item.id === active} now={now} />
                 </li>
               ))}
             </ul>

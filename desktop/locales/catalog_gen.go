@@ -6910,13 +6910,13 @@ func (msgs Messages) PluginsUninstallDialogDescription() string {
 	return Catalog.Format(msgs.locale, "pluginsUninstallDialogDescription", nil)
 }
 
-// PluginsUninstallDialogDescriptionAvatar says "The plugin and its settings are deleted. Workers using its avatars show their initials until it is installed again."
+// PluginsUninstallDialogDescriptionAvatar says "The plugin and its settings are deleted. Workers using these pictures will switch to animated avatars until you reins…"
 // in the language the app shows.
 func PluginsUninstallDialogDescriptionAvatar() string {
 	return Catalog.Say("pluginsUninstallDialogDescriptionAvatar", nil)
 }
 
-// PluginsUninstallDialogDescriptionAvatar says "The plugin and its settings are deleted. Workers using its avatars show their initials until it is installed again."
+// PluginsUninstallDialogDescriptionAvatar says "The plugin and its settings are deleted. Workers using these pictures will switch to animated avatars until you reins…"
 // in the language of msgs.
 func (msgs Messages) PluginsUninstallDialogDescriptionAvatar() string {
 	return Catalog.Format(msgs.locale, "pluginsUninstallDialogDescriptionAvatar", nil)
@@ -9550,6 +9550,18 @@ func (msgs Messages) WorkersFormAvatarChange() string {
 	return Catalog.Format(msgs.locale, "workersFormAvatarChange", nil)
 }
 
+// WorkersFormAvatarDefault says "Animated avatar"
+// in the language the app shows.
+func WorkersFormAvatarDefault() string {
+	return Catalog.Say("workersFormAvatarDefault", nil)
+}
+
+// WorkersFormAvatarDefault says "Animated avatar"
+// in the language of msgs.
+func (msgs Messages) WorkersFormAvatarDefault() string {
+	return Catalog.Format(msgs.locale, "workersFormAvatarDefault", nil)
+}
+
 // WorkersFormAvatarDialogDescription says "Pick an avatar for {name}. It is saved with the other changes."
 // in the language the app shows.
 func WorkersFormAvatarDialogDescription(name string) string {
@@ -9574,18 +9586,6 @@ func (msgs Messages) WorkersFormAvatarDialogTitle() string {
 	return Catalog.Format(msgs.locale, "workersFormAvatarDialogTitle", nil)
 }
 
-// WorkersFormAvatarInitials says "Initials"
-// in the language the app shows.
-func WorkersFormAvatarInitials() string {
-	return Catalog.Say("workersFormAvatarInitials", nil)
-}
-
-// WorkersFormAvatarInitials says "Initials"
-// in the language of msgs.
-func (msgs Messages) WorkersFormAvatarInitials() string {
-	return Catalog.Format(msgs.locale, "workersFormAvatarInitials", nil)
-}
-
 // WorkersFormAvatarLoadError says "Could not load avatars"
 // in the language the app shows.
 func WorkersFormAvatarLoadError() string {
@@ -9598,13 +9598,13 @@ func (msgs Messages) WorkersFormAvatarLoadError() string {
 	return Catalog.Format(msgs.locale, "workersFormAvatarLoadError", nil)
 }
 
-// WorkersFormAvatarNone says "Install an avatar plugin in Settings > Plugins to give workers avatars."
+// WorkersFormAvatarNone says "Install an avatar plugin in Settings > Plugins to choose a picture instead."
 // in the language the app shows.
 func WorkersFormAvatarNone() string {
 	return Catalog.Say("workersFormAvatarNone", nil)
 }
 
-// WorkersFormAvatarNone says "Install an avatar plugin in Settings > Plugins to give workers avatars."
+// WorkersFormAvatarNone says "Install an avatar plugin in Settings > Plugins to choose a picture instead."
 // in the language of msgs.
 func (msgs Messages) WorkersFormAvatarNone() string {
 	return Catalog.Format(msgs.locale, "workersFormAvatarNone", nil)

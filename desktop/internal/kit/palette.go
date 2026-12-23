@@ -234,7 +234,7 @@ func paletteRow(tk theme.Tokens, active func() bool, it PaletteItem, pick func(P
 	return b.OnClick(func() { pick(it) }).Children(func() {
 		switch {
 		case it.Logo:
-			ui.Image(func() ui.ImageSource { return icons.LogoMarkSmall(theme.Now()) }).Style(s.Width(paletteGlyph), s.Height(paletteGlyph), s.NoShrink(true))
+			beeFace(tk, paletteGlyph, nil)
 		case icon != nil:
 			ui.Icon(icon).Style(s.Width(paletteGlyph), s.Height(paletteGlyph), s.NoShrink(true), s.TextColor(tk.TextMuted), s.When(active, s.TextColor(tk.Foreground)), fastColors)
 		}

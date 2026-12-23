@@ -13,7 +13,7 @@ type Tokens struct {
 	Success, Warning, Danger, Brand                  s.Color
 	ControlOn, ControlTrack, ControlThumb            s.Color
 	ControlTrackHover                                s.Color
-	AvatarBee, AvatarForeground                      s.Color
+	AvatarForeground                                 s.Color
 	Avatars                                          [8]s.Color
 	Series                                           [6]s.Color
 	Scrim, DrawerScrim                               s.Color
@@ -73,7 +73,6 @@ func Light() Tokens {
 		ControlTrack:      s.Oklch(0.895, 0, 0),
 		ControlThumb:      s.Oklch(1, 0, 0),
 		ControlTrackHover: s.Oklch(0.86, 0, 0),
-		AvatarBee:         surfaceMuted,
 		AvatarForeground:  s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.72),
 		Series:            [6]s.Color{orange, s.Oklch(0.47, 0.19, 111), s.Oklch(0.76, 0.18, 238), s.Oklch(0.72, 0.21, 346), s.Oklch(0.52, 0, 0), s.Oklch(0.64, 0, 0)},
@@ -124,8 +123,7 @@ func Dark() Tokens {
 		ControlTrack:      s.Oklch(0.33, 0, 0),
 		ControlThumb:      s.Oklch(0.97, 0, 0),
 		ControlTrackHover: s.Oklch(0.37, 0, 0),
-		AvatarBee:         surfaceMuted,
-		AvatarForeground:  s.Oklch(0.15, 0, 0),
+		AvatarForeground:  White,
 		Avatars:           avatarPalette(0.58),
 		Series:            [6]s.Color{s.Hex("#ffad5e"), s.Oklch(0.62, 0.21, 129), s.Oklch(0.665, 0.21, 238), s.Oklch(0.665, 0.18, 333), s.Oklch(0.63, 0, 0), s.Oklch(0.53, 0, 0)},
 		Scrim:             scrim(0.46),

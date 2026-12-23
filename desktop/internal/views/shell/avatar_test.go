@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
+	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -24,9 +26,8 @@ func TestRowsShowWorkerAvatarImages(t *testing.T) {
 	if f.T.HasText("AL") || f.T.HasText("BO") {
 		t.Fatalf("rows with avatar images still show initials; texts %q", f.T.Texts())
 	}
-	if !f.T.HasText("CA") {
-		t.Fatal("a worker without an avatar lost its initials")
-	}
+	f.wantHidden("CA")
+	f.wantShown(locales.StatusesIdle())
 	for _, path := range []string{"/api/avatars/mfers/00001", "/api/avatars/mfers/00002"} {
 		if n := len(f.Fake.Calls(http.MethodGet, path)); n != 1 {
 			t.Fatalf("GET %s ran %d times, want once", path, n)
@@ -34,21 +35,30 @@ func TestRowsShowWorkerAvatarImages(t *testing.T) {
 	}
 }
 
-func TestRowAvatarFallsBackToInitialsWhenTheImageFails(t *testing.T) {
+func TestRowAvatarFallsBackToFaceWhenTheImageFails(t *testing.T) {
 	f := newFixture(t, wideW, wideH, route.ChatPath, nil)
 	f.Fake.Update(func(st *fakeapi.State) {
 		seed(team())(st)
 		refs := st.AddAvatarPack("mfers", nil, 2)
 		st.Workers[0].Avatar = refs[0]
+		st.Workers[0].Status = "working"
 	})
 	f.Fake.FailNext(http.MethodGet, "/api/avatars/mfers/00001", http.StatusInternalServerError, map[string]any{"error": "boom"})
 	f.Store.Workers.Invalidate()
 	f.Store.Conversations.Invalidate()
 	f.Settle()
 	f.wantShown("Alice")
-	if !f.T.HasText("AL") {
-		t.Fatalf("a worker whose image failed does not show initials; texts %q", f.T.Texts())
+	f.wantHidden("AL")
+	r, ok := f.T.Find(locales.StatusesWorking())
+	if !ok {
+		t.Fatal("missing working avatar")
 	}
+	got := f.T.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/4))
+	want := theme.Light().Avatars[model.AvatarIndex("w1")]
+	if got.R != want.R || got.G != want.G || got.B != want.B {
+		t.Errorf("fallback portrait color is %v, want %v", got, want)
+	}
+	f.untracked()
 	if n := len(f.Fake.Calls(http.MethodGet, "/api/avatars/mfers/00001")); n != 1 {
 		t.Fatalf("the failed image was fetched %d times, want once", n)
 	}

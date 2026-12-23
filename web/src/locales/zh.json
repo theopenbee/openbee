@@ -76,10 +76,10 @@
       "saveError": "无法保存修改",
       "avatar": "头像",
       "avatarChange": "更换头像",
-      "avatarNone": "在“设置 > 插件”中安装头像插件后，员工即可使用头像。",
+      "avatarNone": "如需使用图片头像，可在“设置 > 插件”中安装头像插件。",
       "avatarDialogTitle": "选择头像",
       "avatarDialogDescription": "为 {{name}} 选一个头像，和其他修改一起保存。",
-      "avatarInitials": "文字头像",
+      "avatarDefault": "动态头像",
       "avatarRandom": "随机",
       "avatarOption": "头像 {{name}}",
       "avatarLoadError": "无法加载头像"
@@ -571,7 +571,7 @@
       "descriptionEngine": "会删除该插件及其配置和数据。使用这个引擎的员工在重新安装之前无法运行。",
       "confirm": "卸载",
       "error": "插件卸载失败",
-      "descriptionAvatar": "会删除该插件及其配置。使用这些头像的员工会改为显示名字首字，直到重新安装。"
+      "descriptionAvatar": "会删除该插件及其配置。使用这些图片的员工将恢复动态头像，重新安装后会换回原图。"
     },
     "toast": {
       "enabled": "已启用 {{name}}",

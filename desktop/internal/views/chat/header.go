@@ -93,16 +93,16 @@ func (v *View) status(p pane) *ui.Memo[chatStatus] {
 	}))
 }
 
-func (v *View) workerAvatar(tk theme.Tokens, p pane, size kit.AvatarSize, withStatus bool) {
+func (v *View) workerAvatar(tk theme.Tokens, p pane, size kit.AvatarSize) {
 	if p.bee() {
-		kit.BeeAvatar(tk, size)
+		kit.LiveBeeAvatar(tk, size, store.Get(v.s, func() bool { return v.activity(p.cid).State != stateIdle }))
 		return
 	}
 	kit.WorkerAvatar(tk, func() kit.AvatarData {
 		w := p.worker.Get()
 		v.s.Track()
 		return kit.AvatarData{ID: w.ID, Name: w.Name, Status: w.Status, Image: v.s.AvatarImage(w.Avatar)}
-	}, size, withStatus)
+	}, size, true)
 }
 
 func (v *View) header(tk theme.Tokens, p pane, panelOpen func() bool) {
@@ -113,7 +113,7 @@ func (v *View) header(tk theme.Tokens, p pane, panelOpen func() bool) {
 		return v.subtitle(p, st.kind, st.ahead)
 	}))
 	v.headerBar(tk, func() {
-		v.workerAvatar(tk, p, kit.AvatarMD, true)
+		v.workerAvatar(tk, p, kit.AvatarMD)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Align(style.Start)).Children(func() {
 			switch {
 			case p.bee():

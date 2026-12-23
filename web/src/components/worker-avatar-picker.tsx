@@ -95,7 +95,7 @@ function AvatarPickerDialog({ open, onOpenChange, workerId, name, value, packs, 
     ))
   const choices = (
     <>
-      <AvatarTile workerId={workerId} name={name} avatar="" label={t("workers.form.avatarInitials")} selected={value === ""} onSelect={onSelect} />
+      <AvatarTile workerId={workerId} name={name} avatar="" label={t("workers.form.avatarDefault")} selected={value === ""} onSelect={onSelect} />
       <button type="button" aria-label={t("workers.form.avatarRandom")} title={t("workers.form.avatarRandom")} onClick={onRandom} className={tileClass}>
         <span className="grid size-12 place-items-center rounded-full border border-dashed border-border-strong text-secondary">
           <ShuffleIcon size={18} strokeWidth={1.75} aria-hidden="true" />

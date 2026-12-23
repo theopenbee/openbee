@@ -37,8 +37,7 @@ type entry struct {
 	isWorker bool
 	workerID string
 	name     string
-	status   string
-	avatar   string
+	beeBusy  bool
 	preview  model.Preview
 	hasLast  bool
 	ts       int64
@@ -49,7 +48,9 @@ type entry struct {
 func newEntry(conv api.ConversationSummary, workers map[string]api.Worker) entry {
 	e := entry{id: conv.ID, preview: model.ConversationPreview(conv, workers), unread: conv.Unread}
 	if w, ok := workers[conv.WorkerID]; ok {
-		e.isWorker, e.workerID, e.name, e.status, e.avatar = true, w.ID, w.Name, w.Status, w.Avatar
+		e.isWorker, e.workerID, e.name = true, w.ID, w.Name
+	} else {
+		e.beeBusy = conv.Activity.State == "running" || conv.Activity.State == "queued"
 	}
 	if last := conv.LastMessage; last != nil {
 		e.hasLast, e.ts = true, last.TS
@@ -89,10 +90,13 @@ func (sh *Shell) row(tk theme.Tokens, e entry, active *ui.Selector[string], cloc
 	b.Children(func() {
 		if e.isWorker {
 			kit.WorkerAvatar(tk, store.Get(sh.s, func() kit.AvatarData {
-				return kit.AvatarData{ID: e.workerID, Name: e.name, Status: e.status, Image: sh.s.AvatarImage(e.avatar)}
+				w, _ := sh.s.Worker(e.workerID)
+				return kit.AvatarData{ID: e.workerID, Name: e.name, Status: w.Status, Image: sh.s.AvatarImage(w.Avatar)}
 			}), kit.AvatarMD, true)
 		} else {
-			kit.BeeAvatar(tk, kit.AvatarMD)
+			kit.LiveBeeAvatar(tk, kit.AvatarMD, store.Get(sh.s, func() bool {
+				return e.beeBusy || sh.s.Chat(api.BeeConversation).BeeBusy
+			}))
 		}
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(lineGap)).Children(func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(lineInnerGap)).Children(func() {

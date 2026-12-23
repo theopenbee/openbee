@@ -22,7 +22,7 @@ import { EngineIcon } from "@/components/agent-icons/engine-icon"
 import { CommandPalette, type CommandItem } from "@/components/arc/command-palette/command-palette"
 import { motionTokens } from "@/components/arc/lib/motion-tokens"
 import { matchesShortcut, shortcutTokens, usePlatform } from "@/components/arc/shortcut-recorder/shortcut-recorder"
-import { LogoMarkSmall } from "@/components/brand/logo"
+import { BeeAvatar } from "@/components/chat/bee-avatar"
 import { useHasCommand } from "@/hooks/use-command"
 import { useReturnFocus } from "@/hooks/use-return-focus"
 import { useConversations } from "@/hooks/use-conversations"
@@ -63,7 +63,7 @@ function lucide(Icon: LucideIcon) {
 function iconOf({ target, icon }: QuickSearchEntry): ReactNode {
   switch (target.kind) {
     case "conversation":
-      return target.conversation === BEE_CONVERSATION ? <LogoMarkSmall /> : lucide(BotIcon)
+      return target.conversation === BEE_CONVERSATION ? <BeeAvatar className="size-4" /> : lucide(BotIcon)
     case "panel":
       return lucide(PANEL_ICONS[target.section])
     case "newWorker":

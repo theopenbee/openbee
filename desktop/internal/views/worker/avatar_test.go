@@ -30,7 +30,7 @@ func openPicker(t *testing.T, seed func(st *fakeapi.State)) *fixture {
 	f.click(locales.WorkerDetailEditInfo())
 	f.click(locales.WorkersFormAvatarChange())
 	f.wantShown(locales.WorkersFormAvatarDialogTitle(), locales.WorkersFormAvatarDialogDescription("Alice"),
-		locales.WorkersFormAvatarRandom(), locales.WorkersFormAvatarInitials())
+		locales.WorkersFormAvatarRandom(), locales.WorkersFormAvatarDefault())
 	return f
 }
 
@@ -72,9 +72,9 @@ func TestEditAvatarPickerSavesTheChoice(t *testing.T) {
 	f.wantTracked()
 }
 
-func TestEditAvatarInitialsClearsTheAvatar(t *testing.T) {
+func TestEditAvatarDefaultClearsTheAvatar(t *testing.T) {
 	f := openPicker(t, avatarCrew(3))
-	f.click(locales.WorkersFormAvatarInitials())
+	f.click(locales.WorkersFormAvatarDefault())
 	f.wantHidden(locales.WorkersFormAvatarDialogTitle())
 	f.click(locales.WorkerDetailSaveInfo())
 	body := f.lastPut(alicePath)

@@ -88,14 +88,14 @@ func refTiles(refs ...string) []PickerTile {
 }
 
 var (
-	initialsTile = PickerTile{Kind: TileInitials}
-	randomTile   = PickerTile{Kind: TileRandom}
+	defaultTile = PickerTile{Kind: TileDefault}
+	randomTile  = PickerTile{Kind: TileRandom}
 )
 
 func TestPickerRowsOnePackFlowsAfterTheChoices(t *testing.T) {
 	rows := PickerRows([]api.AvatarPack{pack("a", "a/1", "a/2", "a/3", "a/4", "a/5")}, 3)
 	want := []PickerRow{
-		{Tiles: append([]PickerTile{initialsTile, randomTile}, refTiles("a/1")...)},
+		{Tiles: append([]PickerTile{defaultTile, randomTile}, refTiles("a/1")...)},
 		{Tiles: refTiles("a/2", "a/3", "a/4")},
 		{Tiles: refTiles("a/5")},
 	}
@@ -103,7 +103,7 @@ func TestPickerRowsOnePackFlowsAfterTheChoices(t *testing.T) {
 		t.Fatalf("rows = %+v, want %+v", rows, want)
 	}
 	if got := PickerRowOf(rows, ""); got != 0 {
-		t.Fatalf("PickerRowOf(initials) = %d, want 0", got)
+		t.Fatalf("PickerRowOf(default) = %d, want 0", got)
 	}
 	if got := PickerRowOf(rows, "a/5"); got != 2 {
 		t.Fatalf("PickerRowOf(a/5) = %d, want 2", got)
@@ -113,7 +113,7 @@ func TestPickerRowsOnePackFlowsAfterTheChoices(t *testing.T) {
 func TestPickerRowsHeadEachPackWhenSeveral(t *testing.T) {
 	rows := PickerRows([]api.AvatarPack{pack("a", "a/1", "a/2", "a/3"), pack("b", "b/1")}, 3)
 	want := []PickerRow{
-		{Tiles: []PickerTile{initialsTile, randomTile}},
+		{Tiles: []PickerTile{defaultTile, randomTile}},
 		{Heading: true, Pack: 0},
 		{Pack: 0, Tiles: refTiles("a/1", "a/2", "a/3")},
 		{Heading: true, Pack: 1},
@@ -128,7 +128,7 @@ func TestPickerRowsHeadEachPackWhenSeveral(t *testing.T) {
 	if got := PickerRowOf(rows, "gone/1"); got != -1 {
 		t.Fatalf("PickerRowOf(unknown) = %d, want -1", got)
 	}
-	if got := PickerRows(nil, 0); len(got) != 2 || got[0].Tiles[0] != initialsTile || got[1].Tiles[0] != randomTile {
+	if got := PickerRows(nil, 0); len(got) != 2 || got[0].Tiles[0] != defaultTile || got[1].Tiles[0] != randomTile {
 		t.Fatalf("PickerRows without packs and one column = %+v, want the two choices", got)
 	}
 }

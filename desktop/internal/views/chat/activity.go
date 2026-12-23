@@ -40,7 +40,7 @@ func (v *View) activityBar(tk theme.Tokens, p pane) {
 		ui.Column().Style(style.NoShrink(true), style.Background(tk.Background)).Children(func() {
 			column(func() {
 				ui.Row().Style(style.Align(style.Center), style.Gap(activityGap), style.Padding(0, 0, activityGap, 0)).Children(func() {
-					v.workerAvatar(tk, p, kit.AvatarSM, false)
+					v.workerAvatar(tk, p, kit.AvatarSM)
 					ui.DynamicOn(state.Get, func(st activityState) {
 						kit.Shimmer(statusText(st.kind, st.ahead)).Role(ui.RoleStatus)
 						if st.run != "" {

@@ -67,7 +67,7 @@ export function ChatHeader({ conversation, worker, name, subtitle, busy, onClear
     <header className={HEADER}>
       <ChatBackLink />
       {isBee ? (
-        <BeeAvatar />
+        <BeeAvatar busy={busy} />
       ) : worker ? (
         <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} />
       ) : (

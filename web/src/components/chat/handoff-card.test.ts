@@ -38,9 +38,10 @@ const render = (info: HandoffInfo, onShowExecution?: (id: string) => void) =>
   )
 
 describe("HandoffCard", () => {
-  it("shows the worker avatar without a status dot", () => {
+  it("shows the worker portrait without a live status", () => {
     const html = render(base)
-    expect(html).toContain('aria-label="L I"')
+    expect(html).toContain('var(--avatar-foreground)')
+    expect(html).not.toContain('data-expression=')
     expect(html).not.toContain("ring-surface")
     expect(html).not.toContain("animate-ping")
   })

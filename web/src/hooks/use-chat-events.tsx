@@ -20,10 +20,13 @@ import {
   type ChatEventHandler,
   type RetryState,
 } from "@/lib/chat-events"
+import { BEE_CONVERSATION } from "@/lib/conversations"
 import { config } from "@/lib/config"
 import type { ConversationId } from "@/lib/types"
 
 interface ActiveConversation {
+  beeBusy: boolean
+  setBeeBusy: (busy: boolean) => void
   active: ConversationId | null
   setActive: (id: ConversationId | null) => void
 }
@@ -56,6 +59,7 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
   const handlersRef = useRef(new Set<ChatEventHandler>())
   const activeRef = useRef<ConversationId | null>(null)
   const [active, setActiveState] = useState<ConversationId | null>(null)
+  const [beeBusy, setBeeBusy] = useState(false)
   const [online, setOnline] = useState(true)
   const [retry, setRetry] = useState<RetryState>("idle")
   const reconnectRef = useRef<() => void>(() => {})
@@ -72,7 +76,7 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
     setActiveState(id)
   }, [])
 
-  const activeValue = useMemo(() => ({ active, setActive }), [active, setActive])
+  const activeValue = useMemo(() => ({ active, setActive, beeBusy, setBeeBusy }), [active, setActive, beeBusy])
 
   const reconnect = useCallback(() => reconnectRef.current(), [])
   const connectionValue = useMemo(() => ({ online, retry, reconnect }), [online, retry, reconnect])
@@ -89,6 +93,7 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
 
     const resync = () => {
       lastSeq = null
+      setBeeBusy(false)
       resyncCaches(queryClient)
       for (const handler of handlersRef.current) handler.onResync?.()
     }
@@ -101,6 +106,8 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
         { active: activeRef.current, visible: document.visibilityState === "visible" },
         resync,
       )
+      const reply = event.type === "message" && event.message.sender.type !== "user" && event.message.kind !== "reset"
+      if ((event.type === "task" || reply) && event.conversation_id === BEE_CONVERSATION) setBeeBusy(false)
       notifyHandlers(handlersRef.current, event)
     }
 

@@ -17,13 +17,17 @@ const (
 	cjkLast      = 0x9fff
 )
 
-func AvatarIndex(id string) int {
+func AvatarHash(id string) uint32 {
 	hash := uint32(fnvOffset)
 	for _, unit := range utf16.Encode([]rune(id)) {
 		hash ^= uint32(unit)
 		hash *= fnvPrime
 	}
-	return int(hash % avatarColors)
+	return hash
+}
+
+func AvatarIndex(id string) int {
+	return int(AvatarHash(id) % avatarColors)
 }
 
 func Initials(name string) string {
@@ -48,7 +52,7 @@ type TileKind int
 
 const (
 	TileAvatar TileKind = iota
-	TileInitials
+	TileDefault
 	TileRandom
 )
 
@@ -119,7 +123,7 @@ func PickerColumns(width, tile, gap float32) int {
 
 func PickerRows(packs []api.AvatarPack, cols int) []PickerRow {
 	cols = max(1, cols)
-	choices := []PickerTile{{Kind: TileInitials}, {Kind: TileRandom}}
+	choices := []PickerTile{{Kind: TileDefault}, {Kind: TileRandom}}
 	if len(packs) == 1 {
 		return chunkTiles(nil, 0, append(choices, avatarTiles(packs[0].Avatars)...), cols)
 	}
@@ -149,7 +153,7 @@ func chunkTiles(rows []PickerRow, pack int, tiles []PickerTile, cols int) []Pick
 func PickerRowOf(rows []PickerRow, ref string) int {
 	want := PickerTile{Ref: ref}
 	if ref == "" {
-		want.Kind = TileInitials
+		want.Kind = TileDefault
 	}
 	for i, row := range rows {
 		if !row.Heading && slices.Contains(row.Tiles, want) {

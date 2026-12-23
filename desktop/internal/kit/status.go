@@ -3,33 +3,10 @@ package kit
 import (
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
-
-const (
-	statusRing       = 2
-	statusPingPeriod = time.Second
-	statusPingSpan   = 0.75
-	statusPingScale  = 2
-	statusPingAlpha  = 0.6
-)
-
-var pingEase = ui.CubicBezier(0, 0, 0.2, 1)
-
-func statusColor(tk theme.Tokens, status string) s.Color {
-	switch status {
-	case "idle":
-		return tk.Success
-	case "working":
-		return tk.Accent
-	case "error":
-		return tk.Danger
-	}
-	return tk.BorderStrong
-}
 
 func statusLabel(status string) string {
 	switch status {
@@ -43,25 +20,20 @@ func statusLabel(status string) string {
 	return ""
 }
 
-func StatusDot[T ui.StringValue](tk theme.Tokens, status T, d float32) ui.Element {
-	read := Str(status)
-	dot := ui.Box().Style(
-		s.Width(d), s.Height(d), s.NoShrink(true), s.Radius(theme.RadiusPill),
-		s.Background(func() s.Color { return statusColor(tk, read()) }),
-		s.Shadow(s.BoxShadow{Spread: statusRing, Color: tk.Surface}),
-	)
-	label := func() string { return statusLabel(read()) }
-	Tooltip(tk, dot.Label(label).Role(ui.RoleImage), label)
-	return dot.Children(func() {
-		ui.Show(func() bool { return read() == "working" }, func() {
-			ping(statusColor(tk, "working"))
-		})
-	})
-}
+var readingRing = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M17 17A47 47 0 0 1 83 17M83 83A47 47 0 0 1 17 83"/></svg>`))
 
-func ping(fill s.Color) {
-	span := time.Duration(float64(statusPingPeriod) * statusPingSpan)
-	scale := ui.Keyframes([]ui.Keyframe{{Value: 1}, {At: span, Value: statusPingScale, Ease: pingEase}, {At: statusPingPeriod, Value: statusPingScale}}, busyLoop)
-	fade := ui.Keyframes([]ui.Keyframe{{Value: statusPingAlpha}, {At: span, Value: 0, Ease: pingEase}, {At: statusPingPeriod, Value: 0}}, busyLoop)
-	ui.Box().Style(fillParent, s.Radius(theme.RadiusPill), s.Background(fill), ui.LiveOpacity(fade), ui.LivePose(ui.AnimatedPose{Scale: scale}))
+func photoStatus(p *ui.Painter, r ui.Rect, status string, tk theme.Tokens) {
+	r.X, r.Y, r.W, r.H = r.X-2, r.Y-2, r.W+4, r.H+4
+	switch status {
+	case "error":
+		p.Border(r, tk.Danger, 2, theme.RadiusPill)
+	case "working":
+		var angle float32
+		if !p.ReduceMotion() {
+			const period = 1400 * time.Millisecond
+			angle = 360 * float32(p.Now().UnixNano()%int64(period)) / float32(period)
+			p.AnimationFrameRate(30)
+		}
+		p.Transform(avatarPose(r, 0, 0, angle, 1, 1), func() { p.Icon(readingRing, r, tk.Accent) })
+	}
 }

@@ -76,10 +76,10 @@
       "saveError": "Couldn't save changes",
       "avatar": "Avatar",
       "avatarChange": "Change avatar",
-      "avatarNone": "Install an avatar plugin in Settings > Plugins to give workers avatars.",
+      "avatarNone": "Install an avatar plugin in Settings > Plugins to choose a picture instead.",
       "avatarDialogTitle": "Choose an avatar",
       "avatarDialogDescription": "Pick an avatar for {{name}}. It is saved with the other changes.",
-      "avatarInitials": "Initials",
+      "avatarDefault": "Animated avatar",
       "avatarRandom": "Random",
       "avatarOption": "Avatar {{name}}",
       "avatarLoadError": "Could not load avatars"
@@ -581,7 +581,7 @@
       "descriptionEngine": "The plugin, its settings and its data are deleted. Workers that use this engine fail to run until it is installed again.",
       "confirm": "Uninstall",
       "error": "Could not uninstall the plugin",
-      "descriptionAvatar": "The plugin and its settings are deleted. Workers using its avatars show their initials until it is installed again."
+      "descriptionAvatar": "The plugin and its settings are deleted. Workers using these pictures will switch to animated avatars until you reinstall the plugin."
     },
     "toast": {
       "enabled": "{{name}} enabled",

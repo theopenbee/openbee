@@ -188,7 +188,7 @@ func rowsOf(lines []pickerLine) []model.PickerRow {
 }
 
 func (p *Panel) avatarTile(tk theme.Tokens, es *editState, id, name, ref string, choose func(ref string)) {
-	label := locales.WorkersFormAvatarInitials()
+	label := locales.WorkersFormAvatarDefault()
 	if ref != "" {
 		label = locales.WorkersFormAvatarOption(model.AvatarLabel(ref))
 	}
