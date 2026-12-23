@@ -115,7 +115,7 @@ func (v *View) userMessage(rc rowContext, it logItem) {
 		if hasText(m.Content) {
 			ui.Column().Style(s.MaxWidth(s.Percent(userBubbleShare)), s.MinWidth(0)).Children(func() {
 				ui.Column().Style(s.MaxWidth(userBubbleMax), s.MinWidth(0)).Children(func() {
-					v.bubble(rc, m, userCopyGap)
+					v.bubble(rc, m, bodyParts(m.Content, false), userCopyGap)
 				})
 			})
 		}
@@ -159,8 +159,9 @@ func (v *View) senderMessage(rc rowContext, m model.Message) {
 			default:
 				v.attachments(tk, m, false)
 				if hasText(m.Content) {
-					ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0)).Children(func() {
-						v.bubble(rc, m, senderCopyGap)
+					parts := bodyParts(m.Content, true)
+					ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0), s.When(hasBlocks(parts), s.AlignSelf(s.Stretch))).Children(func() {
+						v.bubble(rc, m, parts, senderCopyGap)
 					})
 				}
 			}
@@ -212,27 +213,39 @@ func (v *View) avatarData(id string) func() kit.AvatarData {
 	})
 }
 
-func (v *View) bubble(rc rowContext, m model.Message, copyGap float32) {
+func (v *View) bubble(rc rowContext, m model.Message, parts []bodyPart, copyGap float32) {
 	tk := rc.tk
 	ui.Column().Style(s.MinWidth(0)).Children(func() {
 		ui.Column().Style(s.MinWidth(0), s.Radius(theme.RadiusPanel), s.Background(tk.SurfaceMuted), s.Padding(bubblePadY, bubblePadX)).
-			Children(func() { v.expandable(rc, m) })
-		kit.CopyIconButton(tk, m.Content, locales.ChatCopyMessage()).
+			Children(func() { v.expandable(rc, m, parts) })
+		kit.CopyIconButton(tk, copyText(m, parts), locales.ChatCopyMessage()).
 			Style(s.Position(s.Absolute), s.Top(copyTop), s.Right(s.Percent(100)), s.X(-copyGap), revealed)
 	})
 }
 
-func (v *View) expandable(rc rowContext, m model.Message) {
+func (v *View) expandable(rc rowContext, m model.Message, parts []bodyPart) {
 	tk, cs := rc.tk, rc.cs
 	expanded := func() bool { return cs.expanded.Has(m.ID) }
-	cut := bodyCut(m.Content)
+	short, cut := collapseParts(parts)
+	clip := !hasBlocks(parts)
 	var overflows *ui.Memo[bool]
-	ui.Column().Style(s.MinWidth(0), s.Overflow(s.Clip), s.When(kit.Not(expanded), s.MaxHeight(collapseHeight))).Children(func() {
+	ui.Column().Style(s.MinWidth(0), s.Overflow(s.Clip), s.When(func() bool { return clip && !expanded() }, s.MaxHeight(collapseHeight))).Children(func() {
 		inner := ui.Column().Style(s.NoShrink(true), s.MinWidth(0)).Children(func() {
-			ui.DynamicOn(expanded, func(open bool) { v.renderBody(m.Content, !open) })
+			ui.DynamicOn(expanded, func(open bool) {
+				if open {
+					v.renderParts(rc, m, parts, false)
+					return
+				}
+				v.renderParts(rc, m, short, true)
+			})
 		})
 		size := inner.Size()
-		overflows = ui.NewMemo(func() bool { return size.Get().Height > collapseHeight || cut && !expanded() })
+		overflows = ui.NewMemo(func() bool {
+			if !clip {
+				return cut
+			}
+			return size.Get().Height > collapseHeight || cut && !expanded()
+		})
 		ui.Show(func() bool { return overflows.Get() && !expanded() }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(collapseFade),
 				ui.GradientFill(ui.LinearGradient{From: tk.SurfaceMuted.Alpha(0), To: tk.SurfaceMuted, Angle: 180}))
@@ -261,7 +274,11 @@ func hasText(s string) bool {
 }
 
 func collapsedPrefix(src string) (string, bool) {
-	if len(src) <= collapsedBytes && strings.Count(src, "\n") < collapsedLines {
+	return prefixWithin(src, collapsedLines, collapsedBytes)
+}
+
+func prefixWithin(src string, maxLines, maxBytes int) (string, bool) {
+	if len(src) <= maxBytes && strings.Count(src, "\n") < maxLines {
 		return src, false
 	}
 	d := parser.New(parser.GFM | parser.ExtFootnotes)
@@ -269,25 +286,25 @@ func collapsedPrefix(src string) (string, bool) {
 	lines, end := 0, 0
 	for j := 1; j < d.Block(0).Next; j = d.Block(j).Next {
 		b := d.Block(j)
-		if lines >= collapsedLines || b.Start >= collapsedBytes {
+		if lines >= maxLines || b.Start >= maxBytes {
 			break
 		}
 		span := strings.Count(src[b.Start:b.End], "\n") + 1
-		if lines+span <= collapsedLines && b.End <= collapsedBytes {
+		if lines+span <= maxLines && b.End <= maxBytes {
 			lines, end = lines+span, b.End
 			continue
 		}
 		end = b.End
 		if b.Kind != parser.Table && b.Kind != parser.CodeBlock {
-			end = cutAt(src, b.Start, b.End, collapsedLines-lines)
+			end = cutAt(src, b.Start, b.End, maxLines-lines, maxBytes)
 		}
 		break
 	}
 	return src[:end], end < len(src)
 }
 
-func cutAt(src string, start, end, lines int) int {
-	limit := min(end, collapsedBytes)
+func cutAt(src string, start, end, lines, maxBytes int) int {
+	limit := min(end, maxBytes)
 	at := start
 	for range lines {
 		i := strings.IndexByte(src[at:limit], '\n')

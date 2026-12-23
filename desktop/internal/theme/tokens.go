@@ -15,6 +15,7 @@ type Tokens struct {
 	ControlTrackHover                                s.Color
 	AvatarBee, AvatarForeground                      s.Color
 	Avatars                                          [8]s.Color
+	Series                                           [6]s.Color
 	Scrim, DrawerScrim                               s.Color
 
 	ShadowResting, ShadowRaised, ShadowFloating []Shadow
@@ -75,6 +76,7 @@ func Light() Tokens {
 		AvatarBee:         surfaceMuted,
 		AvatarForeground:  s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.72),
+		Series:            [6]s.Color{orange, s.Oklch(0.47, 0.19, 111), s.Oklch(0.76, 0.18, 238), s.Oklch(0.72, 0.21, 346), s.Oklch(0.52, 0, 0), s.Oklch(0.64, 0, 0)},
 		Scrim:             scrim(0.46),
 		DrawerScrim:       scrim(0.38),
 		ShadowResting: []Shadow{
@@ -125,6 +127,7 @@ func Dark() Tokens {
 		AvatarBee:         surfaceMuted,
 		AvatarForeground:  s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.58),
+		Series:            [6]s.Color{s.Hex("#ffad5e"), s.Oklch(0.62, 0.21, 129), s.Oklch(0.665, 0.21, 238), s.Oklch(0.665, 0.18, 333), s.Oklch(0.63, 0, 0), s.Oklch(0.53, 0, 0)},
 		Scrim:             scrim(0.46),
 		DrawerScrim:       scrim(0.38),
 		ShadowResting: []Shadow{
@@ -142,4 +145,12 @@ func Dark() Tokens {
 			{0, 2, 6, 0, black(0.2)},
 		},
 	}
+}
+
+func Swatch(hex string) s.Color {
+	c, err := s.ParseHex(hex)
+	if err != nil {
+		return Black.Alpha(0)
+	}
+	return c
 }

@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/theopenbee/openbee/desktop/internal/api"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 const previewMaxCodePoints = 120
@@ -39,7 +40,7 @@ func stripMediaMarkers(content string) string {
 }
 
 func PreviewText(content string) string {
-	text := strings.Join(strings.FieldsFunc(stripMediaMarkers(content), unicode.IsSpace), " ")
+	text := strings.Join(strings.FieldsFunc(uiblock.Preview(stripMediaMarkers(content), BlockLabels()), unicode.IsSpace), " ")
 	runes := []rune(text)
 	if len(runes) > previewMaxCodePoints {
 		runes = runes[:previewMaxCodePoints]

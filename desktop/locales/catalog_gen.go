@@ -1210,6 +1210,18 @@ func (msgs Messages) ArcDialogClose() string {
 	return Catalog.Format(msgs.locale, "arcDialogClose", nil)
 }
 
+// ArcDonutChartOfTotal says "of {total}"
+// in the language the app shows.
+func ArcDonutChartOfTotal(total string) string {
+	return Catalog.Say("arcDonutChartOfTotal", map[string]any{"total": total})
+}
+
+// ArcDonutChartOfTotal says "of {total}"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartOfTotal(total string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartOfTotal", map[string]any{"total": total})
+}
+
 // ArcDrawerClose says "Close drawer"
 // in the language the app shows.
 func ArcDrawerClose() string {
@@ -7798,6 +7810,18 @@ func (msgs Messages) UiBlockAlreadySubmitted() string {
 	return Catalog.Format(msgs.locale, "uiBlockAlreadySubmitted", nil)
 }
 
+// UiBlockAverage says "Average"
+// in the language the app shows.
+func UiBlockAverage() string {
+	return Catalog.Say("uiBlockAverage", nil)
+}
+
+// UiBlockAverage says "Average"
+// in the language of msgs.
+func (msgs Messages) UiBlockAverage() string {
+	return Catalog.Format(msgs.locale, "uiBlockAverage", nil)
+}
+
 // UiBlockBack says "Back"
 // in the language the app shows.
 func UiBlockBack() string {
@@ -7820,6 +7844,18 @@ func UiBlockCards() string {
 // in the language of msgs.
 func (msgs Messages) UiBlockCards() string {
 	return Catalog.Format(msgs.locale, "uiBlockCards", nil)
+}
+
+// UiBlockCategory says "Category"
+// in the language the app shows.
+func UiBlockCategory() string {
+	return Catalog.Say("uiBlockCategory", nil)
+}
+
+// UiBlockCategory says "Category"
+// in the language of msgs.
+func (msgs Messages) UiBlockCategory() string {
+	return Catalog.Format(msgs.locale, "uiBlockCategory", nil)
 }
 
 // UiBlockChart says "Chart"
@@ -7942,6 +7978,18 @@ func (msgs Messages) UiBlockOpenLink() string {
 	return Catalog.Format(msgs.locale, "uiBlockOpenLink", nil)
 }
 
+// UiBlockOther says "Other"
+// in the language the app shows.
+func UiBlockOther() string {
+	return Catalog.Say("uiBlockOther", nil)
+}
+
+// UiBlockOther says "Other"
+// in the language of msgs.
+func (msgs Messages) UiBlockOther() string {
+	return Catalog.Format(msgs.locale, "uiBlockOther", nil)
+}
+
 // UiBlockProgress says "{done} of {total} done"
 // in the language the app shows.
 func UiBlockProgress(done string, total string) string {
@@ -8060,6 +8108,18 @@ func UiBlockTotal() string {
 // in the language of msgs.
 func (msgs Messages) UiBlockTotal() string {
 	return Catalog.Format(msgs.locale, "uiBlockTotal", nil)
+}
+
+// UiBlockValue says "Value"
+// in the language the app shows.
+func UiBlockValue() string {
+	return Catalog.Say("uiBlockValue", nil)
+}
+
+// UiBlockValue says "Value"
+// in the language of msgs.
+func (msgs Messages) UiBlockValue() string {
+	return Catalog.Format(msgs.locale, "uiBlockValue", nil)
 }
 
 // UiBlockYes says "Yes"

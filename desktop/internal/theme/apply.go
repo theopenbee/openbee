@@ -101,5 +101,8 @@ func adapt(l, d Tokens) Tokens {
 	for i := range out.Avatars {
 		out.Avatars[i] = pair(l.Avatars[i], d.Avatars[i])
 	}
+	for i := range out.Series {
+		out.Series[i] = pair(l.Series[i], d.Series[i])
+	}
 	return out
 }

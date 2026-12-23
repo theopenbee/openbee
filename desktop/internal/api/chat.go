@@ -106,6 +106,29 @@ func (c *Client) ChooseButton(ctx context.Context, cid, mid string, index int) (
 	return out, err
 }
 
+func blockPath(cid, mid, bid, action string) string {
+	return conversationPath(cid) + "/messages/" + escapeSegment(mid) + "/blocks/" + escapeSegment(bid) + "/" + action
+}
+
+func (c *Client) CheckItem(ctx context.Context, cid, mid, bid string, item int, checked bool) (ChatMessage, error) {
+	body := struct {
+		Item    int  `json:"item"`
+		Checked bool `json:"checked"`
+	}{Item: item, Checked: checked}
+	var out ChatMessage
+	err := c.Do(ctx, http.MethodPost, blockPath(cid, mid, bid, "check"), body, &out)
+	return out, err
+}
+
+func (c *Client) SubmitForm(ctx context.Context, cid, mid, bid string, values map[string]string) (ChatMessage, error) {
+	body := struct {
+		Values map[string]string `json:"values"`
+	}{Values: values}
+	var out ChatMessage
+	err := c.Do(ctx, http.MethodPost, blockPath(cid, mid, bid, "submit"), body, &out)
+	return out, err
+}
+
 func (c *Client) MarkRead(ctx context.Context, cid string, ts int64) error {
 	body := struct {
 		TS int64 `json:"ts,omitempty"`

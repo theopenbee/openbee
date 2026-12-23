@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 type LocalizedText map[string]string
@@ -159,16 +161,17 @@ type ChatButton struct {
 }
 
 type ChatMessage struct {
-	ID          string       `json:"id"`
-	Sender      ChatSender   `json:"sender"`
-	Kind        string       `json:"kind"`
-	Content     string       `json:"content"`
-	MediaPaths  []string     `json:"media_paths,omitempty"`
-	TS          int64        `json:"ts"`
-	Handoff     *HandoffInfo `json:"handoff,omitempty"`
-	ExecutionID string       `json:"execution_id,omitempty"`
-	Buttons     []ChatButton `json:"buttons,omitempty"`
-	Choice      *int         `json:"choice,omitempty"`
+	ID          string                   `json:"id"`
+	Sender      ChatSender               `json:"sender"`
+	Kind        string                   `json:"kind"`
+	Content     string                   `json:"content"`
+	MediaPaths  []string                 `json:"media_paths,omitempty"`
+	TS          int64                    `json:"ts"`
+	Handoff     *HandoffInfo             `json:"handoff,omitempty"`
+	ExecutionID string                   `json:"execution_id,omitempty"`
+	Buttons     []ChatButton             `json:"buttons,omitempty"`
+	Choice      *int                     `json:"choice,omitempty"`
+	UIState     map[string]uiblock.State `json:"ui_state,omitempty"`
 }
 
 type ConversationActivity struct {

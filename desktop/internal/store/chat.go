@@ -29,11 +29,22 @@ type Chat struct {
 	Stopping     bool
 	Clearing     bool
 
-	s         *Store
-	seq       uint64
-	stale     bool
-	busySince int64
-	choosing  map[string]int
+	s          *Store
+	seq        uint64
+	stale      bool
+	busySince  int64
+	choosing   map[string]int
+	checking   map[ItemKey]bool
+	submitting map[BlockKey]bool
+}
+
+type BlockKey struct {
+	Message, Block string
+}
+
+type ItemKey struct {
+	BlockKey
+	Item int
 }
 
 func (s *Store) Chat(cid string) *Chat {
@@ -222,6 +233,87 @@ func (ch *Chat) Choose(id string, index int, done func(error)) {
 	}, canceledBy(done))
 }
 
+func (ch *Chat) Checking(key ItemKey) (bool, bool) {
+	checked, ok := ch.checking[key]
+	return checked, ok
+}
+
+func (ch *Chat) CheckItem(key ItemKey, checked bool, done func(error)) {
+	done = orNop(done)
+	ch.s.touch()
+	if ch.checking == nil {
+		ch.checking = map[ItemKey]bool{}
+	}
+	ch.checking[key] = checked
+	cid := ch.ID
+	ch.s.async(func(ctx context.Context, c *api.Client) func() {
+		updated, err := c.CheckItem(ctx, cid, key.Message, key.Block, key.Item, checked)
+		return func() {
+			if pending, ok := ch.checking[key]; ok && pending == checked {
+				delete(ch.checking, key)
+			}
+			ch.s.touch()
+			if err != nil {
+				done(err)
+				return
+			}
+			ch.update(updated)
+			done(nil)
+		}
+	}, func() {
+		delete(ch.checking, key)
+		ch.s.touch()
+		done(context.Canceled)
+	})
+}
+
+func (ch *Chat) Submitting(key BlockKey) bool {
+	return ch.submitting[key]
+}
+
+func (ch *Chat) SubmitForm(key BlockKey, values map[string]string, done func(error)) {
+	done = orNop(done)
+	if ch.submitting[key] {
+		return
+	}
+	ch.s.touch()
+	if ch.submitting == nil {
+		ch.submitting = map[BlockKey]bool{}
+	}
+	ch.submitting[key] = true
+	bee := ch.isBee() && !ch.BeeBusy
+	if bee {
+		ch.BeeBusy = true
+		ch.busySince = math.MaxInt64
+	}
+	cid := ch.ID
+	ch.s.async(func(ctx context.Context, c *api.Client) func() {
+		updated, err := c.SubmitForm(ctx, cid, key.Message, key.Block, values)
+		return func() {
+			delete(ch.submitting, key)
+			ch.s.touch()
+			if err != nil {
+				if bee {
+					ch.BeeBusy = false
+				}
+				if api.IsStatus(err, http.StatusConflict) {
+					ch.Refresh()
+				}
+				done(err)
+				return
+			}
+			ch.update(updated)
+			if bee {
+				ch.busySince = updated.TS + 1
+			}
+			done(nil)
+		}
+	}, func() {
+		delete(ch.submitting, key)
+		done(context.Canceled)
+	})
+}
+
 func (ch *Chat) MarkRead(ts int64) {
 	s := ch.s
 	if s.reading() != ch.ID || !s.foreground {
@@ -321,4 +413,6 @@ func (ch *Chat) reset() {
 	ch.Stopping = false
 	ch.Clearing = false
 	ch.choosing = nil
+	ch.checking = nil
+	ch.submitting = nil
 }

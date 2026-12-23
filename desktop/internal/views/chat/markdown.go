@@ -144,28 +144,6 @@ func (v *View) Prose(text string) {
 	})
 }
 
-func (v *View) renderBody(content string, collapsed bool) {
-	md := hardBreaks(content)
-	text := md
-	if collapsed {
-		text, _ = collapsedPrefix(md)
-	}
-	ui.Column().Style(style.MinWidth(0)).Children(func() {
-		ui.DynamicOn(v.md.Get, func(set *markdownSet) {
-			o := set.full
-			if collapsed {
-				o = set.collapsed
-			}
-			markdown.View(text, o)
-		})
-	})
-}
-
-func bodyCut(content string) bool {
-	_, cut := collapsedPrefix(hardBreaks(content))
-	return cut
-}
-
 func hardBreaks(src string) string {
 	if !strings.Contains(src, "\n") {
 		return src

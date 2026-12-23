@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/theopenbee/openbee/desktop/internal/api"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 const GroupGap = 5 * time.Minute
@@ -49,7 +50,7 @@ func ChatStatus(a api.ConversationActivity, worker *api.Worker) (StatusKind, int
 
 func HandoffPreview(content string) string {
 	lines := make([]string, 0, handoffPreviewLines)
-	for _, line := range strings.Split(content, "\n") {
+	for _, line := range strings.Split(uiblock.Preview(content, BlockLabels()), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

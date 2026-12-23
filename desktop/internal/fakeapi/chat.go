@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/theopenbee/openbee/desktop/internal/api"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 const (
@@ -45,6 +47,8 @@ func (s *Server) chatRoutes() {
 	s.route("GET /api/local/conversations/{cid}/messages", authUser, s.listMessages)
 	s.route("POST /api/local/conversations/{cid}/messages", authUser, s.sendMessage)
 	s.route("POST /api/local/conversations/{cid}/messages/{mid}/choice", authUser, s.chooseButton)
+	s.route("POST /api/local/conversations/{cid}/messages/{mid}/blocks/{bid}/check", authUser, s.checkItem)
+	s.route("POST /api/local/conversations/{cid}/messages/{mid}/blocks/{bid}/submit", authUser, s.submitForm)
 	s.route("POST /api/local/conversations/{cid}/read", authUser, s.markRead)
 	s.route("POST /api/local/conversations/{cid}/clear", authUser, s.clearConversation)
 	s.route("POST /api/local/conversations/{cid}/stop", authUser, s.stopConversation)
@@ -229,6 +233,100 @@ func (s *Server) chooseButton(q *request) reply {
 		Sender:  api.ChatSender{Type: senderUser},
 		Kind:    kindMessage,
 		Content: updated.Buttons[index].Label,
+		TS:      s.now(),
+	})
+	return ok(updated)
+}
+
+func (s *Server) blockMessage(q *request, kind string) (int, uiblock.Block, reply, bool) {
+	cid := q.param("cid")
+	if !s.conversationExists(cid) {
+		return 0, uiblock.Block{}, conversationNotFound(), false
+	}
+	msgs := s.st.Messages[cid]
+	i := slices.IndexFunc(msgs, func(m api.ChatMessage) bool { return m.ID == q.param("mid") })
+	if i < 0 {
+		return 0, uiblock.Block{}, errReply(http.StatusNotFound, "message not found"), false
+	}
+	b, found := uiblock.Find(msgs[i].Content, q.param("bid"))
+	if !found || b.Type != kind {
+		return 0, uiblock.Block{}, errReply(http.StatusNotFound, "block not found"), false
+	}
+	return i, b, reply{}, true
+}
+
+func (s *Server) checkItem(q *request) reply {
+	var req struct {
+		Item    *int `json:"item"`
+		Checked bool `json:"checked"`
+	}
+	if bad, good := q.decode(&req); !good {
+		return bad
+	}
+	if req.Item == nil {
+		return errReply(http.StatusBadRequest, "item is required")
+	}
+	i, b, bad, good := s.blockMessage(q, uiblock.TypeChecklist)
+	if !good {
+		return bad
+	}
+	if *req.Item < 0 || *req.Item >= len(b.Items) {
+		return errReply(http.StatusBadRequest, "invalid item index")
+	}
+	cid, bid := q.param("cid"), q.param("bid")
+	m := &s.st.Messages[cid][i]
+	state := maps.Clone(m.UIState)
+	if state == nil {
+		state = map[string]uiblock.State{}
+	}
+	checked := slices.Clone(state[bid].Checked)
+	if len(checked) != len(b.Items) {
+		checked = make([]bool, len(b.Items))
+		for j, it := range b.Items {
+			checked[j] = it.Checked
+		}
+	}
+	checked[*req.Item] = req.Checked
+	state[bid] = uiblock.State{Checked: checked}
+	m.UIState = state
+	updated := *m
+	s.emitLocked(api.ChatEvent{Type: "message_update", ConversationID: cid, Message: &updated})
+	return ok(updated)
+}
+
+func (s *Server) submitForm(q *request) reply {
+	var req struct {
+		Values map[string]string `json:"values"`
+	}
+	if bad, good := q.decode(&req); !good {
+		return bad
+	}
+	i, b, bad, good := s.blockMessage(q, uiblock.TypeForm)
+	if !good {
+		return bad
+	}
+	cid, bid := q.param("cid"), q.param("bid")
+	m := &s.st.Messages[cid][i]
+	if len(m.UIState[bid].Values) > 0 {
+		return errReply(http.StatusConflict, "form already submitted")
+	}
+	values, err := uiblock.Values(b, req.Values)
+	if err != nil {
+		return errReply(http.StatusBadRequest, err.Error())
+	}
+	state := maps.Clone(m.UIState)
+	if state == nil {
+		state = map[string]uiblock.State{}
+	}
+	state[bid] = uiblock.State{Values: values}
+	m.UIState = state
+	updated := *m
+	s.emitLocked(api.ChatEvent{Type: "message_update", ConversationID: cid, Message: &updated})
+	s.appendMessage(cid, api.ChatMessage{
+		ID:      s.nextID("msg"),
+		Sender:  api.ChatSender{Type: senderUser},
+		Kind:    kindMessage,
+		Content: uiblock.Reply(b, values, uiblock.Labels{Yes: "Yes", No: "No"}),
 		TS:      s.now(),
 	})
 	return ok(updated)

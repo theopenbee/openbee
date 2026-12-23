@@ -196,3 +196,15 @@ var (
 func (v *View) SetVideoOpener(open func(path string) (*ui.VideoPlayer, error)) {
 	v.openVideo = open
 }
+
+func CollapsedParts(content string) ([]string, bool) {
+	parts, cut := collapseParts(bodyParts(content, true))
+	out := make([]string, len(parts))
+	for i, p := range parts {
+		out[i] = p.text
+		if p.block != nil {
+			out[i] = "<" + p.block.Type + ">"
+		}
+	}
+	return out, cut
+}

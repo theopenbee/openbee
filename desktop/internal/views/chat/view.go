@@ -94,6 +94,8 @@ type convState struct {
 	scroll    *ui.ScrollState
 	list      *ui.ListElement[logItem, string]
 	composer  *composerState
+	steps     map[store.BlockKey]*ui.Signal[int]
+	forms     map[store.BlockKey]*formDraft
 }
 
 func newConvState() *convState {
@@ -112,6 +114,8 @@ func (cs *convState) clear() {
 	cs.refetched = false
 	cs.moreSpace.Set(false)
 	cs.composer.clear()
+	cs.steps = nil
+	cs.forms = nil
 }
 
 func (cs *convState) scrollToEnd() {
