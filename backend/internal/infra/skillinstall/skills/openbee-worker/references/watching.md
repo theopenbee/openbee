@@ -51,7 +51,7 @@ Speak only when an item is all of:
 Otherwise stay silent. When you speak:
 - One message with at most 3 items, one line each: the chat name, what happened, why it matters
 - At most 3 messages a day (`sent.count`)
-- Write in the user's language and add `options` for feedback, such as `["Useful", "Not useful"]` in that language
+- Write in the user's language, which is the language of your task instruction, and add `options` for feedback in that language, such as `["Useful", "Not useful"]` or `["有用", "没用"]`
 - Add each item to `told`
 
 ## Feedback
