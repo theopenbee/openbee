@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatEngineLabel, formatEngineModelLabel, formatListTime } from "../format"
+import { formatBytes, formatEngineLabel, formatEngineModelLabel, formatListTime } from "../format"
 
 const at = (year: number, month: number, day: number, hour = 12, minute = 0) =>
   new Date(year, month - 1, day, hour, minute).getTime()
@@ -63,5 +63,16 @@ describe("formatEngineModelLabel", () => {
   it("shows only the engine name without a model", () => {
     expect(formatEngineModelLabel("opencode", "", engines)).toBe("OpenCode")
     expect(formatEngineModelLabel("codex", "", engines)).toBe("codex")
+  })
+})
+
+describe("formatBytes", () => {
+  it("picks a binary unit with one decimal below 100", () => {
+    expect(formatBytes(0, "en")).toBe("0 B")
+    expect(formatBytes(512, "en")).toBe("512 B")
+    expect(formatBytes(1536, "en")).toBe("1.5 KB")
+    expect(formatBytes(215 * 1024 * 1024, "en")).toBe("215 MB")
+    expect(formatBytes(12.4 * 1024 ** 3, "en")).toBe("12.4 GB")
+    expect(formatBytes(3 * 1024 ** 5, "en")).toBe("3,072 TB")
   })
 })

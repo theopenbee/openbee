@@ -28,6 +28,8 @@ type State struct {
 	Envs              []api.EnvConfig
 	SystemConfigs     map[string]string
 	OnboardingSkipped bool
+	StorageFiles      []StorageFile
+	StorageCleanup    api.StorageCleanup
 
 	Plugins    []api.PluginDetail
 	Catalog    api.PluginCatalog
@@ -62,6 +64,7 @@ func seedState() State {
 		Catalog:           api.PluginCatalog{SchemaVersion: 1},
 		Version:           api.ServerVersion{Version: "1.0.6"},
 		OnboardingSkipped: true,
+		StorageCleanup:    api.StorageCleanup{RetentionDays: 90},
 	}
 	st.normalize()
 	return st
@@ -135,6 +138,7 @@ func cloneState(st State) State {
 	}
 	out.Media = maps.Clone(st.Media)
 	out.RandomNames = slices.Clone(st.RandomNames)
+	out.StorageFiles = slices.Clone(st.StorageFiles)
 	return out
 }
 

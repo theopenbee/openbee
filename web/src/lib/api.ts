@@ -1,4 +1,4 @@
-import type { Worker, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModel, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack } from "./types"
+import type { Worker, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModel, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack, StorageUsage, StorageCleanup, StorageCleanupResult } from "./types"
 import i18n from "i18next"
 import { config } from "./config"
 import { getAccessToken, getRefreshToken, refreshAccessToken, clearTokens } from "./auth"
@@ -199,6 +199,17 @@ export const api = {
       fetchAPI<{ ok: boolean }>(`/system-configs/${key}`, {
         method: "PUT",
         body: JSON.stringify({ value }),
+      }),
+  },
+  storage: {
+    usage: () => fetchAPI<StorageUsage>("/storage/usage"),
+    cleanup: () => fetchAPI<StorageCleanup>("/storage/cleanup"),
+    setCleanup: (settings: StorageCleanup) =>
+      fetchAPI<StorageCleanup>("/storage/cleanup", { method: "PUT", body: JSON.stringify(settings) }),
+    runCleanup: (retentionDays: number) =>
+      fetchAPI<StorageCleanupResult>("/storage/cleanup/run", {
+        method: "POST",
+        body: JSON.stringify({ retention_days: retentionDays }),
       }),
   },
   onboarding: {

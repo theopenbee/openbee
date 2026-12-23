@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import {
   ArrowLeftIcon,
   ChevronLeftIcon,
+  HardDriveIcon,
   InfoIcon,
   KeyRoundIcon,
   PuzzleIcon,
@@ -19,6 +20,9 @@ const EnvSettings = lazy(() => import("@/components/settings/env-settings").then
 const SystemSettings = lazy(() =>
   import("@/components/settings/system-settings").then((m) => ({ default: m.SystemSettings })),
 )
+const StorageSettings = lazy(() =>
+  import("@/components/settings/storage-settings").then((m) => ({ default: m.StorageSettings })),
+)
 const PluginsSettings = lazy(() =>
   import("@/components/settings/plugins-settings").then((m) => ({ default: m.PluginsSettings })),
 )
@@ -32,6 +36,7 @@ const PluginDetailSettings = lazy(() =>
 const SECTIONS: { id: SettingsSection; titleKey: string; navKey?: string; icon: LucideIcon }[] = [
   { id: "env", titleKey: "envConfig.title", navKey: "envConfig.navTitle", icon: KeyRoundIcon },
   { id: "system", titleKey: "systemSettings.title", icon: SlidersHorizontalIcon },
+  { id: "storage", titleKey: "storageSettings.title", icon: HardDriveIcon },
   { id: "plugins", titleKey: "plugins.title", icon: PuzzleIcon },
   { id: "about", titleKey: "about.title", icon: InfoIcon },
 ]
@@ -138,6 +143,8 @@ function SectionBody({ target }: { target: SettingsTarget }) {
   switch (target.section) {
     case "system":
       return <SystemSettings />
+    case "storage":
+      return <StorageSettings />
     case "about":
       return <AboutSettings />
     case "plugins":

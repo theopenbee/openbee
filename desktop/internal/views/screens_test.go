@@ -798,11 +798,37 @@ var settingsScreens = []screen{
 		want: locales.SystemSettingsSaveError},
 	{name: "settings-system-loading", seed: settingsSeed, signedIn: true, prepare: systemLoading, shots: wideOnly,
 		want: locales.SystemSettingsTitle},
+	{name: "settings-storage", seed: storageSeed, signedIn: true, prepare: openSettings("storage"), want: locales.StorageSettingsUsageTitle},
+	{name: "settings-storage-confirm", seed: storageSeed, signedIn: true, prepare: storageConfirm, shots: wideOnly,
+		want: locales.StorageSettingsRunConfirm},
 	{name: "settings-about", seed: remoteServer, signedIn: true, prepare: openSettings("about"),
 		opts: []func(o *store.Options){testkit.WithUpdater(&testkit.Updater{Automatic: true, Last: time.Now().Add(-2 * time.Hour)}, "1.0.6")},
 		want: locales.AboutAutoInstall},
 	{name: "settings-about-manual", seed: bundledServer, signedIn: true, prepare: openSettings("about"), shots: wideOnly,
 		opts: []func(o *store.Options){testkit.WithUpdater(nil, "1.0.6")}, want: locales.AboutDownloadLatest},
+}
+
+func storageSeed(st *fakeapi.State) {
+	settingsSeed(st)
+	st.StorageFiles = []fakeapi.StorageFile{
+		{Key: "execution_logs", Bytes: 9 << 30, AgeDays: 200},
+		{Key: "execution_logs", Bytes: 3 << 30, AgeDays: 20},
+		{Key: "workers", Bytes: 3686 << 20, AgeDays: 30},
+		{Key: "chat_uploads", Bytes: 1126 << 20, AgeDays: 100},
+		{Key: "channel_media", Bytes: 887 << 20, AgeDays: 100},
+		{Key: "database", Bytes: 215 << 20, AgeDays: 1},
+		{Key: "plugins", Bytes: 44 << 20, AgeDays: 60},
+		{Key: "other", Bytes: 185 << 20, AgeDays: 60},
+	}
+}
+
+func storageConfirm(t *testing.T, h *testkit.Harness) {
+	openSettings("storage")(t, h)
+	scrollSettings(h, settingsScrollDy)
+	if err := h.T.Click(locales.StorageSettingsRunAction()); err != nil {
+		t.Fatal(err)
+	}
+	h.Settle()
 }
 
 func remoteServer(st *fakeapi.State) {

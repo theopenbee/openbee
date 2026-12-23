@@ -21,6 +21,7 @@ type ServerParams struct {
 	Auth              *auth.AuthHandler
 	Envs              *api.EnvHandler
 	SystemConfigs     *api.SystemConfigHandler
+	Storage           *api.StorageHandler
 	Setup             *api.SetupHandler
 	Onboarding        *api.OnboardingHandler
 	Plugins           *api.PluginHandler

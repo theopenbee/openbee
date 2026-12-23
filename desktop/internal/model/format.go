@@ -1,6 +1,7 @@
 package model
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -114,4 +115,20 @@ func GroupedCount(n int64) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+var byteUnits = []string{"B", "KB", "MB", "GB", "TB"}
+
+func FormatBytes(n int64) string {
+	value := float64(max(n, 0))
+	unit := 0
+	for value >= 1024 && unit < len(byteUnits)-1 {
+		value /= 1024
+		unit++
+	}
+	if unit == 0 || value >= 100 {
+		return GroupedCount(int64(math.Round(value))) + " " + byteUnits[unit]
+	}
+	text := strconv.FormatFloat(math.Round(value*10)/10, 'f', -1, 64)
+	return text + " " + byteUnits[unit]
 }

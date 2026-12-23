@@ -406,6 +406,79 @@
       "description": "引擎启动时附加的命令行参数，留空表示不附加。"
     }
   },
+  "storageSettings": {
+    "title": "存储",
+    "usage": {
+      "title": "空间占用",
+      "description": "OpenBee 在 {{home}} 下保存的数据。",
+      "loading": "正在统计空间占用…",
+      "refresh": "刷新",
+      "chartLabel": "各类数据的空间占用",
+      "total": "总计",
+      "empty": "暂无数据",
+      "loadError": "统计空间占用失败",
+      "cleanable": "可清理"
+    },
+    "items": {
+      "execution_logs": {
+        "title": "执行日志",
+        "description": "Bee 和员工每次执行的过程日志。"
+      },
+      "chat_uploads": {
+        "title": "网页聊天上传",
+        "description": "在网页和桌面端聊天里发送的图片和文件。"
+      },
+      "channel_media": {
+        "title": "渠道媒体",
+        "description": "从各聊天渠道收到的图片、语音和文件。"
+      },
+      "database": {
+        "title": "数据库",
+        "description": "员工、任务、消息记录和设置。"
+      },
+      "workers": {
+        "title": "员工工作目录",
+        "description": "每个员工的工作目录，不会被自动清理。"
+      },
+      "plugins": {
+        "title": "插件",
+        "description": "已安装的渠道和引擎插件。"
+      },
+      "other": {
+        "title": "其他",
+        "description": "运行时、引擎状态等其他文件。"
+      }
+    },
+    "cleanup": {
+      "title": "数据清理",
+      "description": "删除超过保留时长的执行日志、渠道媒体和网页聊天上传，删除后无法恢复。",
+      "loadError": "读取清理设置失败",
+      "enabled": {
+        "title": "自动清理旧数据",
+        "description": "OpenBee 运行期间每小时检查一次。"
+      },
+      "retention": {
+        "title": "保留时长",
+        "description": "超过这个时长的文件会被删除。",
+        "label": "保留时长"
+      },
+      "days_other": "{{count}} 天",
+      "save": "保存",
+      "saved": "清理设置已保存",
+      "saveError": "保存清理设置失败"
+    },
+    "run": {
+      "title": "立即清理",
+      "description_other": "马上删除 {{count}} 天前的可清理文件。",
+      "action": "立即清理",
+      "confirmTitle_other": "删除 {{count}} 天前的数据？",
+      "confirmDescription_other": "将删除 {{count}} 天前的执行日志、渠道媒体和网页聊天上传，删除后无法恢复。",
+      "confirm": "删除",
+      "error": "清理失败",
+      "done_other": "已删除 {{count}} 个文件，释放 {{size}}",
+      "nothing_other": "没有 {{count}} 天前的可清理文件"
+    }
+  },
   "notFound": {
     "title": "页面不存在",
     "description": "地址可能有误，或页面已被移除。",
@@ -599,7 +672,8 @@
     "plugin_no_setup": "插件 {{id}} 没有登录步骤",
     "plugin_setup_not_found": "登录会话已结束，请重新开始",
     "plugin_setup_finished": "登录会话已经结束",
-    "execution_not_found": "该执行记录已不存在"
+    "execution_not_found": "该执行记录已不存在",
+    "invalid_retention_days": "保留天数需在 1 到 3650 之间"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -896,7 +970,8 @@
     "stepsError": {
       "transcript_unsupported": "当前引擎插件版本不支持查看过程，请在设置 → 插件中升级",
       "engine_unavailable": "引擎插件未安装或已停用，无法查看过程",
-      "transcript_failed": "读取执行过程失败，请稍后重试"
+      "transcript_failed": "读取执行过程失败，请稍后重试",
+      "log_missing": "这次执行的日志已不存在，可能已被清理"
     }
   },
   "uiBlock": {

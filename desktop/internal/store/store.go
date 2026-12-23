@@ -82,6 +82,8 @@ type Store struct {
 	ServerVersion   *Resource[api.ServerVersion]
 	Onboarding      *Resource[api.OnboardingStatus]
 	Avatars         *Resource[[]api.AvatarPack]
+	StorageUsage    *Resource[api.StorageUsage]
+	StorageCleanup  *Resource[api.StorageCleanup]
 	Online          bool
 	Offline         bool
 	Reconnecting    bool
@@ -178,6 +180,7 @@ func New(o Options) *Store {
 	s.Config.settled = s.configSettled
 	s.initData()
 	s.initOnboarding()
+	s.initStorage()
 	s.initExecutions()
 	s.resets = append(s.resets, s.resetLive)
 	s.chats = map[string]*Chat{}

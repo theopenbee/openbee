@@ -341,6 +341,18 @@ func TestDetailStepsMissingLog(t *testing.T) {
 	assert.Empty(t, f.engine.TranscriptCalls())
 }
 
+func TestDetailStepsLogMissingAfterFinish(t *testing.T) {
+	f := newFixture(t)
+	absent := filepath.Join(t.TempDir(), "absent.log")
+	f.addExecution(model.WorkerExecution{ID: "done", TaskID: "t1", Engine: "claude", Status: model.ExecStatusCompleted, LogPath: absent})
+	f.addExecution(model.WorkerExecution{ID: "broke", TaskID: "t1", Engine: "claude", Status: model.ExecStatusFailed, LogPath: absent})
+	f.addExecution(model.WorkerExecution{ID: "live", TaskID: "t1", Engine: "claude", Status: model.ExecStatusRunning, LogPath: absent})
+	assert.Equal(t, "log_missing", f.detail(t, "done").StepsError)
+	assert.Equal(t, "log_missing", f.detail(t, "broke").StepsError)
+	assert.Empty(t, f.detail(t, "live").StepsError)
+	assert.Empty(t, f.engine.TranscriptCalls())
+}
+
 func TestDetailStepsCache(t *testing.T) {
 	f := newFixture(t)
 	f.detail(t, "e1")

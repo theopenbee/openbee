@@ -37,6 +37,7 @@ const NOTICE_TONE: Record<string, AlertTone> = {
   transcript_unsupported: "info",
   engine_unavailable: "warning",
   transcript_failed: "warning",
+  log_missing: "info",
 }
 
 function useNow(active: boolean) {

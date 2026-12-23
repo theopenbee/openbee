@@ -70,6 +70,7 @@ var sections = []struct {
 }{
 	{settings.SectionEnv, "key-round", locales.EnvConfigNavTitle},
 	{settings.SectionSystem, "sliders-horizontal", locales.SystemSettingsTitle},
+	{settings.SectionStorage, "hard-drive", locales.StorageSettingsTitle},
 	{settings.SectionPlugins, "puzzle", locales.PluginsTitle},
 	{settings.SectionAbout, "info", locales.AboutTitle},
 }

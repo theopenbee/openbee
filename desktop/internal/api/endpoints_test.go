@@ -573,6 +573,42 @@ func TestEndpoints(t *testing.T) {
 			status: 204,
 		},
 		{
+			name:   "storage usage",
+			call:   func(c *Client) (any, error) { return c.StorageUsage(ctx) },
+			method: "GET", uri: "/api/storage/usage",
+			status:   200,
+			response: `{"home":"/h","total_bytes":30,"items":[{"key":"execution_logs","bytes":20,"cleanable":true},{"key":"other","bytes":10,"cleanable":false}]}`,
+			want: StorageUsage{Home: "/h", TotalBytes: 30, Items: []StorageItem{
+				{Key: "execution_logs", Bytes: 20, Cleanable: true},
+				{Key: "other", Bytes: 10},
+			}},
+		},
+		{
+			name:   "storage cleanup",
+			call:   func(c *Client) (any, error) { return c.StorageCleanup(ctx) },
+			method: "GET", uri: "/api/storage/cleanup",
+			status: 200, response: `{"enabled":false,"retention_days":90}`,
+			want: StorageCleanup{RetentionDays: 90},
+		},
+		{
+			name: "set storage cleanup",
+			call: func(c *Client) (any, error) {
+				return c.SetStorageCleanup(ctx, StorageCleanup{Enabled: true, RetentionDays: 30})
+			},
+			method: "PUT", uri: "/api/storage/cleanup",
+			body:   `{"enabled":true,"retention_days":30}`,
+			status: 200, response: `{"enabled":true,"retention_days":30}`,
+			want: StorageCleanup{Enabled: true, RetentionDays: 30},
+		},
+		{
+			name:   "run storage cleanup",
+			call:   func(c *Client) (any, error) { return c.RunStorageCleanup(ctx, 90) },
+			method: "POST", uri: "/api/storage/cleanup/run",
+			body:   `{"retention_days":90}`,
+			status: 200, response: `{"files":3,"bytes":1024}`,
+			want: StorageCleanupResult{Files: 3, Bytes: 1024},
+		},
+		{
 			name:   "plugins",
 			call:   func(c *Client) (any, error) { return c.Plugins(ctx) },
 			method: "GET", uri: "/api/plugins",

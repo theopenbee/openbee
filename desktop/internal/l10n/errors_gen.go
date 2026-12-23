@@ -16,6 +16,8 @@ func errorText(code string, params map[string]any) (string, bool) {
 		return locales.ErrorsEnvScopeIdRequired(param(params, "scope")), true
 	case "execution_not_found":
 		return locales.ErrorsExecutionNotFound(), true
+	case "invalid_retention_days":
+		return locales.ErrorsInvalidRetentionDays(), true
 	case "old_password_incorrect":
 		return locales.ErrorsOldPasswordIncorrect(), true
 	case "plugin_bot_name_conflict":

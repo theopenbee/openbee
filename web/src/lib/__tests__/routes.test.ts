@@ -252,6 +252,7 @@ describe("settingsTarget", () => {
     const targets = [
       { section: "env" },
       { section: "system" },
+      { section: "storage" },
       { section: "plugins" },
       { section: "plugins", tab: "installed" },
       { section: "plugins", plugin: "lark" },

@@ -24,6 +24,7 @@ const (
 	StepsErrorUnsupported = "transcript_unsupported"
 	StepsErrorUnavailable = "engine_unavailable"
 	StepsErrorFailed      = "transcript_failed"
+	StepsErrorLogMissing  = "log_missing"
 )
 
 var ErrNotFound = errors.New("execution not found")
@@ -186,6 +187,9 @@ func (s *Service) transcript(ctx context.Context, exec model.WorkerExecution) (a
 	}
 	info, err := os.Stat(exec.LogPath)
 	if errors.Is(err, fs.ErrNotExist) {
+		if finished(exec.Status) {
+			return empty, StepsErrorLogMissing
+		}
 		return empty, ""
 	}
 	if err != nil {
@@ -220,6 +224,10 @@ func (s *Service) transcript(ctx context.Context, exec model.WorkerExecution) (a
 	}
 	s.cache.put(key, transcript)
 	return cloneTranscript(transcript), ""
+}
+
+func finished(status model.ExecutionStatus) bool {
+	return status == model.ExecStatusCompleted || status == model.ExecStatusFailed
 }
 
 func cloneTranscript(t ai.Transcript) ai.Transcript {

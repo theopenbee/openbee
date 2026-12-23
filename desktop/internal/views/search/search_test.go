@@ -76,7 +76,7 @@ func TestEntriesAddPanelsForTheOpenWorker(t *testing.T) {
 
 func TestEntriesListSettingsAndPlugins(t *testing.T) {
 	entries := Entries(input())
-	want := []string{settings.SectionEnv, settings.SectionSystem, settings.SectionPlugins, settings.SectionAbout}
+	want := []string{settings.SectionEnv, settings.SectionSystem, settings.SectionStorage, settings.SectionPlugins, settings.SectionAbout}
 	if got := targets(entries, KindSettings); !slices.Equal(got, want) {
 		t.Fatalf("settings = %q, want %q", got, want)
 	}

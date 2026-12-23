@@ -409,6 +409,85 @@
       "description": "Extra command-line flags passed when an engine starts. Leave a field empty to pass none."
     }
   },
+  "storageSettings": {
+    "title": "Storage",
+    "usage": {
+      "title": "Space usage",
+      "description": "Data OpenBee keeps in {{home}}.",
+      "loading": "Measuring space usage…",
+      "refresh": "Refresh",
+      "chartLabel": "Space usage by category",
+      "total": "Total",
+      "empty": "No data yet",
+      "loadError": "Couldn't measure space usage",
+      "cleanable": "Cleanable"
+    },
+    "items": {
+      "execution_logs": {
+        "title": "Execution logs",
+        "description": "Process logs from every Bee and worker run."
+      },
+      "chat_uploads": {
+        "title": "Web chat uploads",
+        "description": "Images and files sent in web and desktop chats."
+      },
+      "channel_media": {
+        "title": "Channel media",
+        "description": "Images, voice and files received from chat channels."
+      },
+      "database": {
+        "title": "Database",
+        "description": "Workers, tasks, message history and settings."
+      },
+      "workers": {
+        "title": "Worker workspaces",
+        "description": "Each worker's work directory. Never cleaned up automatically."
+      },
+      "plugins": {
+        "title": "Plugins",
+        "description": "Installed channel and engine plugins."
+      },
+      "other": {
+        "title": "Other",
+        "description": "Runtimes, engine state and other files."
+      }
+    },
+    "cleanup": {
+      "title": "Cleanup",
+      "description": "Deletes execution logs, channel media and web chat uploads older than the retention period. Deleted files can't be recovered.",
+      "loadError": "Couldn't load cleanup settings",
+      "enabled": {
+        "title": "Clean up old data automatically",
+        "description": "Checks once an hour while OpenBee is running."
+      },
+      "retention": {
+        "title": "Keep data for",
+        "description": "Files older than this are deleted.",
+        "label": "Retention"
+      },
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "save": "Save",
+      "saved": "Cleanup settings saved",
+      "saveError": "Couldn't save cleanup settings"
+    },
+    "run": {
+      "title": "Clean up now",
+      "description_one": "Delete cleanable files older than {{count}} day right away.",
+      "description_other": "Delete cleanable files older than {{count}} days right away.",
+      "action": "Clean up now",
+      "confirmTitle_one": "Delete data older than {{count}} day?",
+      "confirmTitle_other": "Delete data older than {{count}} days?",
+      "confirmDescription_one": "Execution logs, channel media and web chat uploads older than {{count}} day will be deleted. This can't be undone.",
+      "confirmDescription_other": "Execution logs, channel media and web chat uploads older than {{count}} days will be deleted. This can't be undone.",
+      "confirm": "Delete",
+      "error": "Cleanup failed",
+      "done_one": "Deleted {{count}} file, freed {{size}}",
+      "done_other": "Deleted {{count}} files, freed {{size}}",
+      "nothing_one": "Nothing older than {{count}} day to delete",
+      "nothing_other": "Nothing older than {{count}} days to delete"
+    }
+  },
   "notFound": {
     "title": "Page not found",
     "description": "The address may be mistyped, or the page was moved.",
@@ -603,7 +682,8 @@
     "plugin_no_setup": "Plugin {{id}} has no login step",
     "plugin_setup_not_found": "The login session has ended, start again",
     "plugin_setup_finished": "The login session has already finished",
-    "execution_not_found": "This process is no longer available."
+    "execution_not_found": "This process is no longer available.",
+    "invalid_retention_days": "Retention must be between 1 and 3650 days."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -905,7 +985,8 @@
     "stepsError": {
       "transcript_unsupported": "This engine plugin can't show the process yet. Update it in Settings → Plugins.",
       "engine_unavailable": "The engine plugin isn't installed or is turned off, so the process can't be shown.",
-      "transcript_failed": "Couldn't read the process. Try again later."
+      "transcript_failed": "Couldn't read the process. Try again later.",
+      "log_missing": "This run's log is gone. It may have been cleaned up."
     }
   },
   "uiBlock": {

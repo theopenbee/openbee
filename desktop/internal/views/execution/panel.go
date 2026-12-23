@@ -42,6 +42,7 @@ const (
 	runJoin          = " · "
 	stepsUnsupported = "transcript_unsupported"
 	stepsUnavailable = "engine_unavailable"
+	stepsLogMissing  = "log_missing"
 )
 
 var livePing = ui.CubicBezier(0, 0, 0.2, 1)
@@ -430,6 +431,8 @@ func notice(tk theme.Tokens, k noticeKey) {
 			tone, title = kit.ToneInfo, locales.ExecutionStepsErrorTranscriptUnsupported()
 		case stepsUnavailable:
 			title = locales.ExecutionStepsErrorEngineUnavailable()
+		case stepsLogMissing:
+			tone, title = kit.ToneInfo, locales.ExecutionStepsErrorLogMissing()
 		}
 		kit.Alert(tk, kit.AlertOpts{Tone: tone, Title: title})
 	case !k.empty:

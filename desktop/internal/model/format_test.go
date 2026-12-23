@@ -168,3 +168,21 @@ func TestGroupedCount(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatBytes(t *testing.T) {
+	cases := map[int64]string{
+		-5:                                   "0 B",
+		0:                                    "0 B",
+		512:                                  "512 B",
+		1536:                                 "1.5 KB",
+		2 * 1024 * 1024:                      "2 MB",
+		215 * 1024 * 1024:                    "215 MB",
+		13314398618:                          "12.4 GB",
+		3 * 1024 * 1024 * 1024 * 1024 * 1024: "3,072 TB",
+	}
+	for n, want := range cases {
+		if got := FormatBytes(n); got != want {
+			t.Errorf("FormatBytes(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 const (
 	SectionEnv     = "env"
 	SectionSystem  = "system"
+	SectionStorage = "storage"
 	SectionPlugins = "plugins"
 	SectionAbout   = "about"
 )
@@ -44,6 +45,7 @@ type section struct {
 var sections = []section{
 	{SectionEnv, "key-round", locales.EnvConfigTitle, locales.EnvConfigNavTitle},
 	{SectionSystem, "sliders-horizontal", locales.SystemSettingsTitle, locales.SystemSettingsTitle},
+	{SectionStorage, "hard-drive", locales.StorageSettingsTitle, locales.StorageSettingsTitle},
 	{SectionPlugins, "puzzle", locales.PluginsTitle, locales.PluginsTitle},
 	{SectionAbout, "info", locales.AboutTitle, locales.AboutTitle},
 }
@@ -196,6 +198,8 @@ func (d *Page) content(tk theme.Tokens, at *ui.Memo[place]) {
 					switch p.section {
 					case SectionSystem:
 						d.system(tk)
+					case SectionStorage:
+						d.storage(tk)
 					case SectionPlugins:
 						d.plugins(tk, p.plugin)
 					case SectionAbout:

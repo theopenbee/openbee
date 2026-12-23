@@ -135,6 +135,7 @@ func TestStepsErrors(t *testing.T) {
 		"transcript_unsupported": locales.ExecutionStepsErrorTranscriptUnsupported(),
 		"engine_unavailable":     locales.ExecutionStepsErrorEngineUnavailable(),
 		"transcript_failed":      locales.ExecutionStepsErrorTranscriptFailed(),
+		"log_missing":            locales.ExecutionStepsErrorLogMissing(),
 		"something_new":          locales.ExecutionStepsErrorTranscriptFailed(),
 	} {
 		t.Run(code, func(t *testing.T) {

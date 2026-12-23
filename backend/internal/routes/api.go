@@ -53,6 +53,11 @@ func (s *Server) registerAPIRoutes(r *gin.RouterGroup) {
 	r.GET("/system-configs", s.SystemConfigs.Get)
 	r.PUT("/system-configs/:key", s.SystemConfigs.Set)
 
+	r.GET("/storage/usage", s.Storage.Usage)
+	r.GET("/storage/cleanup", s.Storage.GetCleanup)
+	r.PUT("/storage/cleanup", s.Storage.SetCleanup)
+	r.POST("/storage/cleanup/run", s.Storage.RunCleanup)
+
 	r.GET("/onboarding", s.Onboarding.Get)
 	r.POST("/onboarding/skip", s.Onboarding.Skip)
 }

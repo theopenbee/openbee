@@ -61,6 +61,8 @@ Open <http://localhost:19876> and create the admin account. Then install an engi
 
 On first start OpenBee writes `~/.openbee/config.yaml` with defaults and random secrets, and keeps its database at `~/.openbee/data/openbee.db`. Edit the file and run `openbee restart` to change the port or other settings. To use another file, pass `-c /path/to/config.yaml`.
 
+Data keeps growing with use, mostly execution logs. **Settings → Storage** shows what takes the space and deletes execution logs, channel media and web chat uploads older than the retention period, either right away or automatically (off by default, 90 days once on). Deleted files can't be recovered, and worker work directories are never touched.
+
 ## Everyday commands
 
 | Command | What it does |

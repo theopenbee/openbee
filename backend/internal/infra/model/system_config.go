@@ -21,3 +21,7 @@ const SystemConfigKeyEngineModelsGlobal = "engine_models_global"
 const SystemConfigKeyEngineModelsBee = "engine_models_bee"
 
 const SystemConfigKeyOnboardingSkipped = "onboarding_skipped"
+
+const SystemConfigKeyDataCleanupEnabled = "data_cleanup_enabled"
+
+const SystemConfigKeyDataCleanupRetentionDays = "data_cleanup_retention_days"

@@ -70,6 +70,20 @@ export const STATUS_ROW_BORDER: Record<string, string> = {
   cancelled: "border-l-transparent",
 }
 
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const
+
+export function formatBytes(bytes: number, locale?: string): string {
+  let value = Math.max(0, bytes)
+  let unit = 0
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const digits = unit === 0 || value >= 100 ? 0 : 1
+  const text = new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)
+  return `${text} ${BYTE_UNITS[unit]}`
+}
+
 export function formatNumber(n: number): string {
   return n.toLocaleString()
 }

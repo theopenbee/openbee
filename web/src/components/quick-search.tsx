@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { useLocation, useMatch, useNavigate } from "react-router-dom"
 import {
   BotIcon,
+  HardDriveIcon,
   InfoIcon,
   KeyboardIcon,
   KeyRoundIcon,
@@ -45,6 +46,7 @@ const PANEL_ICONS: Record<PanelSection, LucideIcon> = {
 const SETTINGS_ICONS: Record<SettingsSection, LucideIcon> = {
   env: KeyRoundIcon,
   system: SlidersHorizontalIcon,
+  storage: HardDriveIcon,
   plugins: PuzzleIcon,
   about: InfoIcon,
 }

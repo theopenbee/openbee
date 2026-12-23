@@ -101,6 +101,7 @@ func (s *Server) routes() {
 	s.pluginRoutes()
 	s.avatarRoutes()
 	s.onboardingRoutes()
+	s.storageRoutes()
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {

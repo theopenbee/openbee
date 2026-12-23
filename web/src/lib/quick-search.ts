@@ -41,6 +41,7 @@ const PANEL_SECTIONS: PanelSection[] = ["constraints", "permissions", "env"]
 const SETTINGS: { section: SettingsSection; labelKey: string }[] = [
   { section: "env", labelKey: "envConfig.navTitle" },
   { section: "system", labelKey: "systemSettings.title" },
+  { section: "storage", labelKey: "storageSettings.title" },
   { section: "plugins", labelKey: "plugins.title" },
   { section: "about", labelKey: "about.title" },
 ]

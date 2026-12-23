@@ -64,7 +64,38 @@ export interface ToolStep {
 
 export type ExecutionStep = TextStep | ToolStep
 
-export type StepsError = "" | "transcript_unsupported" | "engine_unavailable" | "transcript_failed"
+export type StepsError = "" | "transcript_unsupported" | "engine_unavailable" | "transcript_failed" | "log_missing"
+
+export type StorageKey =
+  | "execution_logs"
+  | "chat_uploads"
+  | "channel_media"
+  | "database"
+  | "workers"
+  | "plugins"
+  | "other"
+
+export interface StorageItem {
+  key: StorageKey
+  bytes: number
+  cleanable: boolean
+}
+
+export interface StorageUsage {
+  home: string
+  total_bytes: number
+  items: StorageItem[]
+}
+
+export interface StorageCleanup {
+  enabled: boolean
+  retention_days: number
+}
+
+export interface StorageCleanupResult {
+  files: number
+  bytes: number
+}
 
 export interface ExecutionUsage {
   input_tokens: number

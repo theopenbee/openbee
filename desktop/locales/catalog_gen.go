@@ -4234,6 +4234,18 @@ func (msgs Messages) ErrorsExecutionNotFound() string {
 	return Catalog.Format(msgs.locale, "errorsExecutionNotFound", nil)
 }
 
+// ErrorsInvalidRetentionDays says "Retention must be between 1 and 3650 days."
+// in the language the app shows.
+func ErrorsInvalidRetentionDays() string {
+	return Catalog.Say("errorsInvalidRetentionDays", nil)
+}
+
+// ErrorsInvalidRetentionDays says "Retention must be between 1 and 3650 days."
+// in the language of msgs.
+func (msgs Messages) ErrorsInvalidRetentionDays() string {
+	return Catalog.Format(msgs.locale, "errorsInvalidRetentionDays", nil)
+}
+
 // ErrorsOldPasswordIncorrect says "The current password is incorrect."
 // in the language the app shows.
 func ErrorsOldPasswordIncorrect() string {
@@ -4676,6 +4688,18 @@ func ExecutionStepsErrorEngineUnavailable() string {
 // in the language of msgs.
 func (msgs Messages) ExecutionStepsErrorEngineUnavailable() string {
 	return Catalog.Format(msgs.locale, "executionStepsErrorEngineUnavailable", nil)
+}
+
+// ExecutionStepsErrorLogMissing says "This run's log is gone. It may have been cleaned up."
+// in the language the app shows.
+func ExecutionStepsErrorLogMissing() string {
+	return Catalog.Say("executionStepsErrorLogMissing", nil)
+}
+
+// ExecutionStepsErrorLogMissing says "This run's log is gone. It may have been cleaned up."
+// in the language of msgs.
+func (msgs Messages) ExecutionStepsErrorLogMissing() string {
+	return Catalog.Format(msgs.locale, "executionStepsErrorLogMissing", nil)
 }
 
 // ExecutionStepsErrorTranscriptFailed says "Couldn't read the process. Try again later."
@@ -7078,6 +7102,30 @@ func (msgs Messages) ScopesReadMessagesTitle() string {
 	return Catalog.Format(msgs.locale, "scopesReadMessagesTitle", nil)
 }
 
+// ScopesReadObservationsDescription says "Allows reading group messages that channels observed without the bot being addressed"
+// in the language the app shows.
+func ScopesReadObservationsDescription() string {
+	return Catalog.Say("scopesReadObservationsDescription", nil)
+}
+
+// ScopesReadObservationsDescription says "Allows reading group messages that channels observed without the bot being addressed"
+// in the language of msgs.
+func (msgs Messages) ScopesReadObservationsDescription() string {
+	return Catalog.Format(msgs.locale, "scopesReadObservationsDescription", nil)
+}
+
+// ScopesReadObservationsTitle says "Read Observed Messages"
+// in the language the app shows.
+func ScopesReadObservationsTitle() string {
+	return Catalog.Say("scopesReadObservationsTitle", nil)
+}
+
+// ScopesReadObservationsTitle says "Read Observed Messages"
+// in the language of msgs.
+func (msgs Messages) ScopesReadObservationsTitle() string {
+	return Catalog.Format(msgs.locale, "scopesReadObservationsTitle", nil)
+}
+
 // ScopesReadTasksDescription says "Allows listing and viewing task records"
 // in the language the app shows.
 func ScopesReadTasksDescription() string {
@@ -7604,6 +7652,546 @@ func StatusesWorking() string {
 // in the language of msgs.
 func (msgs Messages) StatusesWorking() string {
 	return Catalog.Format(msgs.locale, "statusesWorking", nil)
+}
+
+// StorageSettingsCleanupDays says "{count, plural, one {# day} other {# days}}"
+// in the language the app shows.
+func StorageSettingsCleanupDays(count int) string {
+	return Catalog.Say("storageSettingsCleanupDays", map[string]any{"count": count})
+}
+
+// StorageSettingsCleanupDays says "{count, plural, one {# day} other {# days}}"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupDays(count int) string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupDays", map[string]any{"count": count})
+}
+
+// StorageSettingsCleanupDescription says "Deletes execution logs, channel media and web chat uploads older than the retention period. Deleted files can't be re…"
+// in the language the app shows.
+func StorageSettingsCleanupDescription() string {
+	return Catalog.Say("storageSettingsCleanupDescription", nil)
+}
+
+// StorageSettingsCleanupDescription says "Deletes execution logs, channel media and web chat uploads older than the retention period. Deleted files can't be re…"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupDescription", nil)
+}
+
+// StorageSettingsCleanupEnabledDescription says "Checks once an hour while OpenBee is running."
+// in the language the app shows.
+func StorageSettingsCleanupEnabledDescription() string {
+	return Catalog.Say("storageSettingsCleanupEnabledDescription", nil)
+}
+
+// StorageSettingsCleanupEnabledDescription says "Checks once an hour while OpenBee is running."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupEnabledDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupEnabledDescription", nil)
+}
+
+// StorageSettingsCleanupEnabledTitle says "Clean up old data automatically"
+// in the language the app shows.
+func StorageSettingsCleanupEnabledTitle() string {
+	return Catalog.Say("storageSettingsCleanupEnabledTitle", nil)
+}
+
+// StorageSettingsCleanupEnabledTitle says "Clean up old data automatically"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupEnabledTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupEnabledTitle", nil)
+}
+
+// StorageSettingsCleanupLoadError says "Couldn't load cleanup settings"
+// in the language the app shows.
+func StorageSettingsCleanupLoadError() string {
+	return Catalog.Say("storageSettingsCleanupLoadError", nil)
+}
+
+// StorageSettingsCleanupLoadError says "Couldn't load cleanup settings"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupLoadError() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupLoadError", nil)
+}
+
+// StorageSettingsCleanupRetentionDescription says "Files older than this are deleted."
+// in the language the app shows.
+func StorageSettingsCleanupRetentionDescription() string {
+	return Catalog.Say("storageSettingsCleanupRetentionDescription", nil)
+}
+
+// StorageSettingsCleanupRetentionDescription says "Files older than this are deleted."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupRetentionDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupRetentionDescription", nil)
+}
+
+// StorageSettingsCleanupRetentionLabel says "Retention"
+// in the language the app shows.
+func StorageSettingsCleanupRetentionLabel() string {
+	return Catalog.Say("storageSettingsCleanupRetentionLabel", nil)
+}
+
+// StorageSettingsCleanupRetentionLabel says "Retention"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupRetentionLabel() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupRetentionLabel", nil)
+}
+
+// StorageSettingsCleanupRetentionTitle says "Keep data for"
+// in the language the app shows.
+func StorageSettingsCleanupRetentionTitle() string {
+	return Catalog.Say("storageSettingsCleanupRetentionTitle", nil)
+}
+
+// StorageSettingsCleanupRetentionTitle says "Keep data for"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupRetentionTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupRetentionTitle", nil)
+}
+
+// StorageSettingsCleanupSave says "Save"
+// in the language the app shows.
+func StorageSettingsCleanupSave() string {
+	return Catalog.Say("storageSettingsCleanupSave", nil)
+}
+
+// StorageSettingsCleanupSave says "Save"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupSave() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupSave", nil)
+}
+
+// StorageSettingsCleanupSaveError says "Couldn't save cleanup settings"
+// in the language the app shows.
+func StorageSettingsCleanupSaveError() string {
+	return Catalog.Say("storageSettingsCleanupSaveError", nil)
+}
+
+// StorageSettingsCleanupSaveError says "Couldn't save cleanup settings"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupSaveError() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupSaveError", nil)
+}
+
+// StorageSettingsCleanupSaved says "Cleanup settings saved"
+// in the language the app shows.
+func StorageSettingsCleanupSaved() string {
+	return Catalog.Say("storageSettingsCleanupSaved", nil)
+}
+
+// StorageSettingsCleanupSaved says "Cleanup settings saved"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupSaved() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupSaved", nil)
+}
+
+// StorageSettingsCleanupTitle says "Cleanup"
+// in the language the app shows.
+func StorageSettingsCleanupTitle() string {
+	return Catalog.Say("storageSettingsCleanupTitle", nil)
+}
+
+// StorageSettingsCleanupTitle says "Cleanup"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsCleanupTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsCleanupTitle", nil)
+}
+
+// StorageSettingsItemsChannelMediaDescription says "Images, voice and files received from chat channels."
+// in the language the app shows.
+func StorageSettingsItemsChannelMediaDescription() string {
+	return Catalog.Say("storageSettingsItemsChannelMediaDescription", nil)
+}
+
+// StorageSettingsItemsChannelMediaDescription says "Images, voice and files received from chat channels."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsChannelMediaDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsChannelMediaDescription", nil)
+}
+
+// StorageSettingsItemsChannelMediaTitle says "Channel media"
+// in the language the app shows.
+func StorageSettingsItemsChannelMediaTitle() string {
+	return Catalog.Say("storageSettingsItemsChannelMediaTitle", nil)
+}
+
+// StorageSettingsItemsChannelMediaTitle says "Channel media"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsChannelMediaTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsChannelMediaTitle", nil)
+}
+
+// StorageSettingsItemsChatUploadsDescription says "Images and files sent in web and desktop chats."
+// in the language the app shows.
+func StorageSettingsItemsChatUploadsDescription() string {
+	return Catalog.Say("storageSettingsItemsChatUploadsDescription", nil)
+}
+
+// StorageSettingsItemsChatUploadsDescription says "Images and files sent in web and desktop chats."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsChatUploadsDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsChatUploadsDescription", nil)
+}
+
+// StorageSettingsItemsChatUploadsTitle says "Web chat uploads"
+// in the language the app shows.
+func StorageSettingsItemsChatUploadsTitle() string {
+	return Catalog.Say("storageSettingsItemsChatUploadsTitle", nil)
+}
+
+// StorageSettingsItemsChatUploadsTitle says "Web chat uploads"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsChatUploadsTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsChatUploadsTitle", nil)
+}
+
+// StorageSettingsItemsDatabaseDescription says "Workers, tasks, message history and settings."
+// in the language the app shows.
+func StorageSettingsItemsDatabaseDescription() string {
+	return Catalog.Say("storageSettingsItemsDatabaseDescription", nil)
+}
+
+// StorageSettingsItemsDatabaseDescription says "Workers, tasks, message history and settings."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsDatabaseDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsDatabaseDescription", nil)
+}
+
+// StorageSettingsItemsDatabaseTitle says "Database"
+// in the language the app shows.
+func StorageSettingsItemsDatabaseTitle() string {
+	return Catalog.Say("storageSettingsItemsDatabaseTitle", nil)
+}
+
+// StorageSettingsItemsDatabaseTitle says "Database"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsDatabaseTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsDatabaseTitle", nil)
+}
+
+// StorageSettingsItemsExecutionLogsDescription says "Process logs from every Bee and worker run."
+// in the language the app shows.
+func StorageSettingsItemsExecutionLogsDescription() string {
+	return Catalog.Say("storageSettingsItemsExecutionLogsDescription", nil)
+}
+
+// StorageSettingsItemsExecutionLogsDescription says "Process logs from every Bee and worker run."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsExecutionLogsDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsExecutionLogsDescription", nil)
+}
+
+// StorageSettingsItemsExecutionLogsTitle says "Execution logs"
+// in the language the app shows.
+func StorageSettingsItemsExecutionLogsTitle() string {
+	return Catalog.Say("storageSettingsItemsExecutionLogsTitle", nil)
+}
+
+// StorageSettingsItemsExecutionLogsTitle says "Execution logs"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsExecutionLogsTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsExecutionLogsTitle", nil)
+}
+
+// StorageSettingsItemsOtherDescription says "Runtimes, engine state and other files."
+// in the language the app shows.
+func StorageSettingsItemsOtherDescription() string {
+	return Catalog.Say("storageSettingsItemsOtherDescription", nil)
+}
+
+// StorageSettingsItemsOtherDescription says "Runtimes, engine state and other files."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsOtherDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsOtherDescription", nil)
+}
+
+// StorageSettingsItemsOtherTitle says "Other"
+// in the language the app shows.
+func StorageSettingsItemsOtherTitle() string {
+	return Catalog.Say("storageSettingsItemsOtherTitle", nil)
+}
+
+// StorageSettingsItemsOtherTitle says "Other"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsOtherTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsOtherTitle", nil)
+}
+
+// StorageSettingsItemsPluginsDescription says "Installed channel and engine plugins."
+// in the language the app shows.
+func StorageSettingsItemsPluginsDescription() string {
+	return Catalog.Say("storageSettingsItemsPluginsDescription", nil)
+}
+
+// StorageSettingsItemsPluginsDescription says "Installed channel and engine plugins."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsPluginsDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsPluginsDescription", nil)
+}
+
+// StorageSettingsItemsPluginsTitle says "Plugins"
+// in the language the app shows.
+func StorageSettingsItemsPluginsTitle() string {
+	return Catalog.Say("storageSettingsItemsPluginsTitle", nil)
+}
+
+// StorageSettingsItemsPluginsTitle says "Plugins"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsPluginsTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsPluginsTitle", nil)
+}
+
+// StorageSettingsItemsWorkersDescription says "Each worker's work directory. Never cleaned up automatically."
+// in the language the app shows.
+func StorageSettingsItemsWorkersDescription() string {
+	return Catalog.Say("storageSettingsItemsWorkersDescription", nil)
+}
+
+// StorageSettingsItemsWorkersDescription says "Each worker's work directory. Never cleaned up automatically."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsWorkersDescription() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsWorkersDescription", nil)
+}
+
+// StorageSettingsItemsWorkersTitle says "Worker workspaces"
+// in the language the app shows.
+func StorageSettingsItemsWorkersTitle() string {
+	return Catalog.Say("storageSettingsItemsWorkersTitle", nil)
+}
+
+// StorageSettingsItemsWorkersTitle says "Worker workspaces"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsItemsWorkersTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsItemsWorkersTitle", nil)
+}
+
+// StorageSettingsRunAction says "Clean up now"
+// in the language the app shows.
+func StorageSettingsRunAction() string {
+	return Catalog.Say("storageSettingsRunAction", nil)
+}
+
+// StorageSettingsRunAction says "Clean up now"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunAction() string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunAction", nil)
+}
+
+// StorageSettingsRunConfirm says "Delete"
+// in the language the app shows.
+func StorageSettingsRunConfirm() string {
+	return Catalog.Say("storageSettingsRunConfirm", nil)
+}
+
+// StorageSettingsRunConfirm says "Delete"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunConfirm() string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunConfirm", nil)
+}
+
+// StorageSettingsRunConfirmDescription says "{count, plural, one {Execution logs, channel media and web chat uploads older than # day will be deleted. This can't …"
+// in the language the app shows.
+func StorageSettingsRunConfirmDescription(count int) string {
+	return Catalog.Say("storageSettingsRunConfirmDescription", map[string]any{"count": count})
+}
+
+// StorageSettingsRunConfirmDescription says "{count, plural, one {Execution logs, channel media and web chat uploads older than # day will be deleted. This can't …"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunConfirmDescription(count int) string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunConfirmDescription", map[string]any{"count": count})
+}
+
+// StorageSettingsRunConfirmTitle says "{count, plural, one {Delete data older than # day?} other {Delete data older than # days?}}"
+// in the language the app shows.
+func StorageSettingsRunConfirmTitle(count int) string {
+	return Catalog.Say("storageSettingsRunConfirmTitle", map[string]any{"count": count})
+}
+
+// StorageSettingsRunConfirmTitle says "{count, plural, one {Delete data older than # day?} other {Delete data older than # days?}}"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunConfirmTitle(count int) string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunConfirmTitle", map[string]any{"count": count})
+}
+
+// StorageSettingsRunDescription says "{count, plural, one {Delete cleanable files older than # day right away.} other {Delete cleanable files older than # …"
+// in the language the app shows.
+func StorageSettingsRunDescription(count int) string {
+	return Catalog.Say("storageSettingsRunDescription", map[string]any{"count": count})
+}
+
+// StorageSettingsRunDescription says "{count, plural, one {Delete cleanable files older than # day right away.} other {Delete cleanable files older than # …"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunDescription(count int) string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunDescription", map[string]any{"count": count})
+}
+
+// StorageSettingsRunDone says "{count, plural, one {Deleted # file, freed {size}} other {Deleted # files, freed {size}}}"
+// in the language the app shows.
+func StorageSettingsRunDone(count int, size string) string {
+	return Catalog.Say("storageSettingsRunDone", map[string]any{"count": count, "size": size})
+}
+
+// StorageSettingsRunDone says "{count, plural, one {Deleted # file, freed {size}} other {Deleted # files, freed {size}}}"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunDone(count int, size string) string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunDone", map[string]any{"count": count, "size": size})
+}
+
+// StorageSettingsRunError says "Cleanup failed"
+// in the language the app shows.
+func StorageSettingsRunError() string {
+	return Catalog.Say("storageSettingsRunError", nil)
+}
+
+// StorageSettingsRunError says "Cleanup failed"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunError() string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunError", nil)
+}
+
+// StorageSettingsRunNothing says "{count, plural, one {Nothing older than # day to delete} other {Nothing older than # days to delete}}"
+// in the language the app shows.
+func StorageSettingsRunNothing(count int) string {
+	return Catalog.Say("storageSettingsRunNothing", map[string]any{"count": count})
+}
+
+// StorageSettingsRunNothing says "{count, plural, one {Nothing older than # day to delete} other {Nothing older than # days to delete}}"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunNothing(count int) string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunNothing", map[string]any{"count": count})
+}
+
+// StorageSettingsRunTitle says "Clean up now"
+// in the language the app shows.
+func StorageSettingsRunTitle() string {
+	return Catalog.Say("storageSettingsRunTitle", nil)
+}
+
+// StorageSettingsRunTitle says "Clean up now"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsRunTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsRunTitle", nil)
+}
+
+// StorageSettingsTitle says "Storage"
+// in the language the app shows.
+func StorageSettingsTitle() string {
+	return Catalog.Say("storageSettingsTitle", nil)
+}
+
+// StorageSettingsTitle says "Storage"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsTitle", nil)
+}
+
+// StorageSettingsUsageChartLabel says "Space usage by category"
+// in the language the app shows.
+func StorageSettingsUsageChartLabel() string {
+	return Catalog.Say("storageSettingsUsageChartLabel", nil)
+}
+
+// StorageSettingsUsageChartLabel says "Space usage by category"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageChartLabel() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageChartLabel", nil)
+}
+
+// StorageSettingsUsageCleanable says "Cleanable"
+// in the language the app shows.
+func StorageSettingsUsageCleanable() string {
+	return Catalog.Say("storageSettingsUsageCleanable", nil)
+}
+
+// StorageSettingsUsageCleanable says "Cleanable"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageCleanable() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageCleanable", nil)
+}
+
+// StorageSettingsUsageDescription says "Data OpenBee keeps in {home}."
+// in the language the app shows.
+func StorageSettingsUsageDescription(home string) string {
+	return Catalog.Say("storageSettingsUsageDescription", map[string]any{"home": home})
+}
+
+// StorageSettingsUsageDescription says "Data OpenBee keeps in {home}."
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageDescription(home string) string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageDescription", map[string]any{"home": home})
+}
+
+// StorageSettingsUsageEmpty says "No data yet"
+// in the language the app shows.
+func StorageSettingsUsageEmpty() string {
+	return Catalog.Say("storageSettingsUsageEmpty", nil)
+}
+
+// StorageSettingsUsageEmpty says "No data yet"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageEmpty() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageEmpty", nil)
+}
+
+// StorageSettingsUsageLoadError says "Couldn't measure space usage"
+// in the language the app shows.
+func StorageSettingsUsageLoadError() string {
+	return Catalog.Say("storageSettingsUsageLoadError", nil)
+}
+
+// StorageSettingsUsageLoadError says "Couldn't measure space usage"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageLoadError() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageLoadError", nil)
+}
+
+// StorageSettingsUsageLoading says "Measuring space usage…"
+// in the language the app shows.
+func StorageSettingsUsageLoading() string {
+	return Catalog.Say("storageSettingsUsageLoading", nil)
+}
+
+// StorageSettingsUsageLoading says "Measuring space usage…"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageLoading() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageLoading", nil)
+}
+
+// StorageSettingsUsageRefresh says "Refresh"
+// in the language the app shows.
+func StorageSettingsUsageRefresh() string {
+	return Catalog.Say("storageSettingsUsageRefresh", nil)
+}
+
+// StorageSettingsUsageRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageRefresh() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageRefresh", nil)
+}
+
+// StorageSettingsUsageTitle says "Space usage"
+// in the language the app shows.
+func StorageSettingsUsageTitle() string {
+	return Catalog.Say("storageSettingsUsageTitle", nil)
+}
+
+// StorageSettingsUsageTitle says "Space usage"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageTitle() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageTitle", nil)
+}
+
+// StorageSettingsUsageTotal says "Total"
+// in the language the app shows.
+func StorageSettingsUsageTotal() string {
+	return Catalog.Say("storageSettingsUsageTotal", nil)
+}
+
+// StorageSettingsUsageTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) StorageSettingsUsageTotal() string {
+	return Catalog.Format(msgs.locale, "storageSettingsUsageTotal", nil)
 }
 
 // SystemSettingsArgsSectionDescription says "Extra command-line flags passed when an engine starts. Leave a field empty to pass none."

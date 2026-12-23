@@ -32,6 +32,7 @@ import (
 	"github.com/theopenbee/openbee/internal/domain/observation"
 	"github.com/theopenbee/openbee/internal/domain/pluginmgr"
 	"github.com/theopenbee/openbee/internal/domain/session"
+	"github.com/theopenbee/openbee/internal/domain/storage"
 	"github.com/theopenbee/openbee/internal/domain/task"
 	"github.com/theopenbee/openbee/internal/domain/uiaction"
 	"github.com/theopenbee/openbee/internal/domain/worker"
@@ -242,6 +243,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		logger.Info("reset orphaned executions", zap.Int64("count", n))
 	}
 
+	storageSvc := buildStorage(cfg.Database, localMediaRoot, s.systemConfigStore)
 	tokenSyncer := tokenstat.NewSyncer(db, s.tokenStatsStore, pluginMgr)
 	reconciler := task.NewReconciler(s.taskStore, s.execStore, 0)
 	runners := []func(ctx context.Context){
@@ -258,6 +260,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		func(ctx context.Context) { reconciler.Run(ctx) },
 		func(ctx context.Context) { tokenSyncer.Run(ctx) },
 		func(ctx context.Context) { observation.NewPruner(s.observationStore).Run(ctx) },
+		func(ctx context.Context) { storageSvc.Run(ctx) },
 	}
 	runners = append(runners, func(ctx context.Context) {
 		pluginMgr.Start(ctx, ingest.Dispatch, ingest.SetPlatformBotNames)
@@ -276,7 +279,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		MediaRoot:  localMediaRoot,
 	})
 
-	srv, err := buildAPIServer(cfg.Server, cfg.Bee.RPC, s, mgr, beeRPCSrv, localChatHandler, workerChats, legacyChat.Claim, cfg.Language, envSvc, engineCfg, pluginMgr)
+	srv, err := buildAPIServer(cfg.Server, cfg.Bee.RPC, s, mgr, beeRPCSrv, localChatHandler, workerChats, legacyChat.Claim, cfg.Language, envSvc, engineCfg, pluginMgr, storageSvc)
 	if err != nil {
 		return nil, fmt.Errorf("building API server: %w", err)
 	}
@@ -386,7 +389,7 @@ func (o localTaskObserver) BeeRunStateChanged(sessionKey, executionID string, st
 	o.pub.TaskState(sessionKey, executionID, "", string(status), 0, executionID)
 }
 
-func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s appStores, mgr *worker.Manager, beeRPCSrv *rpc.Server, localChat *api.LocalChatHandler, workerChats api.WorkerChatCleaner, claimLegacyChat func(ctx context.Context, userID string) error, language string, envSvc *env.Service, engineCfg *enginecfg.Store, plugins *pluginmgr.Manager) (*routes.Server, error) {
+func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s appStores, mgr *worker.Manager, beeRPCSrv *rpc.Server, localChat *api.LocalChatHandler, workerChats api.WorkerChatCleaner, claimLegacyChat func(ctx context.Context, userID string) error, language string, envSvc *env.Service, engineCfg *enginecfg.Store, plugins *pluginmgr.Manager, storageSvc *storage.Service) (*routes.Server, error) {
 	secret := serverCfg.Auth.JWTSecret
 	jwtSvc := auth.NewJWTService(secret, serverCfg.Auth.AccessTokenTTL, serverCfg.Auth.RefreshTokenTTL)
 	rateLimiter := auth.NewLoginRateLimiter(5, time.Minute)
@@ -401,6 +404,7 @@ func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s ap
 		Auth:              authHandler,
 		Envs:              api.NewEnvHandler(envSvc),
 		SystemConfigs:     api.NewSystemConfigHandler(s.systemConfigStore, mgr, engineCfg),
+		Storage:           api.NewStorageHandler(storageSvc),
 		Setup:             api.NewSetupHandler(s.userStore, jwtSvc, claimLegacyChat),
 		Onboarding:        api.NewOnboardingHandler(s.systemConfigStore, plugins),
 		Plugins:           api.NewPluginHandler(plugins),
@@ -413,6 +417,26 @@ func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s ap
 		AuthMiddleware:    authMiddleware,
 		PluginsAuth:       auth.PluginsAuth(jwtSvc, s.userStore, rpcCfg.TokenSecret),
 	})
+}
+
+func buildStorage(dbCfg config.DatabaseConfig, chatUploads string, configs *store.SystemConfigStore) *storage.Service {
+	home, err := config.OpenbeeHomeDir()
+	if err != nil {
+		logger.Warn("storage usage limited: cannot resolve openbee home", zap.Error(err))
+	}
+	dbPath, err := filepath.Abs(dbCfg.Path)
+	if err != nil {
+		dbPath = dbCfg.Path
+	}
+	return storage.New(storage.Paths{
+		Home:          home,
+		ExecutionLogs: config.DefaultLogsDir(),
+		ChannelMedia:  media.NewService().InboundDir(),
+		ChatUploads:   chatUploads,
+		Workers:       config.DefaultWorkerBaseDir(),
+		Plugins:       plugin.DefaultDir(),
+		Database:      dbPath,
+	}, configs)
 }
 
 func buildPluginManager(cfg config.Config, s appStores, senders *platform.SenderRegistry) (*pluginmgr.Manager, error) {
