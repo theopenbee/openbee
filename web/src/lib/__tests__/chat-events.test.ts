@@ -20,6 +20,8 @@ import {
   workerIdsOf,
   type ChatEvent,
 } from "../chat-events"
+import { uiLabels } from "../ui-blocks"
+import { testI18n } from "@/test/i18n"
 
 const summary = (id: ConversationSummary["id"], extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
   id,
@@ -346,6 +348,14 @@ describe("previewOf", () => {
     expect(previewOf(message("\u0000[file] a.png\n "))).toBe("")
     expect(previewOf(message(" \n\t\xa0\u{3000}\u{2028} "))).toBe("")
     expect(previewOf(message("a\xa0\u{3000}b\x85c"))).toBe("a b c")
+  })
+
+  it("names an openbee-ui block by its title or type", () => {
+    const labels = uiLabels(testI18n("en").t)
+    const content =
+      "Look\n```openbee-ui\n{\"type\":\"chart\",\"chart\":\"pie\",\"title\":\"Budget\",\"labels\":[\"a\"],\"series\":[{\"values\":[1]}]}\n```\n" +
+      "```openbee-ui\n{\"type\":\"checklist\",\"items\":[\"a\"]}\n```"
+    expect(previewOf(message(content), labels)).toBe("Look Budget Checklist")
   })
 })
 

@@ -1,11 +1,16 @@
-import { Streamdown, type ControlsConfig, type LinkSafetyConfig } from "streamdown"
+import { Streamdown, type ControlsConfig, type LinkSafetyConfig, type PluginConfig } from "streamdown"
 import { code } from "@streamdown/code"
+import { UiBlockRenderer } from "@/components/chat/ui-blocks/ui-block"
 import { LinkSafetyDialog } from "@/components/link-safety-dialog"
+import { UI_BLOCK_LANGUAGE } from "@/lib/ui-blocks"
 import { CHAT_REMARK_PLUGINS } from "@/lib/markdown"
 import { cn } from "@/lib/utils"
 import styles from "./chat-markdown.module.css"
 
-const STREAMDOWN_PLUGINS = { code }
+const STREAMDOWN_PLUGINS: PluginConfig = {
+  code,
+  renderers: [{ language: UI_BLOCK_LANGUAGE, component: UiBlockRenderer }],
+}
 
 const LINK_SAFETY: LinkSafetyConfig = {
   enabled: true,

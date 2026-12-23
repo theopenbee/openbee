@@ -1,6 +1,7 @@
 import { previewOf } from "@/lib/chat-events"
 import { previewText, workerIdOf } from "@/lib/conversations"
 import type { ChatMessage, ConversationId, ConversationSummary, Worker } from "@/lib/types"
+import { uiLabels } from "@/lib/ui-blocks"
 
 export type NotificationSupport = "insecure" | "unsupported" | NotificationPermission
 export type NotificationChoice = "on" | "off"
@@ -93,7 +94,7 @@ export function notificationContent(
     {
       sender: message.sender,
       kind: message.kind,
-      preview: previewOf(message),
+      preview: previewOf(message, uiLabels(t)),
       media_paths: message.media_paths,
       handoff_worker_id: message.handoff?.worker_id,
       ts: message.ts,

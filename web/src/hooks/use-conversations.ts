@@ -65,6 +65,24 @@ export function useChooseButton(conversationId: ConversationId) {
   })
 }
 
+export function useCheckItem(conversationId: ConversationId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ messageId, blockId, item, checked }: { messageId: string; blockId: string; item: number; checked: boolean }) =>
+      api.chat.checkItem(conversationId, messageId, blockId, item, checked),
+    onSuccess: (message) => updateCachedMessage(queryClient, conversationId, message),
+  })
+}
+
+export function useSubmitForm(conversationId: ConversationId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ messageId, blockId, values }: { messageId: string; blockId: string; values: Record<string, string> }) =>
+      api.chat.submitForm(conversationId, messageId, blockId, values),
+    onSuccess: (message) => updateCachedMessage(queryClient, conversationId, message),
+  })
+}
+
 export function useMarkRead(id: ConversationId) {
   const invalidate = useInvalidateConversations()
   return useMutation({

@@ -1,14 +1,16 @@
-import { memo, type ReactNode } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { ListTreeIcon } from "lucide-react"
 import { Badge } from "@/components/arc/badge/badge"
 import { AttachmentPreview } from "@/components/chat/attachment-preview"
 import { ChoiceButtons } from "@/components/chat/choice-buttons"
+import { UiBlockContext, type UiBlockHost } from "@/components/chat/ui-blocks/ui-block-context"
 import { ChatMarkdown } from "@/components/chat-markdown"
 import { CopyButton } from "@/components/copy-button"
 import { ExpandableContent } from "@/components/expandable-content"
 import { formatMessageTimestamp } from "@/lib/chat-format"
 import type { ChatMessage } from "@/lib/types"
+import { hasUiBlocks, uiBlocksToMarkdown, uiLabels } from "@/lib/ui-blocks"
 import { cn } from "@/lib/utils"
 
 const COLLAPSE_HEIGHT = 640
@@ -29,6 +31,8 @@ interface MessageBubbleProps {
   onExpandToggle: () => void
   onShowExecution?: (executionId: string) => void
   onChoose?: (messageId: string, index: number) => Promise<void>
+  onCheckItem?: (messageId: string, blockId: string, item: number, checked: boolean) => Promise<void>
+  onSubmitForm?: (messageId: string, blockId: string, values: Record<string, string>) => Promise<void>
   body?: ReactNode
 }
 
@@ -49,12 +53,25 @@ function Attachments({ paths, hasContent, isUser }: { paths: string[]; hasConten
   )
 }
 
-function BubbleBody({ content, onExpandToggle }: { content: string; onExpandToggle: () => void }) {
+function BubbleBody({
+  content,
+  onExpandToggle,
+  expandable = true,
+}: {
+  content: string
+  onExpandToggle: () => void
+  expandable?: boolean
+}) {
+  const markdown = <ChatMarkdown breaks>{content}</ChatMarkdown>
   return (
     <div className="rounded-panel bg-surface-muted px-4 py-2.5">
-      <ExpandableContent maxHeight={COLLAPSE_HEIGHT} onToggle={onExpandToggle} fadeClassName="h-16 from-surface-muted">
-        <ChatMarkdown breaks>{content}</ChatMarkdown>
-      </ExpandableContent>
+      {expandable ? (
+        <ExpandableContent maxHeight={COLLAPSE_HEIGHT} onToggle={onExpandToggle} fadeClassName="h-16 from-surface-muted">
+          {markdown}
+        </ExpandableContent>
+      ) : (
+        markdown
+      )}
     </div>
   )
 }
@@ -83,12 +100,24 @@ export const MessageBubble = memo(function MessageBubble({
   onExpandToggle,
   onShowExecution,
   onChoose,
+  onCheckItem,
+  onSubmitForm,
   body,
 }: MessageBubbleProps) {
   const { t, i18n } = useTranslation()
   const hasContent = message.content.trim().length > 0
   const mediaPaths = message.media_paths ?? []
   const timestamp = formatMessageTimestamp(message.ts, i18n.language)
+  const hasBlocks = useMemo(() => sender !== null && hasUiBlocks(message.content), [sender, message.content])
+  const copyValue = hasBlocks ? uiBlocksToMarkdown(message.content, uiLabels(t)) : message.content
+  const host = useMemo<UiBlockHost>(
+    () => ({
+      message,
+      onCheck: onCheckItem && ((blockId, item, checked) => onCheckItem(message.id, blockId, item, checked)),
+      onSubmit: onSubmitForm && ((blockId, values) => onSubmitForm(message.id, blockId, values)),
+    }),
+    [message, onCheckItem, onSubmitForm],
+  )
 
   if (!sender) {
     return (
@@ -136,10 +165,12 @@ export const MessageBubble = memo(function MessageBubble({
             <Attachments paths={mediaPaths} hasContent={hasContent} isUser={false} />
 
             {hasContent && (
-              <div className="relative min-w-0 max-w-full">
-                <BubbleBody content={message.content} onExpandToggle={onExpandToggle} />
+              <div className={cn("relative min-w-0 max-w-full", hasBlocks && "w-full")}>
+                <UiBlockContext.Provider value={host}>
+                  <BubbleBody content={message.content} onExpandToggle={onExpandToggle} expandable={!hasBlocks} />
+                </UiBlockContext.Provider>
                 <span className={cn("absolute top-1 right-full mr-0.5 inline-flex", COPY_REVEAL)}>
-                  <CopyButton value={message.content} label={t("chat.copyMessage")} />
+                  <CopyButton value={copyValue} label={t("chat.copyMessage")} />
                 </span>
               </div>
             )}

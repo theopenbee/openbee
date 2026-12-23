@@ -104,7 +104,13 @@ export interface ChatMessage {
   execution_id?: string
   buttons?: ChatButton[]
   choice?: number
+  ui_state?: Record<string, UiBlockState>
   pending?: boolean
+}
+
+export interface UiBlockState {
+  checked?: boolean[]
+  values?: Record<string, string>
 }
 
 export interface ConversationActivity {

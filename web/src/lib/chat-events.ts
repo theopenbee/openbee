@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query"
+import i18next from "i18next"
 import { replaceMessage } from "@/lib/chat-messages"
 import { workerIdOf } from "@/lib/conversations"
 import type {
@@ -10,6 +11,7 @@ import type {
   Worker,
   WorkerStatus,
 } from "@/lib/types"
+import { uiBlocksPreview, uiLabels, type UiLabels } from "@/lib/ui-blocks"
 
 export type TaskState = "queued" | "running" | "completed" | "failed" | "cancelled"
 
@@ -83,8 +85,12 @@ function stripMediaMarkers(content: string): string {
   return rest
 }
 
-export function previewOf(message: ChatMessage): string {
-  const text = stripMediaMarkers(message.content).split(WHITESPACE).filter(Boolean).join(" ")
+function defaultLabels(): UiLabels {
+  return uiLabels((key) => String(i18next.t(key) ?? key))
+}
+
+export function previewOf(message: ChatMessage, labels: UiLabels = defaultLabels()): string {
+  const text = uiBlocksPreview(stripMediaMarkers(message.content), labels).split(WHITESPACE).filter(Boolean).join(" ")
   return Array.from(text).slice(0, PREVIEW_MAX_CODE_POINTS).join("")
 }
 

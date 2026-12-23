@@ -221,6 +221,12 @@ describe("notificationContent", () => {
     )
   })
 
+  it("names an openbee-ui block instead of showing its JSON", () => {
+    const content = 'Done\n```openbee-ui\n{"type":"checklist","id":"b1","items":["a"]}\n```'
+
+    expect(notificationContent("worker:w1", message({ content }), workers, t).body).toBe("Done uiBlock.checklist")
+  })
+
   it("uses a generic body when there is no text", () => {
     expect(notificationContent("worker:w1", message({ content: "[file] /tmp/a.png\n" }), workers, t).body).toBe(
       "notifications.newMessage",

@@ -705,6 +705,9 @@
     "dialog": {
       "close": "关闭对话框"
     },
+    "donutChart": {
+      "ofTotal": "占{{total}}"
+    },
     "drawer": {
       "close": "关闭面板"
     },
@@ -899,6 +902,10 @@
     "swatches": "色卡",
     "metrics": "指标",
     "checklist": "清单",
-    "form": "表单"
+    "form": "表单",
+    "average": "平均值",
+    "value": "数值",
+    "category": "类别",
+    "other": "其他"
   }
 }

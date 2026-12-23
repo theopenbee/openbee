@@ -152,6 +152,16 @@ export const api = {
         `/local/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/choice`,
         { method: "POST", body: JSON.stringify({ index }) },
       ),
+    checkItem: (id: ConversationId, messageId: string, blockId: string, item: number, checked: boolean) =>
+      fetchAPI<ChatMessage>(
+        `/local/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/blocks/${encodeURIComponent(blockId)}/check`,
+        { method: "POST", body: JSON.stringify({ item, checked }) },
+      ),
+    submitForm: (id: ConversationId, messageId: string, blockId: string, values: Record<string, string>) =>
+      fetchAPI<ChatMessage>(
+        `/local/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/blocks/${encodeURIComponent(blockId)}/submit`,
+        { method: "POST", body: JSON.stringify({ values }) },
+      ),
     uploadMedia: async (file: File) => {
       const form = new FormData()
       form.append("file", file)

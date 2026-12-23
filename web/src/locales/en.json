@@ -710,6 +710,9 @@
     "dialog": {
       "close": "Close dialog"
     },
+    "donutChart": {
+      "ofTotal": "of {{total}}"
+    },
     "drawer": {
       "close": "Close drawer"
     },
@@ -908,6 +911,10 @@
     "swatches": "Colors",
     "metrics": "Metrics",
     "checklist": "Checklist",
-    "form": "Form"
+    "form": "Form",
+    "average": "Average",
+    "value": "Value",
+    "category": "Category",
+    "other": "Other"
   }
 }

@@ -21,12 +21,14 @@ import { WorkerAvatar } from "@/components/worker-avatar"
 import { useActiveConversation, useChatEventSubscription } from "@/hooks/use-chat-events"
 import { useEnabledEngines, useSystemConfigs } from "@/hooks/use-config"
 import {
+  useCheckItem,
   useChooseButton,
   useConversationMessages,
   useConversations,
   useLoadOlder,
   useMarkRead,
   useSendToConversation,
+  useSubmitForm,
 } from "@/hooks/use-conversations"
 import { useWorkers } from "@/hooks/use-workers"
 import { chatReducer, createMessageId, EMPTY_CHAT } from "@/lib/chat-messages"
@@ -112,6 +114,8 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   const { data, isPending, isError, refetch } = useConversationMessages(conversation)
   const { mutateAsync: sendMessage } = useSendToConversation(conversation)
   const { mutateAsync: chooseButton } = useChooseButton(conversation)
+  const { mutateAsync: checkItem } = useCheckItem(conversation)
+  const { mutateAsync: submitForm } = useSubmitForm(conversation)
   const { mutate: markRead } = useMarkRead(conversation)
   const { setActive } = useActiveConversation()
 
@@ -225,6 +229,36 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
     [chooseButton, isBee, refetch, stickToBottom, t],
   )
 
+  const handleCheckItem = useCallback(
+    async (messageId: string, blockId: string, item: number, checked: boolean) => {
+      try {
+        dispatch({ type: "update", message: await checkItem({ messageId, blockId, item, checked }) })
+      } catch (error) {
+        toast.error(t("uiBlock.checkFailed"), { description: getErrorMessage(error) })
+      }
+    },
+    [checkItem, t],
+  )
+
+  const handleSubmitForm = useCallback(
+    async (messageId: string, blockId: string, values: Record<string, string>) => {
+      stickToBottom.current = true
+      if (isBee) setBeeBusy(true)
+      try {
+        dispatch({ type: "update", message: await submitForm({ messageId, blockId, values }) })
+      } catch (error) {
+        if (isBee) setBeeBusy(false)
+        if (isChoiceTaken(error)) {
+          toast.error(t("uiBlock.alreadySubmitted"))
+          await refetch()
+          return
+        }
+        toast.error(t("uiBlock.submitFailed"), { description: getErrorMessage(error) })
+      }
+    },
+    [isBee, refetch, stickToBottom, submitForm, t],
+  )
+
   const openConversation = useCallback((id: ConversationId) => navigate(conversationPath(id)), [navigate])
   const [, setSearchParams] = useSearchParams()
   const setSearchParamsRef = useRef(setSearchParams)
@@ -323,6 +357,8 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
                       onExpandToggle={handleExpandToggle}
                       onShowExecution={showExecution}
                       onChoose={handleChoose}
+                      onCheckItem={handleCheckItem}
+                      onSubmitForm={handleSubmitForm}
                       body={
                         message.kind === "handoff" && message.handoff ? (
                           <HandoffCard
