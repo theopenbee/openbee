@@ -507,8 +507,19 @@ def add_channel(meta, ch, src, spec, overrides):
             target = str(p)
         else:
             target = spec or f"npm:{CHANNELS[ch]['package']}"
+        data = state_dir(meta) / "plugins" / "data" / ch
+        kept = env_dir(meta["name"]) / f"{ch}-data"
+        reinstall = ch in meta["channels"]
+        if reinstall:
+            if data.exists():
+                shutil.copytree(data, kept, dirs_exist_ok=True)
+            log(f"removing installed plugin {ch} to reinstall it, keeping its data")
+            openbee(meta, "plugin", "remove", ch, "-y", "-c", meta["config"], capture=True)
         log(f"installing plugin {ch} from {target}")
         openbee(meta, "plugin", "install", target, "-c", meta["config"])
+        if reinstall and kept.exists():
+            shutil.copytree(kept, data, dirs_exist_ok=True)
+            shutil.rmtree(kept)
         if ch != "weixin":
             args = ["plugin", "configure", ch, "-c", meta["config"], "--enable"]
             for k, v in values.items():

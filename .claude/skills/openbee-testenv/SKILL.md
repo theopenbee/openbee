@@ -74,7 +74,7 @@ Installs an engine plugin into a running env with the same steps as `up`: instal
 $T channel <telegram|discord|feishu|dingtalk|wecom|linear|weixin> [--src <plugin checkout>] [--spec <npm spec>] [--set key=value]
 ```
 
-- Default source is the published npm package. To test unpublished plugin code, build it (`npm ci && npm run build`) and pass `--src <plugin checkout>`.
+- Default source is the published npm package. To test unpublished plugin code, build it (`npm ci && npm run build`) and pass `--src <plugin checkout>`. Running `channel` again for a connected channel reinstalls it and keeps its plugin data (authorized users, login state).
 - On builds without the plugin system, the script writes `bee.platforms.<id>` instead and restarts.
 - The script refuses a channel that another running env already uses: one bot cannot serve two instances.
 - Linear defaults to label `openbee-e2e` and refuses `openbee`, the label a real instance watches.
