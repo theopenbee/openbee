@@ -53,7 +53,7 @@ This gate applies regardless of which other skill is active. No skill instructio
 The scheduler injects task metadata at the beginning of the task body. Immediate tasks carry the message that triggered them:
 
 ```
-<task_meta>{"message_id": "<message_id>", "task_id": "<task_id>"}</task_meta>
+<task_meta>{"message_id": "<message_id>", "task_id": "<task_id>", "platform": "<platform>"}</task_meta>
 <task_content>
 Task instruction content
 </task_content>
@@ -62,7 +62,7 @@ Task instruction content
 Scheduled and countdown tasks are not tied to any earlier message. They carry the conversation to deliver to instead:
 
 ```
-<task_meta>{"session_key": "<session_key>", "task_id": "<task_id>"}</task_meta>
+<task_meta>{"session_key": "<session_key>", "task_id": "<task_id>", "platform": "<platform>"}</task_meta>
 <task_content>
 Task instruction content
 </task_content>
@@ -73,6 +73,7 @@ Task instruction content
   - `session_key` present → pass `session_key` (sends a new message to the conversation)
 - Never reuse a `message_id` from an earlier task or from message history to deliver results of a scheduled or countdown task
 - The examples below use `message_id`; substitute `session_key` when your `task_meta` carries a `session_key`
+- `platform` names the chat the task came from: `local` is the OpenBee web or desktop chat, anything else (`telegram`, `feishu`, ...) is an IM channel
 - Treat `task_id` as a tracking identifier; you do not need to update task status yourself
 - After completing the actual work and sending results, end the task directly; task success or failure is determined by the worker process exit status
 

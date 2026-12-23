@@ -51,7 +51,7 @@ func TestBuildInstruction_ProactiveTaskUsesSessionKey(t *testing.T) {
 				TaskType:    taskType,
 				Instruction: "report",
 			})
-			assert.Contains(t, got, `<task_meta>{"session_key":"beta:chat_1:user_1","task_id":"task-1"}</task_meta>`)
+			assert.Contains(t, got, `<task_meta>{"session_key":"beta:chat_1:user_1","task_id":"task-1","platform":"beta"}</task_meta>`)
 			assert.NotContains(t, got, "msg-1")
 		})
 	}
@@ -65,8 +65,19 @@ func TestBuildInstruction_ImmediateTaskUsesMessageID(t *testing.T) {
 		TaskType:    model.TaskTypeImmediate,
 		Instruction: "report",
 	})
-	assert.Contains(t, got, `<task_meta>{"message_id":"msg-1","task_id":"task-1"}</task_meta>`)
+	assert.Contains(t, got, `<task_meta>{"message_id":"msg-1","task_id":"task-1","platform":"beta"}</task_meta>`)
 	assert.NotContains(t, got, "session_key")
+}
+
+func TestBuildInstruction_LocalChatPlatform(t *testing.T) {
+	got := buildInstruction(DispatchTask{
+		TaskID:      "task-1",
+		MessageID:   "msg-1",
+		SessionKey:  "local:u1:worker:w1",
+		TaskType:    model.TaskTypeImmediate,
+		Instruction: "report",
+	})
+	assert.Contains(t, got, `"platform":"local"`)
 }
 
 func TestDispatchTask_DeliveryTarget(t *testing.T) {

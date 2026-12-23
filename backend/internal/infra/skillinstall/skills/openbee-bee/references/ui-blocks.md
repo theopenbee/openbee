@@ -17,8 +17,8 @@ Food is up 12% on last month, mostly from eating out.
 - Use a block when it makes the answer clearly easier to read or act on: numbers to compare, a procedure to follow, options to browse, colors to pick, items to tick off, details to collect from the user.
 - Plain text stays the default. A short answer, an explanation or a single fact needs no block.
 - Keep the explanation in the Markdown around the block. Do not repeat the block's data as text.
-- Only the web and desktop chats show components; their session keys start with `local:`. Other chats (Telegram, Feishu and other IM channels) get each block as plain Markdown automatically, so the same message works everywhere.
-- In those other chats the user cannot click, tick or submit anything. Do not ask them to, and do not call the reply interactive or mention components; ask them to reply with a message instead.
+- Only the web and desktop chats show components; there `message_meta.from` is `local`. Every other chat (Telegram, Feishu and other IM channels) gets each block as plain Markdown automatically, so the same message works everywhere.
+- When it is not `local`, the user cannot click, tick or submit anything. Do not ask them to, and do not call the reply interactive or mention components; ask them to reply with a message instead.
 
 ## Rules
 

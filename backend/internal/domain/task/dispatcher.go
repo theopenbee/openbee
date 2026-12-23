@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,6 +27,7 @@ type taskMeta struct {
 	MessageID       string          `json:"message_id,omitempty"`
 	SessionKey      string          `json:"session_key,omitempty"`
 	TaskID          string          `json:"task_id,omitempty"`
+	Platform        string          `json:"platform,omitempty"`
 	PlatformContext json.RawMessage `json:"platform_context,omitempty"`
 }
 
@@ -368,6 +370,9 @@ func (d *TaskDispatcher) handleClear(req clearRequest) {
 func buildInstruction(t DispatchTask) string {
 	if t.TaskID != "" || t.MessageID != "" {
 		meta := taskMeta{TaskID: t.TaskID}
+		if p, _, ok := strings.Cut(t.SessionKey, ":"); ok {
+			meta.Platform = p
+		}
 		if t.Proactive() {
 			meta.SessionKey = t.SessionKey
 		} else {
