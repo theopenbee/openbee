@@ -676,11 +676,25 @@ func TestResetDialogShowsFailure(t *testing.T) {
 }
 
 func TestCopyMessage(t *testing.T) {
-	f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID,
-		message("w", "worker", "w1", "Copy me, please", time.Now().Add(-time.Hour))))
-	f.click(locales.ChatCopyMessage())
-	if got := f.T.Clipboard(); got != "Copy me, please" {
-		t.Fatalf("clipboard = %q", got)
+	const content = "Copy me, please"
+	for _, sender := range []string{"worker", "user"} {
+		t.Run(sender, func(t *testing.T) {
+			f := newFixture(t, wideW, wideH, "w1", seedChat(team(), workerCID,
+				message("m", sender, "w1", content, time.Now().Add(-time.Hour))))
+			body, ok := f.T.Find(content)
+			button, found := f.T.AccessByRole(ui.RoleButton, locales.ChatCopyMessage())
+			if !ok || !found {
+				t.Fatal("missing message or copy button")
+			}
+			b := button.Bounds
+			if sender == "worker" && b.X < body.X+body.W || sender == "user" && b.X+b.W > body.X {
+				t.Fatalf("copy button %v on wrong side of message %v", b, body)
+			}
+			f.click(locales.ChatCopyMessage())
+			if got := f.T.Clipboard(); got != content {
+				t.Fatalf("clipboard = %q", got)
+			}
+		})
 	}
 }
 

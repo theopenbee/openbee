@@ -64,7 +64,7 @@ function BubbleBody({
 }) {
   const markdown = <ChatMarkdown breaks>{content}</ChatMarkdown>
   return (
-    <div className="rounded-panel bg-surface-muted px-4 py-2.5">
+    <div className="min-w-0 grow rounded-panel bg-surface-muted px-4 py-2.5">
       {expandable ? (
         <ExpandableContent maxHeight={COLLAPSE_HEIGHT} onToggle={onExpandToggle} fadeClassName="h-16 from-surface-muted">
           {markdown}
@@ -165,11 +165,11 @@ export const MessageBubble = memo(function MessageBubble({
             <Attachments paths={mediaPaths} hasContent={hasContent} isUser={false} />
 
             {hasContent && (
-              <div className={cn("relative min-w-0 max-w-full", hasBlocks && "w-full")}>
+              <div className={cn("flex min-w-0 max-w-full items-start gap-0.5", hasBlocks && "w-full")}>
                 <UiBlockContext.Provider value={host}>
                   <BubbleBody content={message.content} onExpandToggle={onExpandToggle} expandable={!hasBlocks} />
                 </UiBlockContext.Provider>
-                <span className={cn("absolute top-1 right-full mr-0.5 inline-flex", COPY_REVEAL)}>
+                <span className={cn("mt-1 inline-flex shrink-0", COPY_REVEAL)}>
                   <CopyButton value={copyValue} label={t("chat.copyMessage")} />
                 </span>
               </div>

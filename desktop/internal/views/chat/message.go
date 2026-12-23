@@ -115,7 +115,7 @@ func (v *View) userMessage(rc rowContext, it logItem) {
 		if hasText(m.Content) {
 			ui.Column().Style(s.MaxWidth(s.Percent(userBubbleShare)), s.MinWidth(0)).Children(func() {
 				ui.Column().Style(s.MaxWidth(userBubbleMax), s.MinWidth(0)).Children(func() {
-					v.bubble(rc, m, bodyParts(m.Content, false), userCopyGap)
+					v.bubble(rc, m, bodyParts(m.Content, false))
 				})
 			})
 		}
@@ -161,7 +161,7 @@ func (v *View) senderMessage(rc rowContext, m model.Message) {
 				if hasText(m.Content) {
 					parts := bodyParts(m.Content, true)
 					ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0), s.When(hasBlocks(parts), s.AlignSelf(s.Stretch))).Children(func() {
-						v.bubble(rc, m, parts, senderCopyGap)
+						v.bubble(rc, m, parts)
 					})
 				}
 			}
@@ -213,13 +213,17 @@ func (v *View) avatarData(id string) func() kit.AvatarData {
 	})
 }
 
-func (v *View) bubble(rc rowContext, m model.Message, parts []bodyPart, copyGap float32) {
+func (v *View) bubble(rc rowContext, m model.Message, parts []bodyPart) {
 	tk := rc.tk
-	ui.Column().Style(s.MinWidth(0)).Children(func() {
-		ui.Column().Style(s.MinWidth(0), s.Radius(theme.RadiusPanel), s.Background(tk.SurfaceMuted), s.Padding(bubblePadY, bubblePadX)).
+	ui.Row().Style(s.MinWidth(0), s.Align(s.Start), s.Gap(senderCopyGap)).Children(func() {
+		ui.Column().Style(s.MinWidth(0), s.Grow(1), s.Radius(theme.RadiusPanel), s.Background(tk.SurfaceMuted), s.Padding(bubblePadY, bubblePadX)).
 			Children(func() { v.expandable(rc, m, parts) })
-		kit.CopyIconButton(tk, copyText(m, parts), locales.ChatCopyMessage()).
-			Style(s.Position(s.Absolute), s.Top(copyTop), s.Right(s.Percent(100)), s.X(-copyGap), revealed)
+		button := kit.CopyIconButton(tk, copyText(m, parts), locales.ChatCopyMessage()).Style(revealed)
+		if m.Sender.Type == senderUser {
+			button.Style(s.Position(s.Absolute), s.Top(copyTop), s.Right(s.Percent(100)), s.X(-userCopyGap))
+		} else {
+			button.Style(s.Margin(copyTop, 0, 0, 0))
+		}
 	})
 }
 
