@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Settings show storage usage and clean up old data.
+
 ## [1.0.21] - 2026-12-23
 
 ### Added
