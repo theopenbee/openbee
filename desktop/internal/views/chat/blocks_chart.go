@@ -53,7 +53,13 @@ func seriesColor(tk theme.Tokens, i int) s.Color {
 }
 
 func chartBlock(tk theme.Tokens, b uiblock.Block) {
-	blockFrame(tk, b, func() {
+	var unit func()
+	if b.Unit != "" && b.Chart != uiblock.ChartPie {
+		unit = func() {
+			blockNote(tk, locales.UiBlockUnit(b.Unit), tk.TextSecondary).Style(s.NoWrap(true))
+		}
+	}
+	blockFrameWith(tk, b, unit, func() {
 		switch b.Chart {
 		case uiblock.ChartPie:
 			pieChart(tk, b)

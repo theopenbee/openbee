@@ -178,9 +178,9 @@ func numberRange(f uiblock.Field) string {
 	return text
 }
 
-func fieldHelp(f uiblock.Field) string {
+func fieldHelp(f uiblock.Field, value string) string {
 	var parts []string
-	if f.Required {
+	if f.Required && strings.TrimSpace(value) == "" {
 		parts = append(parts, locales.UiBlockRequired())
 	}
 	if f.Input == uiblock.InputNumber {
@@ -242,16 +242,17 @@ func (v *View) submitForm(p pane, key store.BlockKey, values map[string]string) 
 func formField(tk theme.Tokens, f uiblock.Field, d *formDraft, busy func() bool, submit func()) {
 	switch f.Input {
 	case uiblock.InputToggle:
-		kit.SwitchRow(tk, d.toggle[f.Name], f.Label, fieldHelp(f), busy)
+		kit.SwitchRow(tk, d.toggle[f.Name], f.Label, "", busy)
 	case uiblock.InputSlider:
-		kit.Field(tk, f.Label, fieldHelp(f), "", func() { slider(tk, f, d.number[f.Name], busy) })
+		kit.Field(tk, f.Label, "", "", func() { slider(tk, f, d.number[f.Name], busy) })
 	case uiblock.InputSelect:
 		options := make([]kit.SelectOption, len(f.Options))
 		for i, o := range f.Options {
 			options[i] = kit.SelectOption{Value: o, Text: o}
 		}
-		kit.Field(tk, f.Label, fieldHelp(f), "", func() {
-			kit.Select(tk, d.text[f.Name], f.Label, options, f.Placeholder).Disabled(busy)
+		value := d.text[f.Name]
+		kit.Field(tk, f.Label, func() string { return fieldHelp(f, value.Get()) }, "", func() {
+			kit.Select(tk, value, f.Label, options, f.Placeholder).Disabled(busy)
 		})
 	default:
 		value := d.text[f.Name]
@@ -261,15 +262,11 @@ func formField(tk theme.Tokens, f uiblock.Field, d *formDraft, busy func() bool,
 			}
 			return numberRange(f)
 		}
-		required, help := "", fieldHelp(f)
-		if f.Required {
-			required = locales.UiBlockRequired()
-		}
 		kit.Field(tk, f.Label, func() string {
 			if bad() != "" {
-				return required
+				return ""
 			}
-			return help
+			return fieldHelp(f, value.Get())
 		}, bad, func() {
 			kit.TextInput(tk, value, f.Label, f.Placeholder).OnSubmit(submit).Disabled(busy)
 		})

@@ -97,7 +97,7 @@ func TestUIBlockChartsAndMetrics(t *testing.T) {
 		message("m1", "worker", "w1", normalized(t, "Here is this week's report.", uiFence(metricsJSON), uiFence(barJSON)), at),
 		message("m2", "worker", "w1", normalized(t, "Latency keeps falling:", uiFence(lineJSON)), at.Add(time.Minute))))
 	f.wantCodeBlock(false)
-	f.wantShown("This week", "Revenue", "$12.4k", "+8.2%", "1840", "Weekly signups", "Signups", "Mon", "Sun", "API latency", "p50", "p95", "W1 – W8")
+	f.wantShown("This week", "Revenue", "$12.4k", "+8.2%", "1840", "Weekly signups", "Signups", "Mon", "Sun", "API latency", "p50", "p95", "W1 – W8", locales.UiBlockUnit("users"), locales.UiBlockUnit("ms"))
 	f.Shot("chat-ui-blocks-charts")
 
 	tue, ok := f.T.Find("Tue")
@@ -266,6 +266,7 @@ func TestUIBlockFormSubmits(t *testing.T) {
 	}
 
 	f.fillTrip()
+	f.wantHidden(locales.UiBlockRequired())
 	f.typeInto("Budget", "x")
 	if budget, _ := f.T.AccessByRole(ui.RoleTextField, "Budget"); !budget.Invalid {
 		t.Fatalf("budget %q is not marked invalid", budget.Value)

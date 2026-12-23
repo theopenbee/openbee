@@ -1210,6 +1210,102 @@ func (msgs Messages) ArcDialogClose() string {
 	return Catalog.Format(msgs.locale, "arcDialogClose", nil)
 }
 
+// ArcDonutChartAnd says " and "
+// in the language the app shows.
+func ArcDonutChartAnd() string {
+	return Catalog.Say("arcDonutChartAnd", nil)
+}
+
+// ArcDonutChartAnd says " and "
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartAnd() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartAnd", nil)
+}
+
+// ArcDonutChartEmptySummary says "{label}. {message}."
+// in the language the app shows.
+func ArcDonutChartEmptySummary(label string, message string) string {
+	return Catalog.Say("arcDonutChartEmptySummary", map[string]any{"label": label, "message": message})
+}
+
+// ArcDonutChartEmptySummary says "{label}. {message}."
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartEmptySummary(label string, message string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartEmptySummary", map[string]any{"label": label, "message": message})
+}
+
+// ArcDonutChartHidden says "{label}, hidden"
+// in the language the app shows.
+func ArcDonutChartHidden(label string) string {
+	return Catalog.Say("arcDonutChartHidden", map[string]any{"label": label})
+}
+
+// ArcDonutChartHidden says "{label}, hidden"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartHidden(label string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartHidden", map[string]any{"label": label})
+}
+
+// ArcDonutChartHiddenNow says "{label} hidden. {totalLabel} {total}."
+// in the language the app shows.
+func ArcDonutChartHiddenNow(label string, totalLabel string, total string) string {
+	return Catalog.Say("arcDonutChartHiddenNow", map[string]any{"label": label, "totalLabel": totalLabel, "total": total})
+}
+
+// ArcDonutChartHiddenNow says "{label} hidden. {totalLabel} {total}."
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartHiddenNow(label string, totalLabel string, total string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartHiddenNow", map[string]any{"label": label, "totalLabel": totalLabel, "total": total})
+}
+
+// ArcDonutChartIncludes says ". Includes {members}"
+// in the language the app shows.
+func ArcDonutChartIncludes(members string) string {
+	return Catalog.Say("arcDonutChartIncludes", map[string]any{"members": members})
+}
+
+// ArcDonutChartIncludes says ". Includes {members}"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartIncludes(members string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartIncludes", map[string]any{"members": members})
+}
+
+// ArcDonutChartLegend says "{label}, segments"
+// in the language the app shows.
+func ArcDonutChartLegend(label string) string {
+	return Catalog.Say("arcDonutChartLegend", map[string]any{"label": label})
+}
+
+// ArcDonutChartLegend says "{label}, segments"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartLegend(label string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartLegend", map[string]any{"label": label})
+}
+
+// ArcDonutChartLegendToggle says "{label}, segments. Press a segment to show or hide it"
+// in the language the app shows.
+func ArcDonutChartLegendToggle(label string) string {
+	return Catalog.Say("arcDonutChartLegendToggle", map[string]any{"label": label})
+}
+
+// ArcDonutChartLegendToggle says "{label}, segments. Press a segment to show or hide it"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartLegendToggle(label string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartLegendToggle", map[string]any{"label": label})
+}
+
+// ArcDonutChartMembersMore says "{names} and {count} more"
+// in the language the app shows.
+func ArcDonutChartMembersMore(names string, count int) string {
+	return Catalog.Say("arcDonutChartMembersMore", map[string]any{"names": names, "count": count})
+}
+
+// ArcDonutChartMembersMore says "{names} and {count} more"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartMembersMore(names string, count int) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartMembersMore", map[string]any{"names": names, "count": count})
+}
+
 // ArcDonutChartOfTotal says "of {total}"
 // in the language the app shows.
 func ArcDonutChartOfTotal(total string) string {
@@ -1220,6 +1316,114 @@ func ArcDonutChartOfTotal(total string) string {
 // in the language of msgs.
 func (msgs Messages) ArcDonutChartOfTotal(total string) string {
 	return Catalog.Format(msgs.locale, "arcDonutChartOfTotal", map[string]any{"total": total})
+}
+
+// ArcDonutChartRing says "{label}. Use the arrow keys to read each segment."
+// in the language the app shows.
+func ArcDonutChartRing(label string) string {
+	return Catalog.Say("arcDonutChartRing", map[string]any{"label": label})
+}
+
+// ArcDonutChartRing says "{label}. Use the arrow keys to read each segment."
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartRing(label string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartRing", map[string]any{"label": label})
+}
+
+// ArcDonutChartSegment says "{label}, {value}, {share}"
+// in the language the app shows.
+func ArcDonutChartSegment(label string, value string, share string) string {
+	return Catalog.Say("arcDonutChartSegment", map[string]any{"label": label, "value": value, "share": share})
+}
+
+// ArcDonutChartSegment says "{label}, {value}, {share}"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartSegment(label string, value string, share string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartSegment", map[string]any{"label": label, "value": value, "share": share})
+}
+
+// ArcDonutChartSegmentColumn says "Segment"
+// in the language the app shows.
+func ArcDonutChartSegmentColumn() string {
+	return Catalog.Say("arcDonutChartSegmentColumn", nil)
+}
+
+// ArcDonutChartSegmentColumn says "Segment"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartSegmentColumn() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartSegmentColumn", nil)
+}
+
+// ArcDonutChartSegmentSeparator says ". "
+// in the language the app shows.
+func ArcDonutChartSegmentSeparator() string {
+	return Catalog.Say("arcDonutChartSegmentSeparator", nil)
+}
+
+// ArcDonutChartSegmentSeparator says ". "
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartSegmentSeparator() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartSegmentSeparator", nil)
+}
+
+// ArcDonutChartSeparator says ", "
+// in the language the app shows.
+func ArcDonutChartSeparator() string {
+	return Catalog.Say("arcDonutChartSeparator", nil)
+}
+
+// ArcDonutChartSeparator says ", "
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartSeparator() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartSeparator", nil)
+}
+
+// ArcDonutChartShareColumn says "Share"
+// in the language the app shows.
+func ArcDonutChartShareColumn() string {
+	return Catalog.Say("arcDonutChartShareColumn", nil)
+}
+
+// ArcDonutChartShareColumn says "Share"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartShareColumn() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartShareColumn", nil)
+}
+
+// ArcDonutChartShown says "{label} shown. {totalLabel} {total}."
+// in the language the app shows.
+func ArcDonutChartShown(label string, totalLabel string, total string) string {
+	return Catalog.Say("arcDonutChartShown", map[string]any{"label": label, "totalLabel": totalLabel, "total": total})
+}
+
+// ArcDonutChartShown says "{label} shown. {totalLabel} {total}."
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartShown(label string, totalLabel string, total string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartShown", map[string]any{"label": label, "totalLabel": totalLabel, "total": total})
+}
+
+// ArcDonutChartSummary says "{label}. {totalLabel} {total}. {segments}."
+// in the language the app shows.
+func ArcDonutChartSummary(label string, totalLabel string, total string, segments string) string {
+	return Catalog.Say("arcDonutChartSummary", map[string]any{"label": label, "totalLabel": totalLabel, "total": total, "segments": segments})
+}
+
+// ArcDonutChartSummary says "{label}. {totalLabel} {total}. {segments}."
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartSummary(label string, totalLabel string, total string, segments string) string {
+	return Catalog.Format(msgs.locale, "arcDonutChartSummary", map[string]any{"label": label, "totalLabel": totalLabel, "total": total, "segments": segments})
+}
+
+// ArcDonutChartValueColumn says "Value"
+// in the language the app shows.
+func ArcDonutChartValueColumn() string {
+	return Catalog.Say("arcDonutChartValueColumn", nil)
+}
+
+// ArcDonutChartValueColumn says "Value"
+// in the language of msgs.
+func (msgs Messages) ArcDonutChartValueColumn() string {
+	return Catalog.Format(msgs.locale, "arcDonutChartValueColumn", nil)
 }
 
 // ArcDrawerClose says "Close drawer"
@@ -7966,6 +8170,18 @@ func (msgs Messages) UiBlockNo() string {
 	return Catalog.Format(msgs.locale, "uiBlockNo", nil)
 }
 
+// UiBlockNoData says "No data yet"
+// in the language the app shows.
+func UiBlockNoData() string {
+	return Catalog.Say("uiBlockNoData", nil)
+}
+
+// UiBlockNoData says "No data yet"
+// in the language of msgs.
+func (msgs Messages) UiBlockNoData() string {
+	return Catalog.Format(msgs.locale, "uiBlockNoData", nil)
+}
+
 // UiBlockOpenLink says "Open link"
 // in the language the app shows.
 func UiBlockOpenLink() string {
@@ -8108,6 +8324,18 @@ func UiBlockTotal() string {
 // in the language of msgs.
 func (msgs Messages) UiBlockTotal() string {
 	return Catalog.Format(msgs.locale, "uiBlockTotal", nil)
+}
+
+// UiBlockUnit says "Unit: {unit}"
+// in the language the app shows.
+func UiBlockUnit(unit string) string {
+	return Catalog.Say("uiBlockUnit", map[string]any{"unit": unit})
+}
+
+// UiBlockUnit says "Unit: {unit}"
+// in the language of msgs.
+func (msgs Messages) UiBlockUnit(unit string) string {
+	return Catalog.Format(msgs.locale, "uiBlockUnit", map[string]any{"unit": unit})
 }
 
 // UiBlockValue says "Value"
