@@ -213,4 +213,5 @@ Read these sub-documents on demand when the scenario arises — they are not nee
 | Viewing system status or worker load | `references/system-status.md` |
 | Understanding entity relationships (Message / Task / Execution / Worker) | `references/entity-relationships.md` |
 | Creating scheduled / countdown tasks, or filtering tasks by type | `references/task-scheduling.md` |
+| Setting up a watcher that digests observed group chats | `references/watching.md` |
 | Answering with charts, steps, cards, colors, metrics, checklists or forms | `references/ui-blocks.md` |

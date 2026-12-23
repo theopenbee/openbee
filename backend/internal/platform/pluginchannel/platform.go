@@ -18,6 +18,7 @@ import (
 const (
 	sendTimeout    = 120 * time.Second
 	migrateTimeout = 30 * time.Second
+	observeTimeout = 10 * time.Second
 )
 
 type SessionKeyMigrator interface {
@@ -29,14 +30,15 @@ type Platform struct {
 	mediaSvc *media.Service
 	migrator SessionKeyMigrator
 	actions  UIActions
+	observed Observations
 	sup      *Supervisor
 
 	mu       sync.RWMutex
 	dispatch func(platform.InboundMessage)
 }
 
-func New(spec Spec, mediaSvc *media.Service, migrator SessionKeyMigrator, actions UIActions) *Platform {
-	p := &Platform{id: spec.ChannelID, mediaSvc: mediaSvc, migrator: migrator, actions: actions}
+func New(spec Spec, mediaSvc *media.Service, migrator SessionKeyMigrator, actions UIActions, observed Observations) *Platform {
+	p := &Platform{id: spec.ChannelID, mediaSvc: mediaSvc, migrator: migrator, actions: actions, observed: observed}
 	spec.OnRequest = p.handleRequest
 	p.sup = NewSupervisor(spec, p.handleNotify)
 	return p
@@ -53,6 +55,8 @@ func (p *Platform) handleNotify(method string, params json.RawMessage) {
 		p.handleInbound(params)
 	case "migrate_chat":
 		p.handleMigrateChat(params)
+	case "observe":
+		p.handleObserve(params)
 	default:
 		p.sup.log.Debug("ignoring plugin notification", zap.String("method", method))
 	}
@@ -85,6 +89,28 @@ func (p *Platform) handleMigrateChat(params json.RawMessage) {
 		return
 	}
 	p.sup.log.Info("migrated chat sessions", zap.String("from", from), zap.String("to", to), zap.Int64("tasks", n))
+}
+
+func (p *Platform) handleObserve(params json.RawMessage) {
+	if p.observed == nil {
+		p.sup.log.Debug("dropping observed message: observations are not stored")
+		return
+	}
+	var in ObserveParams
+	if err := json.Unmarshal(params, &in); err != nil {
+		p.sup.log.Warn("dropping malformed observe notification", zap.Error(err))
+		return
+	}
+	o, err := ToObservation(p.id, p.mediaSvc, in)
+	if err != nil {
+		p.sup.log.Warn("dropping invalid observe notification", zap.Error(err))
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), observeTimeout)
+	defer cancel()
+	if _, err := p.observed.Insert(ctx, o); err != nil {
+		p.sup.log.Error("store observed message failed", zap.String("chat_id", o.ChatID), zap.Error(err))
+	}
 }
 
 func (p *Platform) handleInbound(params json.RawMessage) {

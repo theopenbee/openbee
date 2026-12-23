@@ -315,6 +315,10 @@
     "readMessages": {
       "title": "Read Messages",
       "description": "Allows listing and viewing message records"
+    },
+    "readObservations": {
+      "title": "Read Observed Messages",
+      "description": "Allows reading group messages that channels observed without the bot being addressed"
     }
   },
   "envConfig": {

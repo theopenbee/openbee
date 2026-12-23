@@ -93,6 +93,18 @@ type InboundParams struct {
 	Time         int64           `json:"time,omitempty"`
 }
 
+type ObserveParams struct {
+	ChatID      string          `json:"chat_id"`
+	ChatName    string          `json:"chat_name,omitempty"`
+	SenderID    string          `json:"sender_id"`
+	SenderName  string          `json:"sender_name,omitempty"`
+	MessageID   string          `json:"message_id,omitempty"`
+	Text        string          `json:"text,omitempty"`
+	Attachments []Attachment    `json:"attachments,omitempty"`
+	Context     json.RawMessage `json:"context,omitempty"`
+	Time        int64           `json:"time,omitempty"`
+}
+
 type Attachment struct {
 	Type string `json:"type"`
 	Path string `json:"path"`

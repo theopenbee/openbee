@@ -53,6 +53,23 @@ return items.map((m) => ({ sent_at: m.sent_at, status: m.status, content: m.cont
 - Times are Unix milliseconds; pagination defaults to 50 per page, max 100
 - All filters combine freely
 
+**`read:observations`**
+
+Group chat messages that did not address the bot, recorded by channels with observing turned on. See `watching.md`.
+
+```js
+const since = Date.now() - 24 * 60 * 60 * 1000;
+return await openbee.list_observed_chats({ observed_at_from: since });
+```
+
+```js
+return await openbee.list_observations({ platform: "telegram", chat_id: "<chat_id>", observed_at_from: Date.now() - 24 * 60 * 60 * 1000, page_size: 200 });
+```
+
+- `list_observations` returns oldest first; filters `platform`, `chat_id`, `observed_at_from`, `observed_at_to`; pagination defaults to 50 per page, max 200
+- `list_observed_chats` returns `{ platform, chat_id, chat_name, count, last_observed_at }` per chat, newest activity first
+- Observations are kept for 30 days
+
 Combine calls and trim results in one script instead of making many tool calls:
 
 ```js

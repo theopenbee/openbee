@@ -33,7 +33,7 @@ type EngineRunner interface {
 	Check(ctx context.Context) (pluginengine.CheckResult, error)
 }
 
-func PluginChannelFactory(runtime *plugin.RuntimeResolver, mediaSvc *media.Service, migrator pluginchannel.SessionKeyMigrator, actions pluginchannel.UIActions, language string) Factory {
+func PluginChannelFactory(runtime *plugin.RuntimeResolver, mediaSvc *media.Service, migrator pluginchannel.SessionKeyMigrator, actions pluginchannel.UIActions, observed pluginchannel.Observations, language string) Factory {
 	return func(s InstanceSpec) Instance {
 		return pluginchannel.New(pluginchannel.Spec{
 			ChannelID: s.ID,
@@ -51,6 +51,6 @@ func PluginChannelFactory(runtime *plugin.RuntimeResolver, mediaSvc *media.Servi
 				DataDir:         s.DataDir,
 				MediaDir:        mediaSvc.InboundDir(),
 			},
-		}, mediaSvc, migrator, actions)
+		}, mediaSvc, migrator, actions, observed)
 	}
 }

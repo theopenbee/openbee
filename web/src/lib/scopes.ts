@@ -1,6 +1,7 @@
 export const SCOPE_READ_WORKERS = "read:workers"
 export const SCOPE_READ_TASKS = "read:tasks"
 export const SCOPE_READ_MESSAGES = "read:messages"
+export const SCOPE_READ_OBSERVATIONS = "read:observations"
 
 export interface ScopeDef {
   id: string
@@ -23,6 +24,11 @@ export const KNOWN_SCOPES: ScopeDef[] = [
     id: SCOPE_READ_MESSAGES,
     titleKey: "scopes.readMessages.title",
     descriptionKey: "scopes.readMessages.description",
+  },
+  {
+    id: SCOPE_READ_OBSERVATIONS,
+    titleKey: "scopes.readObservations.title",
+    descriptionKey: "scopes.readObservations.description",
   },
 ]
 

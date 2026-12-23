@@ -21,6 +21,8 @@ type Task = { ID: string; MessageID: string; SessionKey: string; Platform: strin
 type Message = { id: string; session_key: string; platform: string; content: string; status: "received" | "feeding" | "bee_processed" | "merged" | "failed"; received_at: number };
 type OutboundMessage = { id: string; session_key: string; platform: string; content: string; status: "sent" | "failed"; source_type: "bee" | "worker" | "system"; source_id: string; inbound_msg_id: string; error: string; sent_at: number; kind: string };
 type Constraint = { key: string; value: string; updated_at: number };
+type Observation = { id: string; platform: string; chat_id: string; chat_name: string; sender_id: string; sender_name: string; content: string; context?: Record<string, unknown>; observed_at: number };
+type ObservedChat = { platform: string; chat_id: string; chat_name: string; count: number; last_observed_at: number };
 type ActiveTasksConfirmation = { requires_confirmation: true; reason: "active_tasks"; running_tasks: { task_id: string; instruction: string; status: string }[]; message: string };`
 
 var apiMethods = []apiMethod{
@@ -30,7 +32,7 @@ send_message(args: { message_id?: string; session_key?: string; content?: string
 list_workers(args?: { name?: string; id?: string; page?: number; page_size?: number }): Promise<Page<WorkerBrief>>;`},
 	{utils.GetWorker, `get_worker(args: { worker_id: string }): Promise<Worker>;`},
 	{utils.GetWorkerStatus, `get_worker_status(args: { worker_id: string }): Promise<{ worker_id: string; name: string; status: string; pending_tasks_count: number; current_execution: { id: string; task_id: string; instruction: string; started_at: number } | null }>;`},
-	{utils.CreateWorker, `/** engine: one of the enabled engines, empty for the server default. permission_scopes: comma-separated, from read:workers, read:tasks, read:messages. engine_args: extra CLI flags per engine, e.g. { claude: "--effort high" }. engine_models: model per engine, e.g. { opencode: "deepseek/deepseek-flash" }. */
+	{utils.CreateWorker, `/** engine: one of the enabled engines, empty for the server default. permission_scopes: comma-separated, from read:workers, read:tasks, read:messages, read:observations. engine_args: extra CLI flags per engine, e.g. { claude: "--effort high" }. engine_models: model per engine, e.g. { opencode: "deepseek/deepseek-flash" }. */
 create_worker(args: { name: string; description?: string; constraints?: string; work_dir?: string; engine?: string; permission_scopes?: string; engine_args?: Record<string, string>; engine_models?: Record<string, string> }): Promise<Worker>;`},
 	{utils.UpdateWorker, `/** Only the fields you pass change. permission_scopes replaces all scopes ("" clears them). In engine_args and engine_models an empty string removes that engine's entry and {} clears all. avatar "" shows the worker's initials instead of its avatar. */
 update_worker(args: { worker_id: string; name?: string; description?: string; constraints?: string; work_dir?: string; engine?: string; permission_scopes?: string; engine_args?: Record<string, string>; engine_models?: Record<string, string>; avatar?: string }): Promise<Worker>;`},
@@ -48,6 +50,10 @@ create_task(args: { message_id: string; worker_id: string; instruction: string; 
 list_messages(args?: { session_key?: string; platform?: string; status?: Message["status"]; received_at_from?: number; received_at_to?: number; page?: number; page_size?: number }): Promise<Page<Message>>;`},
 	{utils.ListOutboundMessages, `/** Messages openbee sent. Times are Unix ms. page_size defaults to 50, max 100. */
 list_outbound_messages(args?: { session_key?: string; platform?: string; status?: "sent" | "failed"; source_type?: "bee" | "worker" | "system"; source_id?: string; sent_at_from?: number; sent_at_to?: number; page?: number; page_size?: number }): Promise<Page<OutboundMessage>>;`},
+	{utils.ListObservations, `/** Group chat messages that did not address the bot, recorded by channels with observing turned on. Oldest first. Kept 30 days. Times are Unix ms. page_size defaults to 50, max 200. */
+list_observations(args?: { platform?: string; chat_id?: string; observed_at_from?: number; observed_at_to?: number; page?: number; page_size?: number }): Promise<Page<Observation>>;`},
+	{utils.ListObservedChats, `/** Chats with observed messages in the time range, newest activity first. */
+list_observed_chats(args?: { platform?: string; observed_at_from?: number; observed_at_to?: number }): Promise<ObservedChat[]>;`},
 	{utils.ListSessionContexts, `/** Agents (bee and workers) holding context in a session. */
 list_session_contexts(args: { session_key: string }): Promise<{ AgentID: string; AgentType: "bee" | "worker"; Engine: string; Name: string; UpdatedAt: number }[] | null>;`},
 	{utils.ClearSession, `/** Clear every agent's context in a session. Without force it may return a confirmation request instead of clearing: reason "multiple_workers" or "active_tasks". */

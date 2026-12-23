@@ -8,15 +8,17 @@ import (
 )
 
 const (
-	ScopeReadWorkers  = "read:workers"
-	ScopeReadTasks    = "read:tasks"
-	ScopeReadMessages = "read:messages"
+	ScopeReadWorkers      = "read:workers"
+	ScopeReadTasks        = "read:tasks"
+	ScopeReadMessages     = "read:messages"
+	ScopeReadObservations = "read:observations"
 )
 
 var AllScopes = []string{
 	ScopeReadWorkers,
 	ScopeReadTasks,
 	ScopeReadMessages,
+	ScopeReadObservations,
 }
 
 var validScopeSet = func() map[string]struct{} {
@@ -56,6 +58,8 @@ var workerToolScopes = map[string]string{
 	utils.ListTasks:            ScopeReadTasks,
 	utils.ListMessages:         ScopeReadMessages,
 	utils.ListOutboundMessages: ScopeReadMessages,
+	utils.ListObservations:     ScopeReadObservations,
+	utils.ListObservedChats:    ScopeReadObservations,
 }
 
 func WorkerToolScope(name string) (scope string, allowed bool) {

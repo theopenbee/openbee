@@ -262,6 +262,32 @@ The reply is the message's `ui` with every part's current `state`, so the plugin
 
 Tells openbee that a chat got a new id (for example a Telegram group upgraded to a supergroup). openbee moves pending and running tasks from session keys starting with `<id>:<from_chat_id>:` to `<id>:<to_chat_id>:`, so scheduled results keep reaching the chat. Both ids follow the `chat_id` rules; invalid notifications are logged and dropped.
 
+#### `observe` (notification)
+
+```json
+{
+  "chat_id": "-1001234",
+  "chat_name": "Product team",
+  "sender_id": "456",
+  "sender_name": "Alice",
+  "message_id": "m1",
+  "text": "we should ship on friday",
+  "attachments": [{ "type": "image", "path": "", "name": "photo.jpg" }],
+  "context": { "chat_type": "supergroup" },
+  "time": 1761300000000
+}
+```
+
+Records a group message that did not address the bot, for watcher workers to read later with `list_observations`. openbee never replies to it, reacts to it or creates a task from it, and deletes it after 30 days. Send it only when the user turned observing on in the plugin's settings (by convention a `bool` field `observe_groups`, default `false`), and keep messages that address the bot on `inbound`.
+
+| Field | Rules |
+|---|---|
+| `chat_id`, `sender_id`, `message_id`, `context`, `time` | As for `inbound`. `chat_id` must match the one `inbound` uses for that chat; `message_id` deduplicates. |
+| `chat_name`, `sender_name` | Optional display names. |
+| `text`, `attachments` | At least one must be non-empty. Don't download media for observed messages: send `type` and `name` with an empty `path`. |
+
+Invalid notifications are logged and dropped. openbee versions without observing ignore the notification.
+
 #### `log` (notification)
 
 `{"level": "debug" | "info" | "warn" | "error", "message": "...", "fields": {...}}` is written to the openbee log with component `plugin:<id>`.

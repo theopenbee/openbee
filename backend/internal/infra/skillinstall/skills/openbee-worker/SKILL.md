@@ -89,6 +89,8 @@ When executing any task, you must stay in sync with the user via `send_message`.
 3. **When the task ends (success or failure)**: After the task finishes or is aborted due to an unrecoverable error, call `send_message` to report the final result or failure reason; on failure, no need to request user decisions — end the task directly
 4. **When encountering an issue that requires consultation**: When you encounter a problem during execution that requires user decision, confirmation, or additional information, immediately call `send_message` to describe the issue; if options exist, pass them in `options`, then end the current task and wait for a new task
 
+Exception: a watch run (digesting observed group messages) sends nothing unless it has something worth telling the user, see `references/watching.md`.
+
 ### Notification Examples
 
 Each line is the arguments of one `send_message` call:
@@ -140,3 +142,4 @@ Read these sub-documents on demand when the scenario arises — they are not nee
 | Read-only queries with `execute` (workers, tasks, message history) | `references/api-reference.md` |
 | Understanding entity relationships (Message / Task / Execution / Worker / Session) | `references/entity-relationships.md` |
 | Answering with charts, steps, cards, colors, metrics, checklists or forms | `references/ui-blocks.md` |
+| A watch run: digesting observed group messages | `references/watching.md` |

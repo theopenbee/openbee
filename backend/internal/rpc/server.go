@@ -44,6 +44,7 @@ type Server struct {
 	executionStore       *store.ExecutionStore
 	constraintStore      *store.ConstraintStore
 	sessionStore         *store.SessionStore
+	observationStore     *store.ObservationStore
 	handoff              *localchat.Handoff
 	chats                WorkerChatCleaner
 }
@@ -59,6 +60,7 @@ func NewBeeServer(
 	es *store.ExecutionStore,
 	constraintStore *store.ConstraintStore,
 	sessionStore *store.SessionStore,
+	observationStore *store.ObservationStore,
 	handoff *localchat.Handoff,
 	chats WorkerChatCleaner,
 ) *Server {
@@ -73,6 +75,7 @@ func NewBeeServer(
 		executionStore:       es,
 		constraintStore:      constraintStore,
 		sessionStore:         sessionStore,
+		observationStore:     observationStore,
 		handoff:              handoff,
 		chats:                chats,
 	}

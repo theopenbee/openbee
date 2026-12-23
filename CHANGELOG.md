@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Workers can digest observed group chats and report what matters.
+
 ## [1.0.20] - 2026-12-22
 
 ### Added

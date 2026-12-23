@@ -74,7 +74,7 @@ func newUIPlatform(t *testing.T, mode string, actions UIActions, action string) 
 		Command:   fakePluginCommand(),
 		Env:       env,
 		Init:      InitializeParams{ProtocolVersion: 1, ChannelID: "good"},
-	}, newTestMedia(t), nil, actions)
+	}, newTestMedia(t), nil, actions, nil)
 	p.sup.initialBackoff = 10 * time.Millisecond
 	return p
 }

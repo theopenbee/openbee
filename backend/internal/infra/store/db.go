@@ -635,6 +635,26 @@ ALTER TABLE bee_executions ADD COLUMN instruction TEXT NOT NULL DEFAULT '';`,
 		name:    "add_ui_state_to_outbound_messages",
 		sql:     `ALTER TABLE bee_outbound_messages ADD COLUMN ui_state TEXT NOT NULL DEFAULT ''`,
 	},
+	{
+		version: 68,
+		name:    "create_table_bee_observations",
+		sql: `CREATE TABLE IF NOT EXISTS bee_observations (
+	id              TEXT PRIMARY KEY,
+	platform        TEXT NOT NULL,
+	chat_id         TEXT NOT NULL,
+	chat_name       TEXT NOT NULL DEFAULT '',
+	sender_id       TEXT NOT NULL,
+	sender_name     TEXT NOT NULL DEFAULT '',
+	platform_msg_id TEXT NOT NULL DEFAULT '',
+	content         TEXT NOT NULL,
+	context         TEXT NOT NULL DEFAULT '',
+	observed_at     INTEGER NOT NULL,
+	created_at      INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_observations_platform_msg_id ON bee_observations(platform_msg_id) WHERE platform_msg_id != '';
+CREATE INDEX IF NOT EXISTS idx_observations_observed_at ON bee_observations(observed_at);
+CREATE INDEX IF NOT EXISTS idx_observations_chat_observed_at ON bee_observations(platform, chat_id, observed_at);`,
+	},
 }
 
 type whereBuilder struct {

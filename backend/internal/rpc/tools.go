@@ -112,6 +112,10 @@ func (s *Server) beeCallTool(ctx context.Context, name string, args json.RawMess
 		return s.toolListMessages(ctx, args)
 	case utils.ListOutboundMessages:
 		return s.toolListOutboundMessages(ctx, args)
+	case utils.ListObservations:
+		return s.toolListObservations(ctx, args)
+	case utils.ListObservedChats:
+		return s.toolListObservedChats(ctx, args)
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", name)
 	}
@@ -1143,4 +1147,50 @@ func (s *Server) toolListOutboundMessages(ctx context.Context, args json.RawMess
 		return nil, fmt.Errorf("list outbound messages: %w", err)
 	}
 	return pagedResult(msgs, total, params.Page, params.PageSize), nil
+}
+
+func (s *Server) toolListObservations(ctx context.Context, args json.RawMessage) (any, error) {
+	var params struct {
+		Platform       string `json:"platform"`
+		ChatID         string `json:"chat_id"`
+		ObservedAtFrom int64  `json:"observed_at_from"`
+		ObservedAtTo   int64  `json:"observed_at_to"`
+		Page           int    `json:"page"`
+		PageSize       int    `json:"page_size"`
+	}
+	if err := json.Unmarshal(args, &params); err != nil {
+		return nil, fmt.Errorf("invalid args: %w", err)
+	}
+	var offset int
+	params.Page, params.PageSize, offset = normalizePage(params.Page, params.PageSize, 200)
+	items, total, err := s.observationStore.ListFiltered(ctx, store.ObservationFilter{
+		Platform:       params.Platform,
+		ChatID:         params.ChatID,
+		ObservedAtFrom: params.ObservedAtFrom,
+		ObservedAtTo:   params.ObservedAtTo,
+	}, params.PageSize, offset)
+	if err != nil {
+		return nil, fmt.Errorf("list observations: %w", err)
+	}
+	return pagedResult(items, total, params.Page, params.PageSize), nil
+}
+
+func (s *Server) toolListObservedChats(ctx context.Context, args json.RawMessage) (any, error) {
+	var params struct {
+		Platform       string `json:"platform"`
+		ObservedAtFrom int64  `json:"observed_at_from"`
+		ObservedAtTo   int64  `json:"observed_at_to"`
+	}
+	if err := json.Unmarshal(args, &params); err != nil {
+		return nil, fmt.Errorf("invalid args: %w", err)
+	}
+	chats, err := s.observationStore.ListChats(ctx, store.ObservationFilter{
+		Platform:       params.Platform,
+		ObservedAtFrom: params.ObservedAtFrom,
+		ObservedAtTo:   params.ObservedAtTo,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list observed chats: %w", err)
+	}
+	return chats, nil
 }

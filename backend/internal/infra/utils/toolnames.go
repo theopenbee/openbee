@@ -23,4 +23,6 @@ const (
 	ClearWorkerSession   = "clear_worker_session"
 	ListMessages         = "list_messages"
 	ListOutboundMessages = "list_outbound_messages"
+	ListObservations     = "list_observations"
+	ListObservedChats    = "list_observed_chats"
 )

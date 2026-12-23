@@ -44,6 +44,18 @@ openbee plugin list                # 查看所有插件及其运行状态
 openbee plugin configure claude --set path=/path/to/claude
 ```
 
+## 旁听群聊
+
+在渠道设置里打开「旁听群消息」后，该渠道会记录群里没有 @机器人 的消息。Bee 不会回复这些消息；由一个 watcher 员工按计划消化，只在有要紧事时才给你发消息。让 Bee 帮你建一个就行，比如"每天早上帮我看看群聊"。记录保留 30 天。
+
+| 渠道 | 额外要求 |
+|---|---|
+| Telegram | 关闭隐私模式（BotFather `/setprivacy` → Disable，然后把机器人重新拉进群），或者把机器人设为群管理员 |
+| Discord | 在开发者后台打开 Message Content intent |
+| 飞书 | 应用开通 `im:message.group_msg` 权限（获取群组中所有消息） |
+
+开启前请告知群成员。
+
 ## 头像
 
 头像插件装好即启用。之后新建的员工会随机分配一个还没人用的头像，已有员工保持文字头像。要换头像，编辑员工，选一个、随机一个或改回文字头像即可。停用或卸载插件后，员工改回显示文字头像。

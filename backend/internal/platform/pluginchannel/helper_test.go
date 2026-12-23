@@ -102,6 +102,9 @@ func fakePluginMain() {
 			if mode == "emit_inbound" {
 				notify("inbound", map[string]any{"chat_id": "c1", "sender_id": "u1", "text": "hi", "message_id": "m9"})
 			}
+			if mode == "emit_observe" {
+				notify("observe", map[string]any{"chat_id": "g1", "chat_name": "Team", "sender_id": "u2", "sender_name": "Bob", "text": "lunch?", "message_id": "m10"})
+			}
 		case "send":
 			notify("inbound", map[string]any{"chat_id": "echo", "sender_id": "echo", "text": string(msg.Params)})
 			reply(msg.ID, map[string]any{})

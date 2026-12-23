@@ -44,6 +44,18 @@ An engine plugin drives an agent CLI, so install the CLI and sign in to it first
 openbee plugin configure claude --set path=/path/to/claude
 ```
 
+## Watching group chats
+
+Turn on **Observe group messages** in a channel's settings and that channel records group messages that don't address the bot. Bee never answers them; a watcher worker digests them on a schedule and messages you only when something matters. Ask Bee to set one up, e.g. "watch my group chats every morning". Recorded messages are kept for 30 days.
+
+| Channel | What else it needs |
+|---|---|
+| Telegram | Privacy mode off (BotFather `/setprivacy` → Disable, then re-add the bot), or the bot is a group admin |
+| Discord | Message Content intent enabled in the Developer Portal |
+| Feishu | The app's `im:message.group_msg` permission |
+
+Tell the group before you turn it on.
+
 ## Avatars
 
 An avatar plugin is enabled when it is installed. New workers then get a random avatar that no other worker uses yet; existing workers keep their initials. To change a worker's avatar, edit the worker and pick another one, a random one, or initials. Disable or remove the plugin and workers show their initials again.

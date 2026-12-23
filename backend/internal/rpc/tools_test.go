@@ -145,7 +145,7 @@ func buildTestServer(t *testing.T, senders platform.SenderMap, cards platform.Pl
 	})
 	ms := store.NewMessageStore(db)
 	handoff := localchat.NewHandoff(ms, ts, cards, local.NewEventPublisher(local.NewSSEHub()))
-	srv := rpc.NewBeeServer(ws, mgr, ts, ms, store.NewOutboundMessageStore(db), senders, clearSvc, es, store.NewConstraintStore(db), ss, handoff, chats)
+	srv := rpc.NewBeeServer(ws, mgr, ts, ms, store.NewOutboundMessageStore(db), senders, clearSvc, es, store.NewConstraintStore(db), ss, store.NewObservationStore(db), handoff, chats)
 	return srv, db, stopper, disp
 }
 

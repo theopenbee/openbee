@@ -29,6 +29,7 @@ import (
 	"github.com/theopenbee/openbee/internal/domain/execution"
 	"github.com/theopenbee/openbee/internal/domain/localchat"
 	"github.com/theopenbee/openbee/internal/domain/msgingest"
+	"github.com/theopenbee/openbee/internal/domain/observation"
 	"github.com/theopenbee/openbee/internal/domain/pluginmgr"
 	"github.com/theopenbee/openbee/internal/domain/session"
 	"github.com/theopenbee/openbee/internal/domain/task"
@@ -226,7 +227,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 	localIngest := msgingest.New(s.msgStore, 100*time.Millisecond, cmdChain, msgingest.WithCommandHistory())
 
 	workerChats := localchat.NewChatCleanup(s.localChatStore, clearSvc, s.taskStore)
-	beeRPCSrv := rpc.NewBeeServer(s.workerStore, mgr, s.taskStore, s.msgStore, s.outboundMsgStore, sendersByPlatform, clearSvc, s.execStore, s.constraintStore, s.sessionStore, handoff, workerChats)
+	beeRPCSrv := rpc.NewBeeServer(s.workerStore, mgr, s.taskStore, s.msgStore, s.outboundMsgStore, sendersByPlatform, clearSvc, s.execStore, s.constraintStore, s.sessionStore, s.observationStore, handoff, workerChats)
 
 	if err := legacyChat.Restore(context.Background(), s.userStore.AdminID); err != nil {
 		logger.Error("restore legacy local chat", zap.Error(err))
@@ -256,6 +257,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		func(ctx context.Context) { disp.Run(ctx) },
 		func(ctx context.Context) { reconciler.Run(ctx) },
 		func(ctx context.Context) { tokenSyncer.Run(ctx) },
+		func(ctx context.Context) { observation.NewPruner(s.observationStore).Run(ctx) },
 	}
 	runners = append(runners, func(ctx context.Context) {
 		pluginMgr.Start(ctx, ingest.Dispatch, ingest.SetPlatformBotNames)
@@ -297,6 +299,7 @@ type appStores struct {
 	userStore         *store.UserStore
 	pluginSettings    *store.PluginSettingsStore
 	localChatStore    *store.LocalChatStore
+	observationStore  *store.ObservationStore
 }
 
 func buildStores(cfg config.DatabaseConfig) (*sql.DB, appStores, error) {
@@ -318,6 +321,7 @@ func buildStores(cfg config.DatabaseConfig) (*sql.DB, appStores, error) {
 		userStore:         store.NewUserStore(db),
 		pluginSettings:    store.NewPluginSettingsStore(db),
 		localChatStore:    store.NewLocalChatStore(db),
+		observationStore:  store.NewObservationStore(db),
 	}, nil
 }
 
@@ -431,7 +435,7 @@ func buildPluginManager(cfg config.Config, s appStores, senders *platform.Sender
 		WrapSender: func(id string, sender platform.PlatformSenderAdapter) platform.PlatformSenderAdapter {
 			return store.NewLoggingPlatformSenderAdapter(sender, s.outboundMsgStore, id)
 		},
-		Factory: pluginmgr.PluginChannelFactory(runtime, media.NewService(), s.taskStore, uiaction.New(s.outboundMsgStore, s.workerStore), cfg.Language),
+		Factory: pluginmgr.PluginChannelFactory(runtime, media.NewService(), s.taskStore, uiaction.New(s.outboundMsgStore, s.workerStore), s.observationStore, cfg.Language),
 		EngineFactory: func(spec pluginengine.Spec) pluginmgr.EngineRunner {
 			spec.Runtime = runtime
 			return pluginengine.New(spec)

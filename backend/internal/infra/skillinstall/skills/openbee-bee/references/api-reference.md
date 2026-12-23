@@ -76,6 +76,7 @@ Permission scopes control which read-only calls a worker may make. The Bee is ne
 | `read:workers` | `list_workers`, `get_worker`, `get_worker_status` |
 | `read:tasks` | `list_tasks` |
 | `read:messages` | `list_messages`, `list_outbound_messages` |
+| `read:observations` | `list_observations`, `list_observed_chats` |
 
 A worker without the scope gets `permission denied: scope <scope> required`.
 

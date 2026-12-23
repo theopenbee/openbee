@@ -314,6 +314,10 @@
     "readMessages": {
       "title": "查询消息",
       "description": "允许列出和查看消息记录"
+    },
+    "readObservations": {
+      "title": "查询旁听消息",
+      "description": "允许读取渠道旁听到的群消息（没有 @机器人 的消息）"
     }
   },
   "envConfig": {
