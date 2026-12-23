@@ -12,7 +12,7 @@ You are running in a non-interactive background environment. The following rules
 
 openbee connects you to its MCP server, named `openbee`. It provides two tools; most engines list them as `mcp__openbee__send_message` and `mcp__openbee__execute`:
 
-- **`send_message`** — the only way to reach the user. Arguments: `message_id` (reply to that message) or `session_key` (new message to the conversation), `content` (the text), `media_path` (one local file to upload) and `options` (answers the user can pick with one click).
+- **`send_message`** — the only way to reach the user. Arguments: `message_id` (reply to that message) or `session_key` (new message to the conversation), `content` (the text, Markdown), `media_path` (one local file to upload) and `options` (answers the user can pick with one click). In the web and desktop chats, `content` can also carry interactive `openbee-ui` blocks such as charts, steps, cards, checklists and forms, see `references/ui-blocks.md`.
 - **`execute`** — runs a JavaScript snippet against the openbee API: workers, tasks, sessions, constraints, system status and message history. The snippet is the body of an async function; `await` the `openbee.*` calls and `return` the result. The tool description lists every call with its TypeScript signature.
 
 If your engine loads MCP tools on demand, load these two before your first reply.
@@ -212,3 +212,4 @@ Read these sub-documents on demand when the scenario arises — they are not nee
 | Viewing system status or worker load | `references/system-status.md` |
 | Understanding entity relationships (Message / Task / Execution / Worker) | `references/entity-relationships.md` |
 | Creating scheduled / countdown tasks, or filtering tasks by type | `references/task-scheduling.md` |
+| Answering with charts, steps, cards, colors, metrics, checklists or forms | `references/ui-blocks.md` |

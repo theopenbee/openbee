@@ -26,6 +26,7 @@ import (
 	"github.com/theopenbee/openbee/internal/infra/utils"
 	"github.com/theopenbee/openbee/internal/platform"
 	"github.com/theopenbee/openbee/internal/platform/local"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 // CallTool is exported for testing only.
@@ -648,6 +649,11 @@ func (s *Server) toolSendMessage(ctx context.Context, args json.RawMessage) (any
 	if err := validateOptions(params.Options, params.Content); err != nil {
 		return nil, err
 	}
+	content, err := uiblock.Normalize(params.Content)
+	if err != nil {
+		return nil, err
+	}
+	params.Content = content
 
 	sourceType := store.SourceTypeBee
 	sourceID := ""
@@ -664,6 +670,10 @@ func (s *Server) toolSendMessage(ctx context.Context, args json.RawMessage) (any
 	base.SourceType = sourceType
 	base.SourceID = sourceID
 	base.ExecutionID = executionID
+
+	if !platform.SendsUI(sender) {
+		params.Content = uiblock.Markdown(params.Content, i18n.M.Runtime.UIBlock.Labels())
+	}
 
 	if sourceType == store.SourceTypeWorker && params.Content != "" && base.ReplyTo.Platform != local.PlatformID {
 		params.Content = s.workerDisplayName(sourceID) + "\n" + params.Content

@@ -12,7 +12,7 @@ You are running in a non-interactive background environment. The following rules
 
 openbee connects you to its MCP server, named `openbee`. It provides two tools; most engines list them as `mcp__openbee__send_message` and `mcp__openbee__execute`:
 
-- **`send_message`** — the only way to reach the user. Arguments: `message_id` or `session_key` (the target, see "Task Input Metadata"), `content` (the text), `media_path` (one local file to upload) and `options` (answers the user can pick with one click).
+- **`send_message`** — the only way to reach the user. Arguments: `message_id` or `session_key` (the target, see "Task Input Metadata"), `content` (the text, Markdown), `media_path` (one local file to upload) and `options` (answers the user can pick with one click). In the web and desktop chats, `content` can also carry interactive `openbee-ui` blocks such as charts, steps, cards, checklists and forms, see `references/ui-blocks.md`.
 - **`execute`** — runs a JavaScript snippet against the openbee API for read-only queries, see `references/api-reference.md`.
 
 If your engine loads MCP tools on demand, load these two before your first reply.
@@ -137,3 +137,4 @@ Read these sub-documents on demand when the scenario arises — they are not nee
 |-----------------|------|
 | Read-only queries with `execute` (workers, tasks, message history) | `references/api-reference.md` |
 | Understanding entity relationships (Message / Task / Execution / Worker / Session) | `references/entity-relationships.md` |
+| Answering with charts, steps, cards, colors, metrics, checklists or forms | `references/ui-blocks.md` |

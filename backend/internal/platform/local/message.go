@@ -1,5 +1,7 @@
 package local
 
+import "github.com/theopenbee/openbee/internal/uiblock"
+
 const (
 	EventMessage       = "message"
 	EventMessageUpdate = "message_update"
@@ -49,16 +51,17 @@ type Button struct {
 }
 
 type ChatMessage struct {
-	ID          string       `json:"id"`
-	Sender      Sender       `json:"sender"`
-	Kind        string       `json:"kind"`
-	Content     string       `json:"content"`
-	MediaPaths  []string     `json:"media_paths,omitempty"`
-	TS          int64        `json:"ts"`
-	ExecutionID string       `json:"execution_id,omitempty"`
-	Handoff     *HandoffInfo `json:"handoff,omitempty"`
-	Buttons     []Button     `json:"buttons,omitempty"`
-	Choice      *int         `json:"choice,omitempty"`
+	ID          string                   `json:"id"`
+	Sender      Sender                   `json:"sender"`
+	Kind        string                   `json:"kind"`
+	Content     string                   `json:"content"`
+	MediaPaths  []string                 `json:"media_paths,omitempty"`
+	TS          int64                    `json:"ts"`
+	ExecutionID string                   `json:"execution_id,omitempty"`
+	Handoff     *HandoffInfo             `json:"handoff,omitempty"`
+	Buttons     []Button                 `json:"buttons,omitempty"`
+	Choice      *int                     `json:"choice,omitempty"`
+	UIState     map[string]uiblock.State `json:"ui_state,omitempty"`
 }
 
 type Event struct {

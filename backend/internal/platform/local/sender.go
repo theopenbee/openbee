@@ -25,6 +25,8 @@ func NewLocalSender(pub *EventPublisher, mediaRoot string) *LocalSender {
 
 func (s *LocalSender) SendsButtons() bool { return true }
 
+func (s *LocalSender) SendsUI() bool { return true }
+
 func (s *LocalSender) Send(_ context.Context, msg platform.OutboundMessage) error {
 	if msg.ID == "" {
 		msg.ID = uuid.New().String()

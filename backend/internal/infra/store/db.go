@@ -630,6 +630,11 @@ ALTER TABLE bee_executions ADD COLUMN instruction TEXT NOT NULL DEFAULT '';`,
 		name:    "add_avatar_to_workers",
 		sql:     `ALTER TABLE bee_workers ADD COLUMN avatar TEXT NOT NULL DEFAULT ''`,
 	},
+	{
+		version: 67,
+		name:    "add_ui_state_to_outbound_messages",
+		sql:     `ALTER TABLE bee_outbound_messages ADD COLUMN ui_state TEXT NOT NULL DEFAULT ''`,
+	},
 }
 
 type whereBuilder struct {

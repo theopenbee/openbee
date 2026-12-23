@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"os"
@@ -24,11 +25,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/theopenbee/openbee/internal/domain/session"
 	"github.com/theopenbee/openbee/internal/infra/auth"
+	"github.com/theopenbee/openbee/internal/infra/i18n"
 	"github.com/theopenbee/openbee/internal/infra/logger"
 	"github.com/theopenbee/openbee/internal/infra/model"
 	"github.com/theopenbee/openbee/internal/infra/store"
 	"github.com/theopenbee/openbee/internal/platform"
 	"github.com/theopenbee/openbee/internal/platform/local"
+	"github.com/theopenbee/openbee/internal/uiblock"
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 )
@@ -250,6 +253,7 @@ func conversationPreview(m store.LastMessage) (string, []string) {
 	if m.MediaPath != "" {
 		paths = append(paths, filepath.Base(m.MediaPath))
 	}
+	text = uiblock.Preview(text, i18n.M.Runtime.UIBlock.Labels())
 	text = strings.Join(strings.Fields(text), " ")
 	if utf8.RuneCountInString(text) > previewMaxRunes {
 		text = string([]rune(text)[:previewMaxRunes])
@@ -484,6 +488,156 @@ func (h *LocalChatHandler) ChooseButton(c *gin.Context) {
 	c.JSON(http.StatusOK, updated)
 }
 
+var (
+	errBlockNotFound = errors.New("block not found")
+	errFormSubmitted = errors.New("form already submitted")
+	errInvalidItem   = errors.New("invalid item index")
+)
+
+type invalidValuesError struct{ err error }
+
+func (e invalidValuesError) Error() string { return e.err.Error() }
+
+func (h *LocalChatHandler) CheckItem(c *gin.Context) {
+	_, conv, ok := h.resolveConversation(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		Item    *int `json:"item" binding:"required"`
+		Checked bool `json:"checked"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	bid := c.Param("bid")
+	msg, err := h.outboundStore.UpdateUIState(c.Request.Context(), conv.sessionKey, c.Param("mid"), func(m store.OutboundMessage) (map[string]uiblock.State, error) {
+		b, ok := uiblock.Find(m.Content, bid)
+		if !ok || b.Type != uiblock.TypeChecklist {
+			return nil, errBlockNotFound
+		}
+		if *body.Item < 0 || *body.Item >= len(b.Items) {
+			return nil, errInvalidItem
+		}
+		state := maps.Clone(m.UIState)
+		if state == nil {
+			state = map[string]uiblock.State{}
+		}
+		checked := slices.Clone(state[bid].Checked)
+		if len(checked) != len(b.Items) {
+			checked = make([]bool, len(b.Items))
+			for i, it := range b.Items {
+				checked[i] = it.Checked
+			}
+		}
+		checked[*body.Item] = body.Checked
+		state[bid] = uiblock.State{Checked: checked}
+		return state, nil
+	})
+	if !h.uiStateSaved(c, err) {
+		return
+	}
+	mediaDir, _ := local.MediaDir(h.mediaRoot, conv.sessionKey)
+	updated := outboundChatMessage(msg, mediaDir)
+	h.publisher.MessageUpdate(conv.sessionKey, updated)
+	c.JSON(http.StatusOK, updated)
+}
+
+func (h *LocalChatHandler) SubmitForm(c *gin.Context) {
+	uid, conv, ok := h.resolveConversation(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	var body struct {
+		Values map[string]string `json:"values"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	bid := c.Param("bid")
+	var block uiblock.Block
+	var values map[string]string
+	msg, err := h.outboundStore.UpdateUIState(ctx, conv.sessionKey, c.Param("mid"), func(m store.OutboundMessage) (map[string]uiblock.State, error) {
+		b, ok := uiblock.Find(m.Content, bid)
+		if !ok || b.Type != uiblock.TypeForm {
+			return nil, errBlockNotFound
+		}
+		if len(m.UIState[bid].Values) > 0 {
+			return nil, errFormSubmitted
+		}
+		v, err := uiblock.Values(b, body.Values)
+		if err != nil {
+			return nil, invalidValuesError{err}
+		}
+		state := maps.Clone(m.UIState)
+		if state == nil {
+			state = map[string]uiblock.State{}
+		}
+		state[bid] = uiblock.State{Values: v}
+		block, values = b, v
+		return state, nil
+	})
+	if !h.uiStateSaved(c, err) {
+		return
+	}
+
+	mediaDir, _ := local.MediaDir(h.mediaRoot, conv.sessionKey)
+	updated := outboundChatMessage(msg, mediaDir)
+	h.publisher.MessageUpdate(conv.sessionKey, updated)
+
+	labels := i18n.M.Runtime.UIBlock.Labels()
+	text := h.replyPrefix(conv, msg) + cmp.Or(uiblock.Reply(block, values, labels), block.Submit, labels.Form)
+	if _, queued := h.postUserMessage(uid, conv, uuid.New().String(), text, nil); !queued {
+		reverted, err := h.outboundStore.UpdateUIState(context.WithoutCancel(ctx), conv.sessionKey, msg.ID, func(m store.OutboundMessage) (map[string]uiblock.State, error) {
+			state := maps.Clone(m.UIState)
+			delete(state, bid)
+			return state, nil
+		})
+		if err != nil {
+			logger.Error("reset local chat form", zap.String("message_id", msg.ID), zap.Error(err))
+		} else {
+			h.publisher.MessageUpdate(conv.sessionKey, outboundChatMessage(reverted, mediaDir))
+		}
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "message queue is full"})
+		return
+	}
+
+	c.JSON(http.StatusOK, updated)
+}
+
+func (h *LocalChatHandler) uiStateSaved(c *gin.Context, err error) bool {
+	var invalid invalidValuesError
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, sql.ErrNoRows):
+		c.JSON(http.StatusNotFound, gin.H{"error": "message not found"})
+	case errors.Is(err, errBlockNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+	case errors.Is(err, errFormSubmitted):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, errInvalidItem), errors.As(err, &invalid):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	}
+	return false
+}
+
+func (h *LocalChatHandler) replyPrefix(conv conversation, msg store.OutboundMessage) string {
+	if msg.SourceType != store.SourceTypeWorker || msg.SourceID == "" || conv.worker != nil && conv.worker.ID == msg.SourceID {
+		return ""
+	}
+	w, err := h.workers.GetByID(msg.SourceID)
+	if err != nil || w.Name == "" || strings.ContainsAny(w.Name, " \t\r\n") {
+		return ""
+	}
+	return "@" + w.Name + " "
+}
+
 func (h *LocalChatHandler) GetMessages(c *gin.Context) {
 	uid, conv, ok := h.resolveConversation(c)
 	if !ok {
@@ -615,6 +769,7 @@ func outboundChatMessage(r store.OutboundMessage, mediaDir string) local.ChatMes
 	if len(msg.Buttons) > 0 {
 		msg.Choice = r.ButtonChoice
 	}
+	msg.UIState = r.UIState
 	return msg
 }
 

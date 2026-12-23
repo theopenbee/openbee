@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"slices"
 	"time"
+
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 // Outbound message status constants.
@@ -30,29 +32,30 @@ const (
 const outboundMessageInsertColumns = `id, session_key, platform, content, media_path, status, platform_msg_id,
 	source_type, source_id, inbound_msg_id, error, retry_count, sent_at, created_at, kind, payload, execution_id, buttons`
 
-const outboundMessageColumns = outboundMessageInsertColumns + `, button_choice`
+const outboundMessageColumns = outboundMessageInsertColumns + `, button_choice, ui_state`
 
 // OutboundMessage is a row from the bee_outbound_messages table.
 type OutboundMessage struct {
-	ID            string           `json:"id"`
-	SessionKey    string           `json:"session_key"`
-	Platform      string           `json:"platform"`
-	Content       string           `json:"content"`
-	MediaPath     string           `json:"media_path"`
-	Status        string           `json:"status"`
-	PlatformMsgID string           `json:"platform_msg_id"`
-	SourceType    string           `json:"source_type"`
-	SourceID      string           `json:"source_id"`
-	InboundMsgID  string           `json:"inbound_msg_id"`
-	Error         string           `json:"error"`
-	RetryCount    int              `json:"retry_count"`
-	SentAt        int64            `json:"sent_at"`
-	CreatedAt     int64            `json:"created_at"`
-	Kind          string           `json:"kind"`
-	Payload       string           `json:"payload"`
-	ExecutionID   string           `json:"execution_id"`
-	Buttons       []OutboundButton `json:"buttons,omitempty"`
-	ButtonChoice  *int             `json:"button_choice,omitempty"`
+	ID            string                   `json:"id"`
+	SessionKey    string                   `json:"session_key"`
+	Platform      string                   `json:"platform"`
+	Content       string                   `json:"content"`
+	MediaPath     string                   `json:"media_path"`
+	Status        string                   `json:"status"`
+	PlatformMsgID string                   `json:"platform_msg_id"`
+	SourceType    string                   `json:"source_type"`
+	SourceID      string                   `json:"source_id"`
+	InboundMsgID  string                   `json:"inbound_msg_id"`
+	Error         string                   `json:"error"`
+	RetryCount    int                      `json:"retry_count"`
+	SentAt        int64                    `json:"sent_at"`
+	CreatedAt     int64                    `json:"created_at"`
+	Kind          string                   `json:"kind"`
+	Payload       string                   `json:"payload"`
+	ExecutionID   string                   `json:"execution_id"`
+	Buttons       []OutboundButton         `json:"buttons,omitempty"`
+	ButtonChoice  *int                     `json:"button_choice,omitempty"`
+	UIState       map[string]uiblock.State `json:"ui_state,omitempty"`
 }
 
 type OutboundButton struct {
@@ -73,16 +76,21 @@ func NewOutboundMessageStore(db *sql.DB) *OutboundMessageStore {
 
 func scanOutboundMessage(scanner interface{ Scan(...any) error }) (OutboundMessage, error) {
 	var m OutboundMessage
-	var buttons string
+	var buttons, uiState string
 	var choice sql.NullInt64
 	err := scanner.Scan(
 		&m.ID, &m.SessionKey, &m.Platform, &m.Content, &m.MediaPath,
 		&m.Status, &m.PlatformMsgID, &m.SourceType, &m.SourceID,
 		&m.InboundMsgID, &m.Error, &m.RetryCount, &m.SentAt, &m.CreatedAt,
-		&m.Kind, &m.Payload, &m.ExecutionID, &buttons, &choice,
+		&m.Kind, &m.Payload, &m.ExecutionID, &buttons, &choice, &uiState,
 	)
 	if err != nil {
 		return m, err
+	}
+	if uiState != "" {
+		if err := json.Unmarshal([]byte(uiState), &m.UIState); err != nil {
+			return m, err
+		}
 	}
 	if buttons != "" {
 		if err := json.Unmarshal([]byte(buttons), &m.Buttons); err != nil {
@@ -161,6 +169,42 @@ func (s *OutboundMessageStore) ResetButtonChoice(ctx context.Context, sessionKey
 		`UPDATE bee_outbound_messages SET button_choice = NULL WHERE id = ? AND session_key = ?`,
 		id, sessionKey)
 	return err
+}
+
+func (s *OutboundMessageStore) UpdateUIState(ctx context.Context, sessionKey, id string, update func(OutboundMessage) (map[string]uiblock.State, error)) (OutboundMessage, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return OutboundMessage{}, err
+	}
+	defer tx.Rollback()
+	msg, err := scanOutboundMessage(tx.QueryRowContext(ctx,
+		`SELECT `+outboundMessageColumns+` FROM bee_outbound_messages WHERE id = ? AND session_key = ?`,
+		id, sessionKey))
+	if err != nil {
+		return OutboundMessage{}, err
+	}
+	state, err := update(msg)
+	if err != nil {
+		return msg, err
+	}
+	encoded := ""
+	if len(state) > 0 {
+		b, err := json.Marshal(state)
+		if err != nil {
+			return msg, err
+		}
+		encoded = string(b)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE bee_outbound_messages SET ui_state = ? WHERE id = ? AND session_key = ?`,
+		encoded, id, sessionKey); err != nil {
+		return msg, err
+	}
+	if err := tx.Commit(); err != nil {
+		return msg, err
+	}
+	msg.UIState = state
+	return msg, nil
 }
 
 // OutboundMessageFilter holds optional filter criteria for ListFiltered.

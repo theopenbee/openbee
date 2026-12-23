@@ -76,3 +76,12 @@ func SendsButtons(s PlatformSenderAdapter) bool {
 	b, ok := s.(ButtonSender)
 	return ok && b.SendsButtons()
 }
+
+type UISender interface {
+	SendsUI() bool
+}
+
+func SendsUI(s PlatformSenderAdapter) bool {
+	u, ok := s.(UISender)
+	return ok && u.SendsUI()
+}

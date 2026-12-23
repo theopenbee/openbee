@@ -29,6 +29,7 @@ import (
 	"github.com/theopenbee/openbee/internal/infra/store"
 	"github.com/theopenbee/openbee/internal/platform"
 	"github.com/theopenbee/openbee/internal/platform/local"
+	"github.com/theopenbee/openbee/internal/uiblock"
 )
 
 const testUserID = "user-1"
@@ -180,6 +181,8 @@ func localChatRouter(h *LocalChatHandler) *gin.Engine {
 	r.GET("/local/conversations/:cid/messages", h.GetMessages)
 	r.POST("/local/conversations/:cid/messages", h.SendMessage)
 	r.POST("/local/conversations/:cid/messages/:mid/choice", h.ChooseButton)
+	r.POST("/local/conversations/:cid/messages/:mid/blocks/:bid/check", h.CheckItem)
+	r.POST("/local/conversations/:cid/messages/:mid/blocks/:bid/submit", h.SubmitForm)
 	r.POST("/local/conversations/:cid/read", h.MarkRead)
 	r.POST("/local/conversations/:cid/clear", h.Clear)
 	r.POST("/local/conversations/:cid/stop", h.Stop)
@@ -1703,4 +1706,156 @@ func TestChooseButtonUndoesChoiceWhenQueueIsFull(t *testing.T) {
 	history := getMessages(t, s.router, "")
 	require.Len(t, history.Messages, 1)
 	assert.Nil(t, history.Messages[0].Choice)
+}
+
+func seedBlockMessage(t *testing.T, s localChatTestServer, sessionKey, id string, source model.Worker) {
+	t.Helper()
+	content, err := uiblock.Normalize("Plan\n```openbee-ui\n" +
+		`{"type":"checklist","items":["Passport",{"label":"Charger","checked":true}]}` +
+		"\n```\n```openbee-ui\n" +
+		`{"type":"form","title":"Trip","fields":[{"name":"days","label":"Days","input":"number","min":1,"required":true},{"name":"pace","label":"Pace","input":"select","options":["Slow","Fast"]}]}` +
+		"\n```")
+	require.NoError(t, err)
+	msg := store.OutboundMessage{ID: id, Content: content, SourceType: store.SourceTypeBee, SentAt: 100}
+	if source.ID != "" {
+		msg.SourceType, msg.SourceID = store.SourceTypeWorker, source.ID
+	}
+	seedOutboundIn(t, s.outboundStore, sessionKey, msg)
+}
+
+func blockPath(cid, mid, bid, action string) string {
+	return "/local/conversations/" + cid + "/messages/" + mid + "/blocks/" + bid + "/" + action
+}
+
+func TestCheckItemStoresStateAndPublishes(t *testing.T) {
+	s := newLocalChatServer(t)
+	seedBlockMessage(t, s, testSessionKey, "o1", model.Worker{})
+	events, unsub := s.hub.Subscribe(testUserID)
+	defer unsub()
+
+	rec := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b1", "check"), map[string]any{"item": 0, "checked": true})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var res local.ChatMessage
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
+	assert.Equal(t, map[string]uiblock.State{"b1": {Checked: []bool{true, true}}}, res.UIState)
+	update := nextHubEvent(t, events)
+	assert.Equal(t, local.EventMessageUpdate, update.Type)
+	require.NotNil(t, update.Message)
+	assert.Equal(t, res.UIState, update.Message.UIState)
+
+	rec = postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b1", "check"), map[string]any{"item": 1, "checked": false})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	history := getMessages(t, s.router, "")
+	require.Len(t, history.Messages, 1)
+	assert.Equal(t, map[string]uiblock.State{"b1": {Checked: []bool{true, false}}}, history.Messages[0].UIState)
+	assertNoInbound(t, s.receiver)
+}
+
+func TestCheckItemRejectsInvalidRequests(t *testing.T) {
+	s := newLocalChatServer(t)
+	seedBlockMessage(t, s, testSessionKey, "o1", model.Worker{})
+	cases := []struct {
+		name, mid, bid string
+		body           map[string]any
+		want           int
+	}{
+		{"MissingItem", "o1", "b1", map[string]any{"checked": true}, http.StatusBadRequest},
+		{"ItemOutOfRange", "o1", "b1", map[string]any{"item": 2, "checked": true}, http.StatusBadRequest},
+		{"NotAChecklist", "o1", "b2", map[string]any{"item": 0, "checked": true}, http.StatusNotFound},
+		{"UnknownBlock", "o1", "b9", map[string]any{"item": 0, "checked": true}, http.StatusNotFound},
+		{"UnknownMessage", "nope", "b1", map[string]any{"item": 0, "checked": true}, http.StatusNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := postJSON(t, s.router, testUserID, blockPath("bee", tc.mid, tc.bid, "check"), tc.body)
+			assert.Equal(t, tc.want, rec.Code, rec.Body.String())
+		})
+	}
+	history := getMessages(t, s.router, "")
+	assert.Nil(t, history.Messages[0].UIState)
+}
+
+func TestSubmitFormSendsValuesOnce(t *testing.T) {
+	s := newLocalChatServer(t)
+	alice := s.createWorker(t, "alice")
+	seedBlockMessage(t, s, testSessionKey, "o1", alice)
+	events, unsub := s.hub.Subscribe(testUserID)
+	defer unsub()
+
+	rec := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b2", "submit"), map[string]any{"values": map[string]string{"days": "3", "pace": "Slow"}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var res local.ChatMessage
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
+	assert.Equal(t, map[string]uiblock.State{"b2": {Values: map[string]string{"days": "3", "pace": "Slow"}}}, res.UIState)
+
+	update := nextHubEvent(t, events)
+	assert.Equal(t, local.EventMessageUpdate, update.Type)
+	own := nextHubEvent(t, events)
+	assert.Equal(t, local.EventMessage, own.Type)
+	want := "@alice Trip\n- Days: 3\n- Pace: Slow"
+	assert.Equal(t, want, own.Message.Content)
+	assert.Equal(t, want, nextInbound(t, s.receiver).Content)
+
+	again := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b2", "submit"), map[string]any{"values": map[string]string{"days": "4"}})
+	assert.Equal(t, http.StatusConflict, again.Code, again.Body.String())
+	assertNoInbound(t, s.receiver)
+}
+
+func TestSubmitFormInWorkerChatHasNoMention(t *testing.T) {
+	s := newLocalChatServer(t)
+	alice := s.createWorker(t, "alice")
+	cid := local.WorkerConversationID(alice.ID)
+	seedBlockMessage(t, s, local.WorkerSessionKey(testUserID, alice.ID), "o1", alice)
+
+	rec := postJSON(t, s.router, testUserID, blockPath(cid, "o1", "b2", "submit"), map[string]any{"values": map[string]string{"days": "2"}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "Trip\n- Days: 2", nextInbound(t, s.receiver).Content)
+}
+
+func TestSubmitFormRejectsInvalidValues(t *testing.T) {
+	s := newLocalChatServer(t)
+	seedBlockMessage(t, s, testSessionKey, "o1", model.Worker{})
+	for name, values := range map[string]map[string]string{
+		"MissingRequired": {"pace": "Slow"},
+		"OutOfRange":      {"days": "0"},
+		"UnknownOption":   {"days": "2", "pace": "Medium"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b2", "submit"), map[string]any{"values": values})
+			assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+		})
+	}
+	rec := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b1", "submit"), map[string]any{"values": map[string]string{}})
+	assert.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
+	assertNoInbound(t, s.receiver)
+}
+
+func TestSubmitFormUndoesStateWhenQueueIsFull(t *testing.T) {
+	s := newLocalChatServer(t)
+	seedBlockMessage(t, s, testSessionKey, "o1", model.Worker{})
+	for i := range 4 {
+		rec := postJSON(t, s.router, testUserID, "/local/conversations/bee/messages", map[string]any{"content": "m" + strconv.Itoa(i)})
+		require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
+	}
+	events, unsub := s.hub.Subscribe(testUserID)
+	defer unsub()
+
+	rec := postJSON(t, s.router, testUserID, blockPath("bee", "o1", "b2", "submit"), map[string]any{"values": map[string]string{"days": "2"}})
+
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+	submitted := nextHubEvent(t, events)
+	require.NotNil(t, submitted.Message)
+	assert.NotEmpty(t, submitted.Message.UIState)
+	undone := nextHubEvent(t, events)
+	require.NotNil(t, undone.Message)
+	assert.Empty(t, undone.Message.UIState)
+	history := getMessages(t, s.router, "")
+	require.Len(t, history.Messages, 1)
+	assert.Empty(t, history.Messages[0].UIState)
+}
+
+func TestConversationPreviewNamesBlocks(t *testing.T) {
+	text, _ := conversationPreview(store.LastMessage{Content: "Here\n```openbee-ui\n{\"type\":\"checklist\",\"title\":\"Packing\",\"items\":[\"a\"]}\n```"})
+	assert.Equal(t, "Here Packing", text)
 }

@@ -34,6 +34,8 @@ func (s *Server) registerAPIRoutes(r *gin.RouterGroup) {
 	r.GET("/local/conversations/:cid/messages", s.LocalChat.GetMessages)
 	r.POST("/local/conversations/:cid/messages", s.LocalChat.SendMessage)
 	r.POST("/local/conversations/:cid/messages/:mid/choice", s.LocalChat.ChooseButton)
+	r.POST("/local/conversations/:cid/messages/:mid/blocks/:bid/check", s.LocalChat.CheckItem)
+	r.POST("/local/conversations/:cid/messages/:mid/blocks/:bid/submit", s.LocalChat.SubmitForm)
 	r.POST("/local/conversations/:cid/read", s.LocalChat.MarkRead)
 	r.POST("/local/conversations/:cid/clear", s.LocalChat.Clear)
 	r.POST("/local/conversations/:cid/stop", s.LocalChat.Stop)

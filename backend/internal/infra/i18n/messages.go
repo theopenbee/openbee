@@ -1,5 +1,7 @@
 package i18n
 
+import "github.com/theopenbee/openbee/internal/uiblock"
+
 // Messages holds all user-visible text, keyed by YAML tags.
 type Messages struct {
 	Runtime RuntimeMessages `yaml:"runtime"`
@@ -17,6 +19,7 @@ type RuntimeMessages struct {
 	ListCommand     ListCommandMessages     `yaml:"list_command"`
 	CancelCommand   CancelCommandMessages   `yaml:"cancel_command"`
 	UnknownCommand  UnknownCommandMessages  `yaml:"unknown_command"`
+	UIBlock         UIBlockMessages         `yaml:"ui_block"`
 }
 
 // EngineCommandMessages holds text sent to IM users by the /engine command handler.
@@ -113,6 +116,27 @@ type CancelCommandMessages struct {
 	ScheduledCreated string `yaml:"scheduled_created"` // contains %s, %s, %s, %s (worker, instruction, cron, next run)
 	CreatedFooter    string `yaml:"created_footer"`    // contains %s (task id)
 	CancelButton     string `yaml:"cancel_button"`
+}
+
+type UIBlockMessages struct {
+	Reply     string `yaml:"reply"`
+	Yes       string `yaml:"yes"`
+	No        string `yaml:"no"`
+	Chart     string `yaml:"chart"`
+	Steps     string `yaml:"steps"`
+	Cards     string `yaml:"cards"`
+	Swatches  string `yaml:"swatches"`
+	Metrics   string `yaml:"metrics"`
+	Checklist string `yaml:"checklist"`
+	Form      string `yaml:"form"`
+}
+
+func (m UIBlockMessages) Labels() uiblock.Labels {
+	return uiblock.Labels{
+		Reply: m.Reply, Yes: m.Yes, No: m.No,
+		Chart: m.Chart, Steps: m.Steps, Cards: m.Cards, Swatches: m.Swatches,
+		Metrics: m.Metrics, Checklist: m.Checklist, Form: m.Form,
+	}
 }
 
 type UnknownCommandMessages struct {

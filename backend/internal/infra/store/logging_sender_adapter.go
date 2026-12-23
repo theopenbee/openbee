@@ -101,3 +101,7 @@ func (a *LoggingPlatformSenderAdapter) SendsTextWithMedia() bool {
 func (a *LoggingPlatformSenderAdapter) SendsButtons() bool {
 	return platform.SendsButtons(a.inner)
 }
+
+func (a *LoggingPlatformSenderAdapter) SendsUI() bool {
+	return platform.SendsUI(a.inner)
+}
