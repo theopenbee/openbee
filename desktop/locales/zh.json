@@ -720,6 +720,8 @@
   "quickSearchTitle": "快速搜索",
   "scopesReadMessagesDescription": "允许列出和查看消息记录",
   "scopesReadMessagesTitle": "查询消息",
+  "scopesReadObservationsDescription": "允许读取渠道旁听到的群消息（没有 @机器人 的消息）",
+  "scopesReadObservationsTitle": "查询旁听消息",
   "scopesReadTasksDescription": "允许列出和查看任务记录",
   "scopesReadTasksTitle": "查询任务",
   "scopesReadWorkersDescription": "允许列出和查看员工的基本信息与状态",

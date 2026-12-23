@@ -720,6 +720,8 @@
   "quickSearchTitle": "Quick search",
   "scopesReadMessagesDescription": "Allows listing and viewing message records",
   "scopesReadMessagesTitle": "Read Messages",
+  "scopesReadObservationsDescription": "Allows reading group messages that channels observed without the bot being addressed",
+  "scopesReadObservationsTitle": "Read Observed Messages",
   "scopesReadTasksDescription": "Allows listing and viewing task records",
   "scopesReadTasksTitle": "Read Tasks",
   "scopesReadWorkersDescription": "Allows listing and viewing Worker information and status",
