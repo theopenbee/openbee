@@ -433,3 +433,42 @@ func TestUIBlockTallFormIsNotClipped(t *testing.T) {
 		t.Fatalf("submit button %+v (found %v), want it shown below a tall form", button.Bounds, ok)
 	}
 }
+
+const (
+	longBarJSON  = `{"type":"chart","chart":"bar","title":"Views by format","labels":["引用 + 100 字以上评论（13 条）","长推（26 条）","带视频（22 条）","英文（13 条）","纯文字（149 条）","引用 + 不到 30 字（22 条）"],"series":[{"values":[1.63,1.4,1.18,1.1,0.94,0.84]}]}`
+	longLineJSON = `{"type":"chart","chart":"line","title":"Views by hour","labels":["06-09 点（15 条）","09-12 点（81 条）","12-14 点（23 条）","14-17 点（61 条）","17-19 点（13 条）","19-22 点（28 条）","22-02 点（12 条）"],"series":[{"values":[0.95,0.87,1.42,1.04,1.02,1,1.06]}]}`
+)
+
+func TestUIBlockChartLongLabels(t *testing.T) {
+	at := time.Now().Add(-time.Hour)
+	f := newFixture(t, narrowW, blocksH, "w1", seedChat(team(), workerCID,
+		message("m1", "worker", "w1", normalized(t, uiFence(longBarJSON)), at),
+		message("m2", "worker", "w1", normalized(t, uiFence(longLineJSON)), at.Add(time.Minute))))
+	f.Shot("chat-ui-blocks-long-labels")
+	f.Settle()
+	f.T.Frame()
+	for _, js := range []string{longBarJSON, longLineJSON} {
+		var b uiblock.Block
+		if err := json.Unmarshal([]byte(js), &b); err != nil {
+			t.Fatal(err)
+		}
+		frame, ok := f.T.Find(b.Title)
+		if !ok {
+			t.Fatalf("no %q chart; texts %q", b.Title, f.T.Texts())
+		}
+		var prev ui.Rect
+		for i, l := range b.Labels {
+			r, ok := f.T.Find(l)
+			if !ok {
+				t.Fatalf("%s: label %q hidden; texts %q", b.Title, l, f.T.Texts())
+			}
+			if r.X < frame.X || r.X+r.W > frame.X+frame.W {
+				t.Fatalf("%s: label %q at %+v spills out of the chart %+v", b.Title, l, r, frame)
+			}
+			if i > 0 && (r.X < prev.X+prev.W || r.Y != prev.Y) {
+				t.Fatalf("%s: label %q at %+v overlaps or is out of line with %q at %+v", b.Title, l, r, b.Labels[i-1], prev)
+			}
+			prev = r
+		}
+	}
+}

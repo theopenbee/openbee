@@ -2,6 +2,7 @@ package chat
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,9 @@ const (
 	chartAxisGap   = 8
 	chartAxisSize  = 11
 	chartLabels    = 8
+	chartLabelRows = 2
+	chartLabelGap  = 8
+	chartLabelMin  = 44
 	chartLineWidth = 2
 	chartPointSize = 8
 	chartRuleWidth = 1
@@ -87,18 +91,136 @@ func valueScale(b uiblock.Block, withZero bool) chart.Linear {
 	return chart.NewLinear(lo, hi).Nice(chartTicks)
 }
 
-func thinTicks(ticks []chart.Tick) []chart.Tick {
-	if len(ticks) <= chartLabels {
-		return ticks
+type xAxis struct {
+	ticks []chart.Tick
+	step  float32
+	lead  float32
+	fit   *ui.Memo[axisFit]
+}
+
+type axisFit struct {
+	every  int
+	height float32
+	labels []labelFit
+}
+
+type labelFit struct{ width, shift float32 }
+
+var axisFont = s.Of(s.Font(theme.FontStack), s.FontSize(chartAxisSize), s.LineHeight(theme.BodyLineHeight), s.FontFeatures("tnum"), s.MaxLines(chartLabelRows))
+
+func newXAxis(ticks []chart.Tick) *xAxis {
+	a := &xAxis{ticks: ticks, step: 1}
+	if len(ticks) > 1 {
+		a.step = ticks[1].At - ticks[0].At
 	}
-	every := (len(ticks) + chartLabels - 1) / chartLabels
-	var out []chart.Tick
-	for i, t := range ticks {
-		if i%every == 0 {
-			out = append(out, t)
+	return a
+}
+
+func (a *xAxis) watch(area ui.Element) {
+	size := area.Size()
+	a.fit = ui.NewMemoFunc(func() axisFit { return a.layout(size.Get().Width) }, func(x, y axisFit) bool {
+		return x.every == y.every && x.height == y.height && slices.Equal(x.labels, y.labels)
+	})
+}
+
+func (a *xAxis) layout(w float32) axisFit {
+	n := len(a.ticks)
+	every := max(1, (n+chartLabels-1)/chartLabels)
+	if w <= 0 || n == 0 {
+		return axisFit{every: every}
+	}
+	if a.step > 0 {
+		every = max(every, int(math.Ceil(float64(chartLabelMin/(a.step*w)))))
+	}
+	every = min(every, n)
+	cell := min(a.step*float32(every)*w, w)
+	fit := axisFit{every: every, labels: make([]labelFit, n)}
+	var spans [][2]float32
+	for i := 0; i < n; i += every {
+		spans = append(spans, fit.place(a.ticks[i], i, w, cell, -a.lead, w))
+	}
+	for k, sp := range spans {
+		first, last := k == 0, k == len(spans)-1
+		if (first || sp[0] >= spans[k-1][1]+chartLabelGap) && (last || sp[1]+chartLabelGap <= spans[k+1][0]) {
+			continue
 		}
+		i := k * every
+		at := a.ticks[i].At * w
+		lo, hi := at-cell/2+chartLabelGap/2, at+cell/2-chartLabelGap/2
+		if first {
+			lo = -a.lead
+		}
+		if last {
+			hi = w
+		}
+		fit.place(a.ticks[i], i, w, cell, lo, hi)
+	}
+	return fit
+}
+
+func (f *axisFit) place(t chart.Tick, i int, w, cell, lo, hi float32) [2]float32 {
+	room := max(min(cell-chartLabelGap, hi-lo), 1)
+	l := ui.ShapeText(t.Label, axisFont, room)
+	width := min(float32(math.Ceil(float64(l.Width)))+1, room)
+	at := t.At * w
+	center := max(lo+width/2, min(at, hi-width/2))
+	f.labels[i] = labelFit{width: width, shift: center - at}
+	f.height = max(f.height, l.Height)
+	return [2]float32{center - width/2, center + width/2}
+}
+
+func (a *xAxis) shown() []chart.Tick {
+	every := a.fit.Get().every
+	var out []chart.Tick
+	for i := 0; i < len(a.ticks); i += every {
+		out = append(out, a.ticks[i])
 	}
 	return out
+}
+
+func (a *xAxis) label(tk theme.Tokens, t chart.Tick) {
+	i := int(t.Value)
+	ui.Text(t.Label).Style(axisFont, s.TextColor(tk.TextMuted), s.TextAlign(s.Center),
+		s.Width(func() s.Length {
+			if l := a.labelFit(i); l.width > 0 {
+				return s.Px(l.width)
+			}
+			return s.MaxContent
+		}),
+		s.MinHeight(func() float32 { return a.fit.Get().height }),
+		s.X(func() float32 { return a.labelFit(i).shift }))
+}
+
+func (a *xAxis) labelFit(i int) labelFit {
+	if labels := a.fit.Get().labels; i >= 0 && i < len(labels) {
+		return labels[i]
+	}
+	return labelFit{}
+}
+
+func (a *xAxis) axes(tk theme.Tokens, left []chart.Tick) chart.Axes {
+	for _, t := range left {
+		a.lead = max(a.lead, ui.ShapeText(t.Label, axisFont, 0).Width+chartAxisGap)
+	}
+	return chart.Axes{
+		Gap: chartAxisGap,
+		Ticks: func(side chart.Side) []chart.Tick {
+			switch side {
+			case chart.Left:
+				return left
+			case chart.Bottom:
+				return a.shown()
+			}
+			return nil
+		},
+		Label: func(side chart.Side, t chart.Tick) {
+			if side == chart.Bottom {
+				a.label(tk, t)
+				return
+			}
+			axisLabel(tk)(side, t)
+		},
+	}
 }
 
 func axisLabel(tk theme.Tokens) func(chart.Side, chart.Tick) {
@@ -150,7 +272,9 @@ func barChart(tk theme.Tokens, b uiblock.Block) {
 	sel := ui.NewSignal(-1)
 	chartReadout(tk, sel, idle, describe)
 	radius := theme.Concentric(theme.RadiusInset, blockPad)
-	chart.Plot(chart.Axes{Left: ticks, Bottom: thinTicks(x.Ticks()), Gap: chartAxisGap, Label: axisLabel(tk)}, func(area ui.Element) {
+	bottom := newXAxis(x.Ticks())
+	chart.Plot(bottom.axes(tk, ticks), func(area ui.Element) {
+		bottom.watch(area)
 		gridLines(tk, area, ticks)
 		for i, v := range series.Values {
 			dim := func() bool { at := sel.Get(); return at >= 0 && at != i }
@@ -180,7 +304,7 @@ func lineChart(tk theme.Tokens, b uiblock.Block) {
 	}
 	bottom := make([]chart.Tick, n)
 	for i, l := range b.Labels {
-		bottom[i] = chart.Tick{At: xs[i], Label: l}
+		bottom[i] = chart.Tick{At: xs[i], Value: float64(i), Label: l}
 	}
 	describe := func(i int) string {
 		parts := make([]string, 0, len(b.Series))
@@ -194,7 +318,9 @@ func lineChart(tk theme.Tokens, b uiblock.Block) {
 	}
 	sel := ui.NewSignal(-1)
 	chartReadout(tk, sel, labelRange(b.Labels), describe)
-	chart.Plot(chart.Axes{Left: ticks, Bottom: thinTicks(bottom), Gap: chartAxisGap, Label: axisLabel(tk)}, func(area ui.Element) {
+	axis := newXAxis(bottom)
+	chart.Plot(axis.axes(tk, ticks), func(area ui.Element) {
+		axis.watch(area)
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
 			for _, t := range ticks {
 				at := chart.Y(r, t.At)

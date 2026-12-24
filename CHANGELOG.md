@@ -5,6 +5,9 @@
 ### Added
 - Animated avatars show Bee and worker activity.
 
+### Fixed
+- Desktop chart axis labels wrap instead of overlapping.
+
 ## [1.0.22] - 2026-12-23
 
 ### Added
