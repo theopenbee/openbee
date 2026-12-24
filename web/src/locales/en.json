@@ -740,12 +740,6 @@
       "explore": "{{label}}, explore by {{category}}",
       "update": "{{period}}. {{averageLabel}} {{average}}."
     },
-    "breadcrumb": {
-      "label": "Breadcrumb"
-    },
-    "card": {
-      "close": "Close quick look"
-    },
     "checkbox": {
       "label": "Checkbox"
     },
@@ -769,30 +763,6 @@
       "count_one": "{{count}} result",
       "count_other": "{{count}} results",
       "none": "No results"
-    },
-    "combobox": {
-      "placeholder": "Search or select…",
-      "empty": "No matches found",
-      "clear": "Clear selection",
-      "options": "{{label}} options"
-    },
-    "confirmMorph": {
-      "confirm": "Delete",
-      "cancel": "Cancel",
-      "pending": "Deleting",
-      "done": "Deleted",
-      "error": "Couldn’t finish",
-      "retry": "Retry",
-      "undo": "Undo",
-      "undoing": "Restoring",
-      "countdown": "{{pending}} in",
-      "undone": "Undone",
-      "undoAvailable": "{{done}}. {{undo}} is available.",
-      "cancelled": "Cancelled",
-      "keepHolding": "Keep holding to {{action}}",
-      "countdownAnnouncement": "{{label}} {{seconds}} seconds",
-      "question": "?",
-      "holdHint": "Press and hold"
     },
     "copyButton": {
       "copy": "Copy",
@@ -827,10 +797,6 @@
     "drawer": {
       "close": "Close drawer"
     },
-    "expandableText": {
-      "more": "Read more",
-      "less": "Show less"
-    },
     "lineChart": {
       "empty": "No data for this range",
       "category": "Date",
@@ -850,12 +816,6 @@
       "atMinimum": "{{value}}, minimum",
       "max": "Max {{value}}",
       "min": "Min {{value}}"
-    },
-    "pagination": {
-      "label": "Pagination",
-      "previous": "Previous page",
-      "page": "Page {{number}}",
-      "next": "Next page"
     },
     "passwordField": {
       "show": "Show password",
@@ -878,37 +838,12 @@
     "skeleton": {
       "label": "Loading content"
     },
-    "sortableDataTable": {
-      "caption": "Data table",
-      "empty": "No rows to show",
-      "row": "row",
-      "rows": "rows",
-      "selected": "selected",
-      "sortedAscending": "Sorted by {{column}}, ascending",
-      "sortedDescending": "Sorted by {{column}}, descending",
-      "selectedCount": "{{selected}} of {{total}} selected",
-      "selectionCleared": "Selection cleared",
-      "selectAll": "Select all rows",
-      "sortBy": "Sort by {{column}}",
-      "sortByAscending": "Sort by {{column}}, currently ascending",
-      "sortByDescending": "Sort by {{column}}, currently descending",
-      "selectRow": "Select {{row}}",
-      "clear": "Clear selection"
-    },
     "tabs": {
       "scrollLeft": "Scroll tabs left",
       "scrollRight": "Scroll tabs right"
     },
-    "themeSwitch": {
-      "toDark": "Switch to dark mode",
-      "toLight": "Switch to light mode",
-      "label": "Switch theme"
-    },
     "toast": {
       "dismiss": "Dismiss notification"
-    },
-    "treeView": {
-      "label": "File tree"
     },
     "userMenu": {
       "status": "Status",

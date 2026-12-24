@@ -730,12 +730,6 @@
       "explore": "{{label}}，按{{category}}浏览",
       "update": "{{period}}。{{averageLabel}} {{average}}。"
     },
-    "breadcrumb": {
-      "label": "面包屑导航"
-    },
-    "card": {
-      "close": "关闭快速预览"
-    },
     "checkbox": {
       "label": "复选框"
     },
@@ -758,30 +752,6 @@
       "emptyHint": "换个词试试，或清除搜索。",
       "count_other": "{{count}} 个结果",
       "none": "没有结果"
-    },
-    "combobox": {
-      "placeholder": "搜索或选择…",
-      "empty": "没有匹配项",
-      "clear": "清除选择",
-      "options": "{{label}}选项"
-    },
-    "confirmMorph": {
-      "confirm": "删除",
-      "cancel": "取消",
-      "pending": "正在删除",
-      "done": "已删除",
-      "error": "操作失败",
-      "retry": "重试",
-      "undo": "撤销",
-      "undoing": "正在恢复",
-      "countdown": "{{confirm}}倒计时",
-      "undone": "已撤销",
-      "undoAvailable": "{{done}}。可{{undo}}。",
-      "cancelled": "已取消",
-      "keepHolding": "继续按住以{{action}}",
-      "countdownAnnouncement": "{{label}} {{seconds}} 秒",
-      "question": "？",
-      "holdHint": "按住以确认"
     },
     "copyButton": {
       "copy": "复制",
@@ -816,10 +786,6 @@
     "drawer": {
       "close": "关闭面板"
     },
-    "expandableText": {
-      "more": "展开",
-      "less": "收起"
-    },
     "lineChart": {
       "empty": "此时间范围内暂无数据",
       "category": "日期",
@@ -839,12 +805,6 @@
       "atMinimum": "{{value}}，已达最小值",
       "max": "最大 {{value}}",
       "min": "最小 {{value}}"
-    },
-    "pagination": {
-      "label": "分页",
-      "previous": "上一页",
-      "page": "第 {{number}} 页",
-      "next": "下一页"
     },
     "passwordField": {
       "show": "显示密码",
@@ -866,37 +826,12 @@
     "skeleton": {
       "label": "加载中"
     },
-    "sortableDataTable": {
-      "caption": "数据表格",
-      "empty": "暂无数据",
-      "row": "行",
-      "rows": "行",
-      "selected": "项已选",
-      "sortedAscending": "已按{{column}}升序排列",
-      "sortedDescending": "已按{{column}}降序排列",
-      "selectedCount": "已选择 {{selected}}/{{total}} 项",
-      "selectionCleared": "已清除选择",
-      "selectAll": "选择全部行",
-      "sortBy": "按{{column}}排序",
-      "sortByAscending": "按{{column}}排序，当前为升序",
-      "sortByDescending": "按{{column}}排序，当前为降序",
-      "selectRow": "选择{{row}}",
-      "clear": "清除选择"
-    },
     "tabs": {
       "scrollLeft": "向左滚动标签",
       "scrollRight": "向右滚动标签"
     },
-    "themeSwitch": {
-      "toDark": "切换到深色模式",
-      "toLight": "切换到浅色模式",
-      "label": "切换主题"
-    },
     "toast": {
       "dismiss": "关闭通知"
-    },
-    "treeView": {
-      "label": "文件树"
     },
     "userMenu": {
       "status": "状态",

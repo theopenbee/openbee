@@ -15,7 +15,7 @@ const COLOR_MESSAGE =
   "Use semantic tokens (see CLAUDE.md): background, surface, surface-muted, sidebar, selected, foreground, secondary, muted, border, accent, ink, on-ink, link, success, warning, danger."
 
 const WEIGHT = "\\bfont-(semibold|bold|extrabold|black)\\b"
-const WEIGHT_MESSAGE = "Arc uses weights 400 and 500 only: font-normal or font-medium."
+const WEIGHT_MESSAGE = "Use weights 400 and 500 only: font-normal or font-medium."
 
 const restricted = (pattern, message) => [
   { selector: `Literal[value=/${pattern}/]`, message },
@@ -26,7 +26,7 @@ const eslintConfig = defineConfig([
   globalIgnores(["dist/**", "build/**"]),
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/components/ui/**", "src/components/arc/**"],
+    ignores: ["src/components/arc/**"],
     linterOptions: { reportUnusedDisableDirectives: "off" },
     languageOptions: {
       parser: tsParser,
