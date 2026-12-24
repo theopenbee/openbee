@@ -1,9 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.22] - 2026-12-23
 
 ### Added
 - Settings show storage usage and clean up old data.
+
+### Fixed
+- Chat reply copy button now sits on the right.
 
 ## [1.0.21] - 2026-12-23
 
