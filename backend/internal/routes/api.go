@@ -27,6 +27,7 @@ func (s *Server) registerAPIRoutes(r *gin.RouterGroup) {
 	r.GET("/avatars", s.Avatars.List)
 	r.GET("/avatars/:plugin/:name", s.Avatars.Image)
 
+	r.GET("/workers/:id/tasks", s.Executions.WorkerTasks)
 	r.GET("/executions/:id", s.Executions.Get)
 
 	// Local chat & messages

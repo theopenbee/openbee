@@ -75,10 +75,12 @@ type Event struct {
 	State          string       `json:"state,omitempty"`
 	QueuedAhead    int          `json:"queued_ahead,omitempty"`
 	ExecutionID    string       `json:"execution_id,omitempty"`
+	Phase          string       `json:"phase,omitempty"`
 }
 
 type Activity struct {
 	State       string `json:"state"`
 	QueuedAhead int    `json:"queued_ahead,omitempty"`
 	ExecutionID string `json:"execution_id,omitempty"`
+	Phase       string `json:"phase,omitempty"`
 }

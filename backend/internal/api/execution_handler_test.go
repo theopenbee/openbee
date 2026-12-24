@@ -64,6 +64,7 @@ func newExecutionEnv(t *testing.T) *executionEnv {
 		c.Next()
 	})
 	e.router.GET("/executions/:id", NewExecutionHandler(svc).Get)
+	e.router.GET("/workers/:id/tasks", NewExecutionHandler(svc).WorkerTasks)
 	return e
 }
 
@@ -208,4 +209,73 @@ func TestExecutionGetNotFound(t *testing.T) {
 			assert.JSONEq(t, `{"error":"execution not found","code":"execution_not_found"}`, rec.Body.String())
 		})
 	}
+}
+
+func (e *executionEnv) newScheduled(t *testing.T, sessionKey, platform, instruction string, nextRun int64) string {
+	t.Helper()
+	id, err := e.tasks.Create(context.Background(), model.Task{
+		MessageID: e.message, SessionKey: sessionKey, Platform: platform, WorkerID: e.worker.ID,
+		Instruction: instruction, Type: model.TaskTypeScheduled, Status: model.TaskStatusPending,
+		CronExpr: "0 9 * * 1", NextRunAt: &nextRun,
+	})
+	require.NoError(t, err)
+	return id
+}
+
+func (e *executionEnv) listTasks(userID, query string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, "/workers/"+e.worker.ID+"/tasks"+query, nil)
+	req.Header.Set(testUserHeader, userID)
+	rec := httptest.NewRecorder()
+	e.router.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestWorkerTasksListsVisibleTasksWithTheirLastRun(t *testing.T) {
+	e := newExecutionEnv(t)
+	mine := e.newScheduled(t, local.WorkerSessionKey(testUserID, e.worker.ID), "local", "weekly report", 1700000000000)
+	channel := e.newScheduled(t, "telegram:42", "telegram", "standup digest", 1700000100000)
+	e.newScheduled(t, local.WorkerSessionKey("user-2", e.worker.ID), "local", "someone else's routine", 1700000200000)
+	e.newTask(t, local.WorkerSessionKey(testUserID, e.worker.ID))
+	run := e.newExecution(t, mine)
+	require.NoError(t, e.execs.UpdateResult(run.ID, "done", model.ExecStatusCompleted))
+	stored, err := e.execs.GetByID(run.ID)
+	require.NoError(t, err)
+
+	rec := e.listTasks(testUserID, "?type=scheduled")
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	ids := make([]string, 0, len(body.Items))
+	for _, item := range body.Items {
+		ids = append(ids, item["id"].(string))
+	}
+	assert.ElementsMatch(t, []string{mine, channel}, ids)
+	for _, item := range body.Items {
+		assert.Equal(t, "scheduled", item["type"])
+		assert.Equal(t, "0 9 * * 1", item["cron_expr"])
+		if item["id"] != mine {
+			assert.NotContains(t, item, "last_run")
+			continue
+		}
+		assert.Equal(t, "weekly report", item["instruction"])
+		assert.EqualValues(t, 1700000000000, item["next_run_at"])
+		assert.Equal(t, map[string]any{
+			"id": run.ID, "status": "completed",
+			"started_at": float64(*stored.StartedAt), "completed_at": float64(*stored.CompletedAt),
+		}, item["last_run"])
+	}
+}
+
+func TestWorkerTasksRejectsABadLimit(t *testing.T) {
+	e := newExecutionEnv(t)
+	for _, limit := range []string{"0", "-1", "201", "many"} {
+		rec := e.listTasks(testUserID, "?limit="+limit)
+		assert.Equal(t, http.StatusBadRequest, rec.Code, limit)
+	}
+	rec := e.listTasks(testUserID, "?limit=200")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.JSONEq(t, `{"items": []}`, rec.Body.String())
 }
