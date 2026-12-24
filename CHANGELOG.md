@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.23] - 2026-12-24
 
 ### Added
 - Animated avatars show Bee and worker activity.
