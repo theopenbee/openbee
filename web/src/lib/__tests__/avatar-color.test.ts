@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { avatarColorClass, avatarColorIndex } from "../avatar-color"
+import { avatarColorIndex } from "../avatar-color"
 
 function seededHex(seed: number, length: number): string {
   let state = seed >>> 0
@@ -39,13 +39,5 @@ describe("avatarColorIndex", () => {
     const seen = new Set<number>()
     for (let seed = 1; seed <= 50; seed++) seen.add(avatarColorIndex(seededUuid(seed)))
     expect(seen.size).toBeGreaterThanOrEqual(6)
-  })
-})
-
-describe("avatarColorClass", () => {
-  it("maps the index to a bg-avatar class", () => {
-    expect(avatarColorClass("a")).toBe("bg-avatar-5")
-    expect(avatarColorClass("foobar")).toBe("bg-avatar-1")
-    expect(avatarColorClass("")).toBe("bg-avatar-6")
   })
 })

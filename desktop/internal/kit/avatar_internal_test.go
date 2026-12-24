@@ -1,10 +1,12 @@
 package kit
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 )
 
@@ -16,6 +18,20 @@ func TestAvatarExpressions(t *testing.T) {
 		if faces.eyes[state] == nil {
 			t.Fatalf("missing eyes for %s", state)
 		}
+	}
+}
+
+func TestWorkersNeverWearBeeAntennae(t *testing.T) {
+	seen := map[int]bool{}
+	for i := range 200 {
+		variant := workerAntennae(model.AvatarHash(fmt.Sprintf("worker-%d", i)))
+		if variant < 1 || variant >= len(faces.antennae) {
+			t.Fatalf("worker-%d wears antennae %d, want 1..%d", i, variant, len(faces.antennae)-1)
+		}
+		seen[variant] = true
+	}
+	if len(seen) != len(faces.antennae)-1 {
+		t.Errorf("workers use %d antennae shapes, want %d", len(seen), len(faces.antennae)-1)
 	}
 }
 

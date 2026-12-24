@@ -36,7 +36,7 @@ export function AvatarFace({ workerId, status, className }: AvatarFaceProps) {
   const hash = avatarHash(workerId ?? "bee")
   const expression = useExpression(status)
   const fill = bee ? "var(--brand)" : `var(--avatar-${avatarColorIndex(workerId)})`
-  const antennae = parts.antennae[bee ? 0 : (hash >>> 8) % parts.antennae.length]
+  const antennae = parts.antennae[bee ? 0 : 1 + ((hash >>> 8) % (parts.antennae.length - 1))]
 
   return (
     <svg
@@ -55,7 +55,7 @@ export function AvatarFace({ workerId, status, className }: AvatarFaceProps) {
         <path
           className={styles.eyes}
           d={parts.eyes[expression]}
-          stroke="var(--avatar-foreground)"
+          stroke={bee ? "var(--bee-foreground)" : "var(--avatar-foreground)"}
           strokeWidth={expression === "idle" ? 10 : 8}
         />
       </g>

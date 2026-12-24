@@ -13,7 +13,7 @@ type Tokens struct {
 	Success, Warning, Danger, Brand                  s.Color
 	ControlOn, ControlTrack, ControlThumb            s.Color
 	ControlTrackHover                                s.Color
-	AvatarForeground                                 s.Color
+	AvatarForeground, BeeForeground                  s.Color
 	Avatars                                          [8]s.Color
 	Series                                           [6]s.Color
 	Scrim, DrawerScrim                               s.Color
@@ -22,7 +22,7 @@ type Tokens struct {
 	ShadowThumb                                 []Shadow
 }
 
-var avatarHues = [8]float32{25, 60, 95, 150, 195, 240, 285, 330}
+var avatarHues = [8]float32{25, 122, 95, 150, 195, 240, 285, 330}
 
 func avatarPalette(lightness float32) [8]s.Color {
 	var out [8]s.Color
@@ -74,6 +74,7 @@ func Light() Tokens {
 		ControlThumb:      s.Oklch(1, 0, 0),
 		ControlTrackHover: s.Oklch(0.86, 0, 0),
 		AvatarForeground:  s.Oklch(0.15, 0, 0),
+		BeeForeground:     s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.72),
 		Series:            [6]s.Color{orange, s.Oklch(0.47, 0.19, 111), s.Oklch(0.76, 0.18, 238), s.Oklch(0.72, 0.21, 346), s.Oklch(0.52, 0, 0), s.Oklch(0.64, 0, 0)},
 		Scrim:             scrim(0.46),
@@ -124,6 +125,7 @@ func Dark() Tokens {
 		ControlThumb:      s.Oklch(0.97, 0, 0),
 		ControlTrackHover: s.Oklch(0.37, 0, 0),
 		AvatarForeground:  White,
+		BeeForeground:     s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.58),
 		Series:            [6]s.Color{s.Hex("#ffad5e"), s.Oklch(0.62, 0.21, 129), s.Oklch(0.665, 0.21, 238), s.Oklch(0.665, 0.18, 333), s.Oklch(0.63, 0, 0), s.Oklch(0.53, 0, 0)},
 		Scrim:             scrim(0.46),

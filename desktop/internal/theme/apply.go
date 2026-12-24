@@ -94,6 +94,7 @@ func adapt(l, d Tokens) Tokens {
 		ControlThumb:      pair(l.ControlThumb, d.ControlThumb),
 		ControlTrackHover: pair(l.ControlTrackHover, d.ControlTrackHover),
 		AvatarForeground:  pair(l.AvatarForeground, d.AvatarForeground),
+		BeeForeground:     pair(l.BeeForeground, d.BeeForeground),
 		Scrim:             pair(l.Scrim, d.Scrim),
 		DrawerScrim:       pair(l.DrawerScrim, d.DrawerScrim),
 	}

@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -49,6 +50,38 @@ func TestAvatarPalette(t *testing.T) {
 	}
 	if got := Dark().Avatars[7]; got != s.Oklch(0.58, 0.11, 330) {
 		t.Errorf("Dark().Avatars[7] = %+v", got)
+	}
+	if got := Light().Avatars[1]; got != s.Oklch(0.72, 0.11, 122) {
+		t.Errorf("Light().Avatars[1] = %+v", got)
+	}
+}
+
+func luminance(c s.Color) float64 {
+	channel := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*channel(c.R) + 0.7152*channel(c.G) + 0.0722*channel(c.B)
+}
+
+func contrast(a, b s.Color) float64 {
+	la, lb := luminance(a), luminance(b)
+	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+}
+
+func TestAvatarEyesStayLegible(t *testing.T) {
+	for _, tk := range []Tokens{Light(), Dark()} {
+		if got := contrast(tk.Brand, tk.BeeForeground); got < 4.5 {
+			t.Errorf("Bee eyes contrast %.2f (dark=%v), want at least 4.5", got, tk.Dark)
+		}
+		for i, fill := range tk.Avatars {
+			if got := contrast(fill, tk.AvatarForeground); got < 3 {
+				t.Errorf("avatar %d eyes contrast %.2f (dark=%v), want at least 3", i, got, tk.Dark)
+			}
+		}
 	}
 }
 

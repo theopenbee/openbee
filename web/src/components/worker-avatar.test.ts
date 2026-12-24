@@ -25,6 +25,15 @@ describe("WorkerAvatar", () => {
     expect(variants.size).toBeGreaterThan(1)
   })
 
+  it("leaves Bee's antennae and eye color to Bee", () => {
+    const [, beeAntennae] = paths(renderToStaticMarkup(createElement(BeeAvatar)))
+    for (let i = 0; i < 60; i++) {
+      const html = markup("idle", "", "Lin", `worker-${i}`)
+      expect(paths(html)[1]).not.toBe(beeAntennae)
+      expect(html).toContain('stroke="var(--avatar-foreground)"')
+    }
+  })
+
   it("keeps a worker's shape and color while changing their expression", () => {
     const states = ["idle", "working", "error"] as const
     const faces = states.map((status) => markup(status))

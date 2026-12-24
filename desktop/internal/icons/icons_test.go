@@ -60,7 +60,7 @@ func TestGetUnknownPanics(t *testing.T) {
 
 func TestLogoUsesBrand(t *testing.T) {
 	for _, tk := range []theme.Tokens{theme.Light(), theme.Dark()} {
-		for _, name := range []string{"logo-mark", "logo-mark-small", "logo-full"} {
+		for _, name := range []string{"logo-mark-small", "logo-full"} {
 			src := brandSource(name, tk)
 			if bytes.Contains(src, []byte("var(")) {
 				t.Errorf("%s (dark=%v) still contains var(", name, tk.Dark)
@@ -73,14 +73,14 @@ func TestLogoUsesBrand(t *testing.T) {
 	if hexOf(theme.Light().Brand) == hexOf(theme.Dark().Brand) {
 		t.Error("light and dark brand colours are identical")
 	}
-	if LogoMark(theme.Light()) == nil || LogoFull(theme.Dark()) == nil {
+	if LogoMarkSmall(theme.Light()) == nil || LogoFull(theme.Dark()) == nil {
 		t.Error("logo is nil")
 	}
-	if LogoMark(theme.Light()) != LogoMark(theme.Light()) {
-		t.Error("LogoMark does not cache per theme")
+	if LogoMarkSmall(theme.Light()) != LogoMarkSmall(theme.Light()) {
+		t.Error("LogoMarkSmall does not cache per theme")
 	}
-	if LogoMark(theme.Light()) == LogoMark(theme.Dark()) {
-		t.Error("LogoMark shares one image between light and dark")
+	if LogoMarkSmall(theme.Light()) == LogoMarkSmall(theme.Dark()) {
+		t.Error("LogoMarkSmall shares one image between light and dark")
 	}
 }
 
@@ -136,18 +136,5 @@ func TestLucideLicenseShips(t *testing.T) {
 	}
 	if !bytes.Equal(shipped, source) {
 		t.Fatal("resources/licenses/lucide-LICENSE.txt differs from the Lucide license of the icons")
-	}
-}
-
-func TestLogoMarkSmallIsDistinct(t *testing.T) {
-	tk := theme.Light()
-	if LogoMarkSmall(tk) == nil {
-		t.Fatal("LogoMarkSmall is nil")
-	}
-	if LogoMarkSmall(tk) == LogoMark(tk) {
-		t.Error("LogoMarkSmall returns the standard mark")
-	}
-	if bytes.Equal(brandData("logo-mark-small"), brandData("logo-mark")) {
-		t.Error("logo-mark-small.svg is identical to logo-mark.svg")
 	}
 }

@@ -32,10 +32,6 @@ func logo(name string, t theme.Tokens) *ui.SVG {
 	return cached(key, func() *ui.SVG { return ui.MustParseSVG(brandSource(name, t)) })
 }
 
-func LogoMark(t theme.Tokens) *ui.SVG {
-	return logo("logo-mark", t)
-}
-
 func LogoMarkSmall(t theme.Tokens) *ui.SVG {
 	return logo("logo-mark-small", t)
 }

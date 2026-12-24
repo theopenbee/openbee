@@ -55,6 +55,10 @@ func loadFaceParts() faceParts {
 
 var faces = loadFaceParts()
 
+func workerAntennae(hash uint32) int {
+	return 1 + int(hash>>8)%(len(faces.antennae)-1)
+}
+
 func avatarPose(r ui.Rect, x, y, degrees, sx, sy float32) ui.Matrix {
 	sin, cos := math.Sincos(float64(degrees) * math.Pi / 180)
 	m := ui.Matrix{A: float32(cos) * sx, B: float32(sin) * sx, C: -float32(sin) * sy, D: float32(cos) * sy}
@@ -141,10 +145,9 @@ func (m *faceMotion) paint(p *ui.Painter, r ui.Rect, data AvatarData, tk theme.T
 		}
 	}
 	p.Transform(body, func() {
-		fill, variant := tk.Brand, 0
+		fill, variant, ink := tk.Brand, 0, tk.BeeForeground
 		if !bee {
-			fill = tk.Avatars[model.AvatarIndex(data.ID)]
-			variant = int(hash>>8) % len(faces.antennae)
+			fill, variant, ink = tk.Avatars[model.AvatarIndex(data.ID)], workerAntennae(hash), tk.AvatarForeground
 		}
 		p.Icon(faces.head, r, fill)
 		antennae := avatarPose(r, 0, -5*flick, 0, 1+.18*flick, 1-.25*flick)
@@ -154,6 +157,6 @@ func (m *faceMotion) paint(p *ui.Painter, r ui.Rect, data AvatarData, tk theme.T
 			glyph = faces.eyes["idle"]
 		}
 		eyes = eyes.Then(avatarPose(r, 0, 7, 0, 1, 1))
-		p.Transform(eyes, func() { p.Icon(glyph, r, tk.AvatarForeground) })
+		p.Transform(eyes, func() { p.Icon(glyph, r, ink) })
 	})
 }
