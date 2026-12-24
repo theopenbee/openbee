@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { formatBytes, formatEngineLabel, formatEngineModelLabel, formatListTime } from "../format"
+import { formatBytes, formatEngineLabel, formatEngineModelLabel, formatListTime, statusLabel } from "../format"
 
 const at = (year: number, month: number, day: number, hour = 12, minute = 0) =>
   new Date(year, month - 1, day, hour, minute).getTime()
+
+describe("statusLabel", () => {
+  const t = (key: string) => key
+
+  it("labels run phases with the shared avatar states", () => {
+    expect(statusLabel("thinking", t)).toBe("avatarState.thinking")
+    expect(statusLabel("queued", t)).toBe("avatarState.waiting")
+    expect(statusLabel("working", t)).toBe("statuses.working")
+  })
+})
 
 describe("formatListTime", () => {
   const now = at(2026, 10, 27, 15, 30)

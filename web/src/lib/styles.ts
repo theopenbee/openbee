@@ -14,4 +14,4 @@ export const FIELD_CONTROL =
 export const navItemClass =
   "flex h-9 w-full min-w-0 items-center gap-3 rounded-control px-3 text-sm text-secondary transition-colors duration-150 hover:bg-surface-muted hover:text-foreground"
 
-export const navActiveClass = "bg-accent-subtle text-foreground hover:bg-accent-subtle"
+export const navActiveClass = "bg-selected text-foreground hover:bg-selected"

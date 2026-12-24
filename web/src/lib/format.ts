@@ -6,8 +6,10 @@ export function formatTimestamp(value: number | null | undefined) {
   return new Date(value).toLocaleString()
 }
 
+const AVATAR_STATE_KEYS: Record<string, string> = { thinking: "avatarState.thinking", queued: "avatarState.waiting" }
+
 export function statusLabel(status: string, t: (key: string, defaultValue: string) => string) {
-  return t(`statuses.${status}`, status)
+  return t(AVATAR_STATE_KEYS[status] ?? `statuses.${status}`, status)
 }
 
 export function formatEngineLabel(engine: string | null | undefined, engines: readonly EngineChoice[]): string {

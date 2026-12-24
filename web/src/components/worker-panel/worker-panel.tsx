@@ -10,6 +10,7 @@ import { EngineIcon } from "@/components/agent-icons/engine-icon"
 import { WorkerAvatar } from "@/components/worker-avatar"
 import { WorkerConstraintsPanel } from "@/components/worker-constraints-panel"
 import { DeleteWorkerDialog, type DeleteTarget } from "@/components/worker-panel/delete-worker-dialog"
+import { CurrentRunCard, WorkerRoutines } from "@/components/worker-panel/worker-activity"
 import { WorkerEnvSection } from "@/components/worker-panel/worker-env-section"
 import { WorkerInfoForm } from "@/components/worker-panel/worker-info-form"
 import { WorkerPermissions } from "@/components/worker-panel/worker-permissions"
@@ -65,15 +66,19 @@ export function WorkerPanel({ workerId, panel, onPanelChange }: WorkerPanelProps
     setDeleteTarget(null)
     navigate(conversationPath(BEE_CONVERSATION), { replace: true })
   }
+  const showRun = (executionId: string) => onPanelChange({ mode: "run", executionId })
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <WorkerHeader
         worker={worker}
         editing={editing}
         onEdit={() => setEditing(true)}
         onDelete={() => setDeleteTarget({ id: worker.id, name: worker.name, work_dir: worker.work_dir })}
       />
+
+      <CurrentRunCard worker={worker} onShowRun={showRun} />
+      <WorkerRoutines workerId={worker.id} onShowRun={showRun} />
 
       {editing ? (
         <WorkerInfoForm worker={worker} onDone={() => setEditing(false)} />

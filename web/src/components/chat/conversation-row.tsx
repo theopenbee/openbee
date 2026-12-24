@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Badge } from "@/components/arc/badge/badge"
 import { BeeAvatar } from "@/components/chat/bee-avatar"
 import { WorkerAvatar } from "@/components/worker-avatar"
+import { beeAvatarStatus, workerAvatarStatus } from "@/lib/chat-view"
 import { conversationPath, previewText } from "@/lib/conversations"
 import { formatListTime } from "@/lib/format"
 import type { ConversationSummary, Worker } from "@/lib/types"
@@ -31,14 +31,19 @@ export function ConversationRow({ conversation, workers, beeBusy, active, now }:
       to={conversationPath(conversation.id)}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-control px-3 py-2.5 transition-colors duration-150 hover:bg-surface-muted",
-        active && "bg-accent-subtle hover:bg-accent-subtle",
+        "flex min-w-0 items-center gap-3 rounded-control px-2.5 py-2 transition-colors duration-150 hover:bg-selected/60",
+        active && "bg-selected hover:bg-selected",
       )}
     >
       {worker ? (
-        <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} />
+        <WorkerAvatar
+          workerId={worker.id}
+          name={worker.name}
+          avatar={worker.avatar}
+          status={workerAvatarStatus(worker.status, conversation.activity)}
+        />
       ) : (
-        <BeeAvatar busy={beeBusy || conversation.activity.state !== "idle"} />
+        <BeeAvatar status={beeAvatarStatus(conversation.activity, Boolean(beeBusy))} />
       )}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className="flex min-w-0 items-baseline gap-2">
@@ -55,9 +60,9 @@ export function ConversationRow({ conversation, workers, beeBusy, active, now }:
         <span className="flex h-5 min-w-0 items-center gap-2">
           <span className={cn("truncate text-xs", last ? "text-secondary" : "text-muted")}>{preview}</span>
           {conversation.unread > 0 && (
-            <Badge tone="info" size="sm" className="ml-auto shrink-0 tabular">
+            <span className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ink px-1.5 text-xs leading-none font-medium text-on-ink tabular">
               {unread}
-            </Badge>
+            </span>
           )}
         </span>
       </span>

@@ -4,7 +4,7 @@ import { ArcImage } from "@/components/arc/lib/arc-provider"
 import { AvatarFace, dimensions, type AvatarSize } from "@/components/avatar-face"
 import { avatarUrl } from "@/lib/avatars"
 import { statusLabel } from "@/lib/format"
-import type { WorkerStatus } from "@/lib/types"
+import type { AvatarStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import styles from "./avatar-face.module.css"
 
@@ -12,7 +12,7 @@ interface WorkerAvatarProps {
   workerId: string
   name: string
   avatar?: string
-  status?: WorkerStatus
+  status?: AvatarStatus
   size?: AvatarSize
   className?: string
 }

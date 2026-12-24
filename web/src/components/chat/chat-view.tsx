@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { InfoIcon } from "lucide-react"
-import { Avatar } from "@/components/arc/avatar/avatar"
 import { Button } from "@/components/arc/button/button"
 import { ActivityIndicator } from "@/components/chat/activity-indicator"
 import { BeeAvatar } from "@/components/chat/bee-avatar"
@@ -34,6 +33,7 @@ import { useWorkers } from "@/hooks/use-workers"
 import { chatReducer, createMessageId, EMPTY_CHAT } from "@/lib/chat-messages"
 import {
   beeActivity,
+  beeAvatarStatus,
   composerDisabled,
   groupStarts,
   headerSubtitle,
@@ -41,6 +41,7 @@ import {
   senderDisplay,
   showsHandoffTask,
   statusText,
+  workerAvatarStatus,
   type SenderDisplay,
 } from "@/lib/chat-view"
 import { BEE_CONVERSATION, conversationPath, workerIdOf } from "@/lib/conversations"
@@ -66,18 +67,20 @@ function isShowing(conversation: ConversationId) {
 }
 
 function senderAvatar(display: SenderDisplay, workers: Map<string, Worker>): ReactNode {
-  if (display.kind === "bee") return <BeeAvatar size="sm" />
+  if (display.kind === "bee") return <BeeAvatar size="xs" />
   if (display.kind === "worker") {
     const worker = display.workerId ? workers.get(display.workerId) : undefined
     return worker ? (
-      <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} size="sm" />
+      <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} size="xs" />
     ) : (
-      <Avatar name="?" size="sm" aria-hidden="true" />
+      <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-surface-muted text-xs text-secondary">
+        ?
+      </span>
     )
   }
   return (
-    <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-surface-muted text-secondary">
-      <InfoIcon size={14} strokeWidth={1.75} />
+    <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-surface-muted text-secondary">
+      <InfoIcon size={12} strokeWidth={1.75} />
     </span>
   )
 }
@@ -100,6 +103,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   const activity = isBee ? beeActivity(summaryActivity, beeBusy) : summaryActivity
   const status = statusText(activity, worker, t)
   const busy = activity.state !== "idle"
+  const avatarStatus = isBee ? beeAvatarStatus(activity, false) : workerAvatarStatus(worker?.status, activity)
   const executionId = activity.state === "running" ? activity.execution_id : undefined
   const engines = useEnabledEngines()
   const { data: sysConfigs } = useSystemConfigs()
@@ -283,12 +287,13 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
   }
 
   const starts = useMemo(() => groupStarts(messages), [messages])
+  const ends = useMemo(() => starts.map((_, index) => index + 1 >= starts.length || starts[index + 1]), [starts])
   const loading = (isPending || workersPending) && messages.length === 0
   const failed = isError && !data && messages.length === 0
   const avatar = isBee ? (
-    <BeeAvatar size="sm" busy={busy} />
+    <BeeAvatar size="sm" status={avatarStatus} />
   ) : (
-    worker && <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} size="sm" />
+    worker && <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={avatarStatus} size="sm" />
   )
 
   return (
@@ -299,6 +304,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
         name={name}
         subtitle={subtitle}
         busy={busy}
+        avatarStatus={avatarStatus}
         onCleared={scrollToBottom}
       />
 
@@ -351,6 +357,7 @@ export function ChatView({ conversation }: { conversation: ConversationId }) {
                       message={message}
                       sender={senderOf(message)}
                       isGroupStart={starts[index]}
+                      isGroupEnd={ends[index]}
                       onExpandToggle={handleExpandToggle}
                       onShowExecution={showExecution}
                       onChoose={handleChoose}

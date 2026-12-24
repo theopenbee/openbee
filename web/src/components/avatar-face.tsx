@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import parts from "../../../desktop/internal/kit/avatars.json"
 import { avatarColorIndex, avatarHash } from "@/lib/avatar-color"
-import type { WorkerStatus } from "@/lib/types"
+import type { AvatarStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import styles from "./avatar-face.module.css"
 
-export type AvatarSize = "sm" | "default" | "lg" | "xl"
+export type AvatarSize = "xs" | "sm" | "default" | "lg" | "xl"
 
-export const dimensions = { sm: "size-7", default: "size-9", lg: "size-12", xl: "size-22" } as const
+export const dimensions = { xs: "size-5", sm: "size-7", default: "size-9", lg: "size-12", xl: "size-22" } as const
+
+const BUSY: readonly (AvatarStatus | undefined)[] = ["working", "thinking"]
 
 interface AvatarFaceProps {
   workerId?: string
-  status?: WorkerStatus
+  status?: AvatarStatus
   className?: string
 }
 
-function useExpression(status?: WorkerStatus) {
+function useExpression(status?: AvatarStatus) {
   const previous = useRef(status)
   const [smiling, setSmiling] = useState(false)
 
   useEffect(() => {
-    const returning = previous.current === "working" && status === "idle"
+    const returning = BUSY.includes(previous.current) && status === "idle"
     previous.current = status
     setSmiling(returning)
     if (!returning) return

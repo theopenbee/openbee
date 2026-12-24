@@ -1,0 +1,12 @@
+.ink {
+  --foreground: var(--on-ink);
+  --text-secondary: color-mix(in oklab, var(--on-ink) 76%, var(--ink));
+  --text-muted: color-mix(in oklab, var(--on-ink) 60%, var(--ink));
+  --border: color-mix(in oklab, var(--on-ink) 22%, var(--ink));
+  --border-subtle: color-mix(in oklab, var(--on-ink) 14%, var(--ink));
+  --border-strong: color-mix(in oklab, var(--on-ink) 44%, var(--ink));
+  --surface: color-mix(in oklab, var(--on-ink) 10%, var(--ink));
+  --surface-muted: color-mix(in oklab, var(--on-ink) 16%, var(--ink));
+  background: var(--ink);
+  color: var(--on-ink);
+}

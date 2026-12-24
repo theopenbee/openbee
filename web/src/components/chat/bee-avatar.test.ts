@@ -1,9 +1,10 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import type { AvatarStatus } from "@/lib/types"
 import { BeeAvatar } from "./bee-avatar"
 
-const markup = (busy?: boolean) => renderToStaticMarkup(createElement(BeeAvatar, { busy }))
+const markup = (status?: AvatarStatus) => renderToStaticMarkup(createElement(BeeAvatar, { status }))
 
 describe("BeeAvatar", () => {
   it("keeps the head and antennae in one brand color in history", () => {
@@ -16,7 +17,8 @@ describe("BeeAvatar", () => {
   })
 
   it("uses live expressions only where activity is known", () => {
-    expect(markup(false)).toContain('data-expression="idle"')
-    expect(markup(true)).toContain('data-expression="working"')
+    expect(markup("idle")).toContain('data-expression="idle"')
+    expect(markup("working")).toContain('data-expression="working"')
+    expect(markup("thinking")).toContain('data-expression="thinking"')
   })
 })

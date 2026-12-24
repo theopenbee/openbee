@@ -1,10 +1,12 @@
-import type { Worker, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModel, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack, StorageUsage, StorageCleanup, StorageCleanupResult } from "./types"
+import type { Worker, WorkerTask, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModel, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack, StorageUsage, StorageCleanup, StorageCleanupResult } from "./types"
 import i18n from "i18next"
 import { config } from "./config"
 import { getAccessToken, getRefreshToken, refreshAccessToken, clearTokens } from "./auth"
 import { normalizeModelList } from "./engine-models"
 
 const API_BASE = config.apiUrl
+const ROUTINE_TYPES = "scheduled,countdown"
+const ROUTINE_STATUSES = "pending,running"
 
 // ApiError carries the HTTP status alongside the message so callers can tell a
 // specific failure (e.g. a 404 or 409) apart from others. Without it the status
@@ -87,6 +89,11 @@ export const api = {
       return Array.isArray(workers) ? workers : []
     },
     get: (id: string) => fetchAPI<Worker>(`/workers/${id}`),
+    tasks: async (id: string) => {
+      const query = new URLSearchParams({ type: ROUTINE_TYPES, status: ROUTINE_STATUSES })
+      const res = await fetchAPI<{ items?: WorkerTask[] | null }>(`/workers/${id}/tasks?${query}`)
+      return Array.isArray(res?.items) ? res.items : []
+    },
     create: (data: {
       name: string
       engine: Engine

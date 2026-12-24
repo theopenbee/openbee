@@ -1,5 +1,7 @@
 export type WorkerStatus = "idle" | "working" | "error"
 
+export type AvatarStatus = WorkerStatus | "thinking" | "queued"
+
 export interface Worker {
   id: string
   name: string
@@ -144,10 +146,26 @@ export interface UiBlockState {
   values?: Record<string, string>
 }
 
+export type RunPhase = "thinking" | "working"
+
 export interface ConversationActivity {
   state: "idle" | "queued" | "running"
   queued_ahead?: number
   execution_id?: string
+  phase?: RunPhase
+}
+
+export interface WorkerTask {
+  id: string
+  instruction: string
+  type: string
+  status: string
+  platform: string
+  cron_expr?: string
+  scheduled_at?: number | null
+  next_run_at?: number | null
+  created_at: number
+  last_run?: ExecutionSummary | null
 }
 
 export interface ConversationSummary {
