@@ -2,7 +2,7 @@
 
 ## Design System
 
-The web UI (`web/src`) is built on [Arc](https://uiarc.dev) (agent index: `https://uiarc.dev/llms.txt`). Arc items install with `pnpm arc:add <id>` (run in `web/`; it wraps the shadcn CLI and strips comments) into `web/src/components/arc/`, and the design tokens live in `web/src/components/arc/foundation.css`; their values mirror the desktop's `desktop/internal/theme/tokens.go`. Use an existing Arc component before writing UI, and style with semantic tokens (`--background`, `--surface`, `--sidebar`, `--selected`, `--foreground`, `--text-secondary`, `--border`, `--accent`, `--ink`, `--link`, `--success`, `--warning`, `--danger`) instead of raw colors. `--accent` is ink, not a hue; blue `--link` is only for links and focus, and orange `--brand` only for the Bee and branding.
+The web UI (`web/src`) has its own component library in `web/src/components/arc/`. It began as a copy of Arc (uiarc.dev) but no longer follows it, so never pull items from uiarc.dev: edit these components in place, or add new ones there on the same tokens. The design tokens live in `web/src/components/arc/foundation.css`, and their values mirror the desktop's `desktop/internal/theme/tokens.go`. Use an existing component before writing UI, and style with semantic tokens (`--background`, `--surface`, `--sidebar`, `--selected`, `--foreground`, `--text-secondary`, `--border`, `--accent`, `--ink`, `--link`, `--success`, `--warning`, `--danger`) instead of raw colors. `--accent` is ink, not a hue; blue `--link` is only for links and focus, and orange `--brand` only for the Bee and branding.
 
 ### Border radius (STRICT)
 
@@ -19,7 +19,7 @@ The web and the native desktop share one **compact radius scale**. Never hard-co
 | `--radius-pill` | `rounded-full` | `RadiusPill` | 9999px | Pills, badges, avatars, single-line composer |
 
 - **Nested corners are concentric:** an inner surface uses a smaller token than its container. Never repeat the outer radius on an inner surface.
-- ❌ **Do NOT use:** the Tailwind radius scale (`rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-4xl`), raw radii (`border-radius: 12px`, `rounded-[10px]`), or restyled radii inside Arc components.
+- ❌ **Do NOT use:** the Tailwind radius scale (`rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-4xl`), raw radii (`border-radius: 12px`, `rounded-[10px]`), or a one-off radius that overrides a shared component's own.
 - ✅ **Use:** `var(--radius-*)` in CSS modules, the Tailwind classes above, or `rounded-none` on the web; the constants in `desktop/internal/theme/metrics.go` on the desktop. `pnpm lint` enforces the web rule.
 
 ## Code Style

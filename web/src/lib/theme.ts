@@ -2,7 +2,6 @@ export type ThemePreference = "light" | "dark" | "system"
 export type Theme = "light" | "dark"
 
 const THEME_KEY = "theme"
-const ACCENT = "neutral"
 const darkQuery = "(prefers-color-scheme: dark)"
 
 export function getStoredPreference(): ThemePreference {
@@ -18,7 +17,6 @@ export function resolveTheme(preference: ThemePreference): Theme {
 export function applyPreference(preference: ThemePreference) {
   const root = document.documentElement
   root.dataset.theme = resolveTheme(preference)
-  root.dataset.accent = ACCENT
   localStorage.setItem(THEME_KEY, preference)
 }
 
