@@ -195,7 +195,7 @@ func (p *Panel) avatarTile(tk theme.Tokens, es *editState, id, name, ref string,
 	b := ui.ButtonBase().Label(label).Role(ui.RoleRadio).Checked(func() bool { return es.avatar.Get() == ref }).Style(
 		style.Width(tileSize), style.Height(tileSize), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Radius(theme.RadiusPill),
 		style.BorderWidth(tileRing), style.BorderColor(tk.BorderStrong.Alpha(0)),
-		style.Hover(style.BorderColor(tk.BorderStrong)), style.Pressed(style.BorderColor(tk.BorderStrong)), style.Checked(style.BorderColor(tk.Accent)),
+		style.Hover(style.BorderColor(tk.BorderStrong)), style.Pressed(style.BorderColor(tk.BorderStrong)), style.Checked(style.BorderColor(tk.Foreground)),
 		fastColors,
 	)
 	b.OnClick(func() { choose(ref) }).Children(func() {

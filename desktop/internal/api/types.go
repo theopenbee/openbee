@@ -178,6 +178,20 @@ type ConversationActivity struct {
 	State       string `json:"state"`
 	QueuedAhead int    `json:"queued_ahead,omitempty"`
 	ExecutionID string `json:"execution_id,omitempty"`
+	Phase       string `json:"phase,omitempty"`
+}
+
+type WorkerTask struct {
+	ID          string            `json:"id"`
+	Instruction string            `json:"instruction"`
+	Type        string            `json:"type"`
+	Status      string            `json:"status"`
+	Platform    string            `json:"platform"`
+	CronExpr    string            `json:"cron_expr,omitempty"`
+	ScheduledAt *int64            `json:"scheduled_at,omitempty"`
+	NextRunAt   *int64            `json:"next_run_at,omitempty"`
+	CreatedAt   int64             `json:"created_at"`
+	LastRun     *ExecutionSummary `json:"last_run,omitempty"`
 }
 
 type LastMessage struct {
@@ -231,6 +245,7 @@ type ChatEvent struct {
 	State          string       `json:"state,omitempty"`
 	QueuedAhead    int          `json:"queued_ahead,omitempty"`
 	ExecutionID    string       `json:"execution_id,omitempty"`
+	Phase          string       `json:"phase,omitempty"`
 }
 
 type EnvConfig struct {

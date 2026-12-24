@@ -20,6 +20,20 @@ Corner radius follows **Arc's concentric radius tokens**. Never hard-code a radi
 - ❌ **Do NOT use:** the Tailwind radius scale (`rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-2xl`, `rounded-3xl`, `rounded-4xl`), raw radii (`border-radius: 12px`, `rounded-[10px]`), or restyled radii inside Arc components.
 - ✅ **Use:** `var(--radius-*)` in CSS modules, and `rounded-control`, `rounded-panel`, `rounded-surface`, `rounded-inset`, `rounded-full` or `rounded-none` in Tailwind. `pnpm lint` enforces this.
 
+### Desktop radius
+
+The native desktop (`desktop/`) uses its own compact scale, not the Arc values above. Use the constants in `desktop/internal/theme/metrics.go`, never a literal radius.
+
+| Constant | Value | Use |
+| --- | --- | --- |
+| `RadiusControl` | 10 | Buttons, inputs, rows |
+| `RadiusPanel` | 14 | Menus, popovers |
+| `RadiusSurface` | 20 | Dialogs, multi-line composer |
+| `RadiusTile` | 12 | Cards in panels and lists |
+| `RadiusInset` | 8 | Code blocks and nested surfaces |
+| `RadiusBubble` / `RadiusBubbleJoin` | 16 / 6 | Chat bubbles; joined corners of grouped messages |
+| `RadiusPill` | 9999 | Pills, badges, avatars, single-line composer |
+
 ## Code Style
 
 ### Comments (STRICT)

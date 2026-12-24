@@ -2001,3 +2001,33 @@ func TestEmittedEventsStillReachStreamsAfterApplying(t *testing.T) {
 		t.Fatalf("Snapshot status = %q", got)
 	}
 }
+
+func TestWorkerRoutinesFilterByTypeAndStatus(t *testing.T) {
+	s := signedIn(t)
+	next := int64(5000)
+	s.fake.Update(func(st *fakeapi.State) {
+		st.WorkerTasks = map[string][]api.WorkerTask{"w1": {
+			{ID: "t1", Type: "scheduled", Status: "pending", CronExpr: "0 9 * * *", NextRunAt: &next, LastRun: &api.ExecutionSummary{ID: "e1", Status: "completed"}},
+			{ID: "t2", Type: "countdown", Status: "running"},
+			{ID: "t3", Type: "immediate", Status: "pending"},
+			{ID: "t4", Type: "scheduled", Status: "cancelled"},
+		}}
+	})
+	got, err := s.client.WorkerRoutines(ctx(t), "w1")
+	if err != nil {
+		t.Fatalf("WorkerRoutines: %v", err)
+	}
+	ids := make([]string, len(got))
+	for i, task := range got {
+		ids[i] = task.ID
+	}
+	if !reflect.DeepEqual(ids, []string{"t1", "t2"}) {
+		t.Fatalf("routines = %v, want t1 and t2", ids)
+	}
+	if got[0].LastRun == nil || got[0].LastRun.ID != "e1" || got[0].NextRunAt == nil || *got[0].NextRunAt != next {
+		t.Fatalf("t1 = %+v, want its next and last run", got[0])
+	}
+	if none, err := s.client.WorkerRoutines(ctx(t), "w2"); err != nil || none == nil || len(none) != 0 {
+		t.Fatalf("w2 routines = %#v, %v; want an empty list", none, err)
+	}
+}

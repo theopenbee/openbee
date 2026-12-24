@@ -392,26 +392,28 @@ func TestOnlyHeaderAndActivityAvatarsShowLiveStatus(t *testing.T) {
 	at := time.Now().Add(-time.Hour)
 	failing := team()
 	failing[0].Status = "error"
+	needsYou := locales.AvatarStateNeedsYou()
 	cases := []struct {
-		name  string
-		param string
-		seed  func(st *fakeapi.State)
-		want  int
+		name   string
+		param  string
+		seed   func(st *fakeapi.State)
+		status string
+		want   int
 	}{
 		{"messages", "w1", seedChat(failing, workerCID,
 			message("r1", "worker", "w1", "First reply", at),
 			message("u1", "user", "", "Thanks", at.Add(time.Minute)),
-			message("r2", "worker", "w1", "Second reply", at.Add(2*time.Minute))), 1},
-		{"activity", "w1", both(seedChat(failing, workerCID), activity("running")), 2},
-		{"intro", "w1", seedChat(failing, workerCID), 1},
+			message("r2", "worker", "w1", "Second reply", at.Add(2*time.Minute))), needsYou, 1},
+		{"activity", "w1", both(seedChat(failing, workerCID), activity("queued")), locales.AvatarStateWaiting(), 2},
+		{"intro", "w1", seedChat(failing, workerCID), needsYou, 1},
 		{"handoff", api.BeeConversation, seedChat(failing, api.BeeConversation,
 			message("w", "worker", "w1", "Done with the notes", at),
-			handoff("h1", "w1", "immediate", "", "Write the notes", at.Add(time.Minute))), 0},
+			handoff("h1", "w1", "immediate", "", "Write the notes", at.Add(time.Minute))), needsYou, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, wideW, wideH, tc.param, tc.seed)
-			if got := f.statusLabels(locales.StatusesError()); got != tc.want {
+			if got := f.statusLabels(tc.status); got != tc.want {
 				t.Fatalf("%d status labels, want %d; texts %q", got, tc.want, f.T.Texts())
 			}
 		})

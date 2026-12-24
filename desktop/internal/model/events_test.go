@@ -249,6 +249,22 @@ func TestApplyEventTask(t *testing.T) {
 		}
 	})
 
+	t.Run("a running task carries its phase", func(t *testing.T) {
+		list := []api.ConversationSummary{summary("worker:w1")}
+		ev := taskEvent("running", 0)
+		ev.ExecutionID, ev.Phase = "e1", "thinking"
+
+		thinking := ApplyEvent(ev, list, nil, "", true)
+		if thinking.Summaries[0].Activity != (api.ConversationActivity{State: "running", ExecutionID: "e1", Phase: "thinking"}) {
+			t.Fatalf("thinking activity = %+v", thinking.Summaries[0].Activity)
+		}
+		ev.State = "completed"
+		done := ApplyEvent(ev, thinking.Summaries, nil, "", true)
+		if done.Summaries[0].Activity != (api.ConversationActivity{State: "idle"}) {
+			t.Fatalf("completed activity = %+v", done.Summaries[0].Activity)
+		}
+	})
+
 	for _, state := range []string{"failed", "cancelled"} {
 		t.Run("task "+state+" sets activity to idle", func(t *testing.T) {
 			list := []api.ConversationSummary{summaryWith("worker:w1", func(s *api.ConversationSummary) { s.Activity.State = "running" })}
@@ -599,5 +615,87 @@ func TestHasUnknownWorker(t *testing.T) {
 	}
 	if hasUnknownWorker(messageEvent("bee", eventMessage("x", bee), 1), map[string]api.Worker{}) {
 		t.Error("an event naming no worker was reported unknown")
+	}
+}
+
+func TestPhaseOnly(t *testing.T) {
+	running := func(execution string) []api.ConversationSummary {
+		return []api.ConversationSummary{summaryWith("worker:w1", func(s *api.ConversationSummary) {
+			s.Activity = api.ConversationActivity{State: "running", ExecutionID: execution, Phase: "thinking"}
+		})}
+	}
+	ev := func(state, execution string) api.ChatEvent {
+		e := taskEvent(state, 0)
+		e.ExecutionID, e.Phase = execution, "working"
+		return e
+	}
+	tests := []struct {
+		name      string
+		ev        api.ChatEvent
+		summaries []api.ConversationSummary
+		want      bool
+	}{
+		{"same run changes phase", ev("running", "e1"), running("e1"), true},
+		{"a new run starts", ev("running", "e2"), running("e1"), false},
+		{"the run ends", ev("completed", "e1"), running("e1"), false},
+		{"the run had no execution yet", ev("running", "e1"), running(""), false},
+		{"the event has no execution", ev("running", ""), running(""), false},
+		{"the task was queued", ev("running", "e1"), []api.ConversationSummary{summaryWith("worker:w1", func(s *api.ConversationSummary) { s.Activity.State = "queued" })}, false},
+		{"the list is not loaded", ev("running", "e1"), nil, false},
+		{"a message is never phase only", api.ChatEvent{Type: "message", ConversationID: "worker:w1", State: "running", ExecutionID: "e1"}, running("e1"), false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := PhaseOnly(tc.ev, tc.summaries); got != tc.want {
+				t.Fatalf("PhaseOnly = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerAvatarStatus(t *testing.T) {
+	tests := []struct {
+		name     string
+		worker   string
+		activity api.ConversationActivity
+		want     string
+	}{
+		{"thinking run", "working", api.ConversationActivity{State: "running", Phase: "thinking"}, "thinking"},
+		{"working run", "idle", api.ConversationActivity{State: "running", Phase: "working"}, "working"},
+		{"run without a phase yet", "idle", api.ConversationActivity{State: "running"}, "working"},
+		{"running beats an error", "error", api.ConversationActivity{State: "running", Phase: "thinking"}, "thinking"},
+		{"queued", "working", api.ConversationActivity{State: "queued"}, "queued"},
+		{"idle follows the worker", "error", api.ConversationActivity{State: "idle"}, "error"},
+		{"busy elsewhere", "working", api.ConversationActivity{State: "idle"}, "working"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := WorkerAvatarStatus(tc.worker, tc.activity); got != tc.want {
+				t.Fatalf("WorkerAvatarStatus = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBeeAvatarStatus(t *testing.T) {
+	tests := []struct {
+		name     string
+		activity api.ConversationActivity
+		busy     bool
+		want     string
+	}{
+		{"idle", api.ConversationActivity{State: "idle"}, false, "idle"},
+		{"just sent", api.ConversationActivity{State: "idle"}, true, "thinking"},
+		{"queued", api.ConversationActivity{State: "queued"}, false, "thinking"},
+		{"running without a phase", api.ConversationActivity{State: "running"}, false, "thinking"},
+		{"thinking", api.ConversationActivity{State: "running", Phase: "thinking"}, false, "thinking"},
+		{"working", api.ConversationActivity{State: "running", Phase: "working"}, true, "working"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := BeeAvatarStatus(tc.activity, tc.busy); got != tc.want {
+				t.Fatalf("BeeAvatarStatus = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

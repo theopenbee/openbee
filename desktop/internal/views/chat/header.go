@@ -21,11 +21,12 @@ import (
 
 const (
 	headerPadNarrow = 12
-	headerPadWide   = 20
-	headerGap       = 12
-	backBox         = 40
-	backGlyph       = 20
-	titleSize       = 16
+	headerPadWide   = 16
+	headerGap       = 10
+	backBox         = 32
+	backGlyph       = 18
+	titleSize       = 14
+	titleTracking   = -0.15
 	subtitleSize    = 12
 	titlePadX       = 8
 	actionsGap      = 4
@@ -58,7 +59,7 @@ func (v *View) headerBar(tk theme.Tokens, content func()) {
 		}
 		return p
 	}
-	ui.Row().Style(style.Height(theme.HeaderHeight), style.NoShrink(true), style.Gap(headerGap), style.PaddingStart(start), style.PaddingEnd(pad), style.BorderColor(tk.Border), style.BorderWidth(0, 0, 1, 0)).DragWindow().Children(func() {
+	ui.Row().Style(style.Height(theme.HeaderHeight), style.NoShrink(true), style.Gap(headerGap), style.PaddingStart(start), style.PaddingEnd(pad)).DragWindow().Children(func() {
 		if !v.detached {
 			ui.Show(narrow, func() { v.backButton(tk) })
 		}
@@ -95,13 +96,16 @@ func (v *View) status(p pane) *ui.Memo[chatStatus] {
 
 func (v *View) workerAvatar(tk theme.Tokens, p pane, size kit.AvatarSize) {
 	if p.bee() {
-		kit.LiveBeeAvatar(tk, size, store.Get(v.s, func() bool { return v.activity(p.cid).State != stateIdle }))
+		kit.LiveBeeAvatar(tk, size, store.Get(v.s, func() string {
+			return model.BeeAvatarStatus(v.serverActivity(p.cid), v.s.Chat(p.cid).BeeBusy)
+		}))
 		return
 	}
 	kit.WorkerAvatar(tk, func() kit.AvatarData {
 		w := p.worker.Get()
 		v.s.Track()
-		return kit.AvatarData{ID: w.ID, Name: w.Name, Status: w.Status, Image: v.s.AvatarImage(w.Avatar)}
+		status := model.WorkerAvatarStatus(w.Status, v.activity(p.cid))
+		return kit.AvatarData{ID: w.ID, Name: w.Name, Status: status, Image: v.s.AvatarImage(w.Avatar)}
 	}, size, true)
 }
 
@@ -113,7 +117,7 @@ func (v *View) header(tk theme.Tokens, p pane, panelOpen func() bool) {
 		return v.subtitle(p, st.kind, st.ahead)
 	}))
 	v.headerBar(tk, func() {
-		v.workerAvatar(tk, p, kit.AvatarMD)
+		v.workerAvatar(tk, p, kit.AvatarSM)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Align(style.Start)).Children(func() {
 			switch {
 			case p.bee():
@@ -141,7 +145,7 @@ func (v *View) header(tk theme.Tokens, p pane, panelOpen func() bool) {
 }
 
 func heading[T ui.StringValue](text T) {
-	ui.Text(text).Style(style.FontSize(titleSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MaxWidth(style.Percent(100))).
+	ui.Text(text).Style(style.FontSize(titleSize), style.LetterSpacing(titleTracking), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MaxWidth(style.Percent(100))).
 		Role(ui.RoleHeading).Level(1)
 }
 
@@ -156,7 +160,7 @@ func (v *View) panelToggle(tk theme.Tokens, p pane, open func() bool) {
 	b := ui.ButtonBase().Label(name).Expanded(open).Style(style.MinWidth(0), style.MaxWidth(style.Percent(100)), style.Padding(0, titlePadX, 0, titlePadX), style.Margin(0, -titlePadX, 0, -titlePadX), style.Radius(theme.RadiusControl),
 		style.Background(tk.SurfaceMuted.Alpha(0)), style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)), fadeColors,
 	).OnClick(func() { v.togglePanel(p.cid) }).Children(func() {
-		ui.Text(name).Style(style.FontSize(titleSize), style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground), style.SingleLine(true), style.MinWidth(0))
+		ui.Text(name).Style(style.FontSize(titleSize), style.LetterSpacing(titleTracking), style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground), style.SingleLine(true), style.MinWidth(0))
 	})
 	kit.Tooltip(tk, b, tip)
 }
@@ -194,6 +198,8 @@ func statusText(kind model.StatusKind, ahead int) string {
 		return locales.ChatStatusQueued(ahead)
 	case model.StatusRunning:
 		return locales.ChatStatusRunning()
+	case model.StatusThinking:
+		return locales.AvatarStateThinking()
 	case model.StatusError:
 		return locales.StatusesError()
 	}

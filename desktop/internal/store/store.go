@@ -101,6 +101,7 @@ type Store struct {
 	writes writer
 
 	details     map[string]*Resource[api.Worker]
+	routines    map[string]*Resource[[]api.WorkerTask]
 	envs        map[envScope]*Resource[[]api.EnvConfig]
 	models      map[modelsKey]*Resource[[]api.EngineModel]
 	plugins     *PluginsState

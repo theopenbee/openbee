@@ -3,6 +3,12 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/url"
+)
+
+const (
+	RoutineTypes    = "scheduled,countdown"
+	RoutineStatuses = "pending,running"
 )
 
 func workerPath(id string) string {
@@ -24,6 +30,20 @@ func (c *Client) Worker(ctx context.Context, id string) (Worker, error) {
 	var out Worker
 	err := c.Do(ctx, http.MethodGet, workerPath(id), nil, &out)
 	return out, err
+}
+
+func (c *Client) WorkerRoutines(ctx context.Context, id string) ([]WorkerTask, error) {
+	var out struct {
+		Items []WorkerTask `json:"items"`
+	}
+	query := url.Values{"type": {RoutineTypes}, "status": {RoutineStatuses}}
+	if err := c.Do(ctx, http.MethodGet, workerPath(id)+"/tasks?"+query.Encode(), nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Items == nil {
+		out.Items = []WorkerTask{}
+	}
+	return out.Items, nil
 }
 
 func (c *Client) CreateWorker(ctx context.Context, req CreateWorkerRequest) (Worker, error) {

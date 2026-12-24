@@ -73,6 +73,10 @@ func (f *fixture) activityOf(cid string) string {
 	return ""
 }
 
+func (f *fixture) activityPhase(cid string) string {
+	return f.Store.Activity(cid).Phase
+}
+
 func (f *fixture) wantActivityAboveComposer(status, composerHint string, times int) {
 	f.t.Helper()
 	texts := f.T.Texts()
@@ -175,10 +179,18 @@ func TestActivityWhileBusy(t *testing.T) {
 		t.Fatalf("running status shown %d times while idle; texts %q", n, idle)
 	}
 
-	f.Fake.Emit(api.ChatEvent{Type: "task", WorkerID: "w1", State: "running"})
+	const avatars = 2
+	f.Fake.Emit(api.ChatEvent{Type: "task", WorkerID: "w1", State: "running", ExecutionID: "e1", Phase: "thinking"})
 	f.Fix.Await(t, func() bool { return f.activityOf(workerCID) == "running" })
 	f.settleMotion()
-	f.wantActivityAboveComposer(locales.ChatStatusRunning(), locales.ChatComposerHintPlain(), 1)
+	f.wantActivityAboveComposer(locales.AvatarStateThinking(), locales.ChatComposerHintPlain(), 1+avatars)
+	f.wantHidden(locales.ChatStatusRunning())
+
+	f.Fake.Emit(api.ChatEvent{Type: "task", WorkerID: "w1", State: "running", ExecutionID: "e1", Phase: "working"})
+	f.Fix.Await(t, func() bool { return f.activityPhase(workerCID) == "working" })
+	f.settleMotion()
+	f.wantActivityAboveComposer(locales.ChatStatusRunning(), locales.ChatComposerHintPlain(), 1+avatars)
+	f.wantHidden(locales.AvatarStateThinking())
 
 	f.Fake.Emit(api.ChatEvent{Type: "task", WorkerID: "w1", State: "queued", QueuedAhead: 2})
 	f.Fix.Await(t, func() bool { return f.activityOf(workerCID) == "queued" })

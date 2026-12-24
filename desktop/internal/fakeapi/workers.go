@@ -20,6 +20,7 @@ func (s *Server) workerRoutes() {
 	s.route("POST /api/workers", authUser, s.createWorker)
 	s.route("GET /api/workers/random-name", authUser, s.randomName)
 	s.route("GET /api/workers/{id}", authUser, s.getWorker)
+	s.route("GET /api/workers/{id}/tasks", authUser, s.listWorkerTasks)
 	s.route("PUT /api/workers/{id}", authUser, s.updateWorker)
 	s.route("DELETE /api/workers/{id}", authUser, s.deleteWorker)
 	s.route("GET /api/engines/{id}/models", authUser, s.engineModels)

@@ -26,6 +26,7 @@ func (s *Store) initData() {
 	})
 	s.ServerVersion = NewResource(s, serverVersion)
 	s.details = map[string]*Resource[api.Worker]{}
+	s.routines = map[string]*Resource[[]api.WorkerTask]{}
 	s.envs = map[envScope]*Resource[[]api.EnvConfig]{}
 	s.models = map[modelsKey]*Resource[[]api.EngineModel]{}
 	s.initPlugins()
@@ -45,6 +46,15 @@ func (s *Store) AppVersion() string {
 
 func (s *Store) Updater() Updater {
 	return s.o.Updater
+}
+
+func (s *Store) Activity(cid string) api.ConversationActivity {
+	for _, sum := range s.summaries() {
+		if sum.ID == cid {
+			return sum.Activity
+		}
+	}
+	return api.ConversationActivity{State: model.ActivityIdle}
 }
 
 func (s *Store) WorkerMap() map[string]api.Worker {
@@ -75,6 +85,32 @@ func (s *Store) WorkerDetail(id string) *Resource[api.Worker] {
 	})
 	s.details[id] = r
 	return r
+}
+
+func (s *Store) WorkerRoutines(id string) *Resource[[]api.WorkerTask] {
+	if r, ok := s.routines[id]; ok {
+		if r.Stale(staleAfter) {
+			r.markStale()
+		}
+		return r
+	}
+	r := NewResource(s, func(ctx context.Context, c *api.Client) ([]api.WorkerTask, error) {
+		return c.WorkerRoutines(ctx, id)
+	})
+	s.routines[id] = r
+	return r
+}
+
+func (s *Store) refreshRoutines(workerID string) {
+	r, ok := s.routines[workerID]
+	if !ok {
+		return
+	}
+	if workerID == s.openWorker() {
+		r.Invalidate()
+	} else {
+		r.markStale()
+	}
 }
 
 func (s *Store) EnabledEngines() []api.EngineInfo {
@@ -144,6 +180,14 @@ func (s *Store) refetchStale() {
 	refetchIfStale(s.Workers)
 	open := s.openWorker()
 	for id, r := range s.details {
+		switch {
+		case id == open:
+			refetchIfStale(r)
+		case r.Stale(staleAfter):
+			r.markStale()
+		}
+	}
+	for id, r := range s.routines {
 		switch {
 		case id == open:
 			refetchIfStale(r)

@@ -14,6 +14,8 @@ const (
 	smallBadgeFontSize = 11
 	badgeTracking      = -0.01
 	smallBadgeIconGap  = 4
+	countBadgeHeight   = 18
+	countBadgePadX     = 6
 )
 
 func badgeColors(tk theme.Tokens, tone Tone) (fg, bg, border s.Color) {
@@ -40,6 +42,12 @@ func SmallBadge(tk theme.Tokens, text string, tone Tone) ui.Element {
 
 func SmallBadgeIcon(tk theme.Tokens, text string, tone Tone, icon func()) ui.Element {
 	return badge(tk, text, tone, smallBadgeHeight, smallBadgePaddingX, smallBadgeFontSize, icon).Style(s.Gap(smallBadgeIconGap))
+}
+
+func CountBadge(tk theme.Tokens, text string) ui.Element {
+	return ui.Row().Style(s.MinHeight(countBadgeHeight), s.MinWidth(countBadgeHeight), s.Padding(0, countBadgePadX, 0, countBadgePadX), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(theme.RadiusPill), s.Background(tk.Ink)).Children(func() {
+		ui.Text(text).Style(s.FontSize(smallBadgeFontSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.OnInk), s.FontFeatures("tnum"), s.LineHeight(1), s.SingleLine(true))
+	})
 }
 
 func badge(tk theme.Tokens, text string, tone Tone, height, padX, size float32, icon func()) ui.Element {

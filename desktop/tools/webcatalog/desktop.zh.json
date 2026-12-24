@@ -59,5 +59,12 @@
   "aboutDownloadLatest": "下载最新版",
   "aboutVersionUnknown": "未知",
   "shortcutsNewWorker": "新建员工",
-  "shortcutsCloseDialog": "关闭弹窗"
+  "shortcutsCloseDialog": "关闭弹窗",
+  "avatarStateThinking": "思考中",
+  "avatarStateWaiting": "排队中",
+  "avatarStateNeedsYou": "需要你处理",
+  "workerCurrentRun": "当前执行",
+  "workerRoutines": "定时任务",
+  "workerRoutinesNext": "下次 {time}",
+  "workerRoutinesLoadError": "定时任务加载失败"
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -15,17 +16,22 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/envpanel"
+	"github.com/theopenbee/openbee/desktop/internal/views/execution"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
 
 const (
-	sectionGap   = 24
-	tabsGap      = 16
-	headingSize  = 16
-	mediumWeight = 500
-	buttonsGap   = 8
-	envCardPad   = 24
+	sectionGap          = 20
+	tabsGap             = 12
+	headingSize         = 14
+	mediumWeight        = 500
+	buttonsGap          = 8
+	envCardPad          = 16
+	runCardPad          = 14
+	runCardGap          = 10
+	runMetaSize         = 12
+	runInstructionLines = 3
 )
 
 const (
@@ -51,6 +57,11 @@ type panelState struct {
 	del      *deleteState
 }
 
+type runInfo struct {
+	started     int64
+	instruction string
+}
+
 type engineSpec struct {
 	id, name string
 	listed   bool
@@ -68,7 +79,7 @@ func (p *Panel) View(conversationID string, panel func() route.Panel) {
 		p.createView(tk)
 	case route.ModeWorker:
 		if id, ok := api.ConversationWorkerID(conversationID); ok {
-			p.workerView(tk, id, func() string { return panel().Tab })
+			p.workerView(tk, conversationID, id, func() string { return panel().Tab })
 		}
 	}
 }
@@ -109,7 +120,7 @@ func (p *Panel) engineSpec(id string) engineSpec {
 	}
 }
 
-func (p *Panel) workerView(tk theme.Tokens, id string, tab func() string) {
+func (p *Panel) workerView(tk theme.Tokens, cid, id string, tab func() string) {
 	detail := p.s.WorkerDetail(id)
 	ensure(p.s, detail.Ensure, p.s.SystemConfigs.Ensure, p.s.Config.Ensure)
 	st := &panelState{editing: ui.NewSignal(false), menuOpen: ui.NewSignal(false), del: newDeleteState()}
@@ -135,9 +146,56 @@ func (p *Panel) workerView(tk theme.Tokens, id string, tab func() string) {
 				skeleton(tk)
 			default:
 				p.header(tk, st, w)
+				p.currentRun(tk, cid, w)
+				p.routines(tk, cid, id)
 				ui.Show(st.editing, func() { p.editForm(tk, st, w) }, func() { p.tabs(tk, id, w, tab) })
 				p.deleteDialog(tk, st.del)
 			}
+		})
+	})
+}
+
+func (p *Panel) currentRun(tk theme.Tokens, cid string, w func() api.Worker) {
+	run := ui.NewMemo(store.Get(p.s, func() string {
+		if act := p.s.Activity(cid); act.State == model.ExecutionRunning {
+			return act.ExecutionID
+		}
+		return ""
+	}))
+	ui.DynamicOn(run.Get, func(id string) {
+		if id == "" {
+			return
+		}
+		r := p.s.Execution(id)
+		ensure(p.s, r.Ensure)
+		detail := ui.NewMemo(store.Get(p.s, func() runInfo {
+			return runInfo{started: r.Data.StartedAt, instruction: strings.Join(strings.Fields(r.Data.Instruction), " ")}
+		}))
+		clock := kit.Clock(func(time.Time) time.Duration { return time.Second })
+		card(tk).Style(style.Padding(runCardPad), style.Gap(runCardGap)).Children(func() {
+			ui.Row().Style(style.Align(style.Center), style.Gap(runCardGap), style.MinWidth(0)).Children(func() {
+				kit.WorkerAvatar(tk, func() kit.AvatarData {
+					x := w()
+					p.s.Track()
+					return kit.AvatarData{ID: x.ID, Name: x.Name, Status: model.WorkerAvatarStatus(x.Status, p.s.Activity(cid)), Image: p.s.AvatarImage(x.Avatar)}
+				}, kit.AvatarSM, true)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+					ui.Text(locales.WorkerCurrentRun()).Style(style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true)).Role(ui.RoleHeading).Level(3)
+					ui.Text(func() string {
+						started := detail.Get().started
+						if started == 0 {
+							return locales.ExecutionStatusRunning()
+						}
+						return locales.ExecutionElapsed(execution.Duration(max(0, clock.Get().UnixMilli()-started)))
+					}).Style(style.FontSize(runMetaSize), style.TextColor(tk.TextSecondary), style.FontFeatures("tnum"), style.SingleLine(true))
+				})
+			})
+			ui.Show(func() bool { return detail.Get().instruction != "" }, func() {
+				ui.Text(func() string { return detail.Get().instruction }).
+					Style(style.TextColor(tk.TextSecondary), style.MaxLines(runInstructionLines), style.MinWidth(0))
+			})
+			kit.Button(tk, locales.ExecutionShow(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "list-tree"}).
+				Style(style.AlignSelf(style.Start)).OnClick(func() { p.nav.Push(route.ChatRun(route.Param(cid), id)) })
 		})
 	})
 }
@@ -178,7 +236,7 @@ func (p *Panel) env(tk theme.Tokens, id string) {
 }
 
 func card(tk theme.Tokens) ui.Element {
-	return ui.Column().Style(style.MinWidth(0), style.Overflow(style.Clip), style.Radius(theme.RadiusSurface), style.Background(tk.Surface), style.BorderWidth(1), style.BorderColor(tk.Border))
+	return ui.Column().Style(style.MinWidth(0), style.Overflow(style.Clip), style.Radius(theme.RadiusTile), style.Background(tk.Surface), style.BorderWidth(1), style.BorderColor(tk.Border))
 }
 
 func heading(text string, level int) ui.Element {

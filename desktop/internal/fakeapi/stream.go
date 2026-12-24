@@ -107,7 +107,7 @@ func (s *Server) applyEvent(ev api.ChatEvent) {
 		activity := api.ConversationActivity{State: activityIdle}
 		switch ev.State {
 		case "running":
-			activity = api.ConversationActivity{State: ev.State, ExecutionID: ev.ExecutionID}
+			activity = api.ConversationActivity{State: ev.State, ExecutionID: ev.ExecutionID, Phase: ev.Phase}
 		case "queued":
 			activity = api.ConversationActivity{State: ev.State, QueuedAhead: ev.QueuedAhead}
 		}

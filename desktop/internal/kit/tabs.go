@@ -55,7 +55,7 @@ func tabs(tk theme.Tokens, selected *ui.Signal[int], label string, items []TabIt
 			tab := parts.Tab().Style(
 				s.MinWidth(minWidth), s.MinHeight(theme.ControlSM), s.PaddingX(padX), s.Justify(s.Center), s.Radius(radius),
 				s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.TextMuted),
-				s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), s.Checked(s.TextColor(tk.AccentStrong)),
+				s.Hover(s.TextColor(tk.Foreground)), s.Pressed(s.TextColor(tk.Foreground)), s.Checked(s.TextColor(tk.Foreground)),
 				fastColors,
 			)
 			tabs[i] = tab

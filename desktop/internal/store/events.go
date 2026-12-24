@@ -309,6 +309,7 @@ func (s *Store) resync() {
 
 func (s *Store) handleEvent(ev api.ChatEvent) {
 	gap := model.SeqGap(s.lastSeq, ev.Seq)
+	phaseOnly := model.PhaseOnly(ev, s.summaries())
 	eff := model.ApplyEvent(ev, s.summaries(), s.WorkerMap(), s.reading(), s.foreground)
 	s.applyEffect(eff)
 	if gap {
@@ -319,11 +320,12 @@ func (s *Store) handleEvent(ev api.ChatEvent) {
 	if ev.Type == "worker_status" {
 		s.patchDetailStatus(ev.WorkerID, ev.Status)
 	}
-	if ev.Type == "task" {
+	if ev.Type == "task" && !phaseOnly {
 		if ch, ok := s.chats[ev.ConversationID]; ok && ch.isBee() {
 			ch.BeeBusy = false
 		}
 		s.refreshHandoffs(ev.TaskID)
+		s.refreshRoutines(ev.WorkerID)
 	}
 	if ev.Message == nil {
 		return
@@ -338,6 +340,9 @@ func (s *Store) handleEvent(ev api.ChatEvent) {
 		return
 	}
 	m := *ev.Message
+	if m.Handoff != nil {
+		s.refreshRoutines(m.Handoff.WorkerID)
+	}
 	if ch, ok := s.chats[ev.ConversationID]; ok {
 		ch.receive(m)
 	}

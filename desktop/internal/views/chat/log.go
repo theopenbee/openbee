@@ -16,8 +16,8 @@ const (
 	logPadTop       = 24
 	logPadTopWide   = 40
 	logPadBottom    = 32
-	groupGap        = 24
-	continueGap     = 8
+	groupGap        = 20
+	continueGap     = 4
 	dividerGap      = 32
 	loadMoreBelow   = 32
 	loadMoreGap     = 8
@@ -51,7 +51,7 @@ const (
 
 type logItem struct {
 	model.Message
-	starts bool
+	starts, ends bool
 }
 
 func windowWidth() func() float32 {
@@ -172,7 +172,7 @@ func (v *View) messages(tk theme.Tokens, p pane, msgs *ui.Memo[[]model.Message])
 		ms := msgs.Get()
 		out := make([]logItem, len(ms))
 		for i := range ms {
-			out[i] = logItem{Message: ms[i], starts: model.StartsGroup(ms, i)}
+			out[i] = logItem{Message: ms[i], starts: model.StartsGroup(ms, i), ends: i+1 >= len(ms) || model.StartsGroup(ms, i+1)}
 		}
 		return out
 	}, nil)
@@ -215,6 +215,24 @@ func (v *View) messages(tk theme.Tokens, p pane, msgs *ui.Memo[[]model.Message])
 		v.row(rows, it, r, func() bool { return hasMore.Get() && r.Index() == 0 }, area, failed)
 	}).FollowEnd().FollowAnimation(ui.Smooth).
 		Style(style.Grow(1), style.MinHeight(0), style.PaddingTop(func() float32 { return top() + area() }), style.PaddingBottom(logPadBottom))
+	ui.Watch(scroll.Y, func(_, _ float32) {
+		if ms := msgs.Peek(); len(ms) > 1 {
+			cs.held.Set(ms[1].ID)
+		}
+	})
+	held := ui.NewMemo(func() int {
+		key := cs.held.Get()
+		for i, it := range items.Get() {
+			if key != "" && it.ID == key {
+				return i
+			}
+		}
+		return -1
+	})
+	list.HoldRow(func() (int, float32, bool) {
+		i := held.Peek()
+		return i, 0, i >= 0
+	})
 	list.TrackScroll(scroll)
 	cs.list = list
 }

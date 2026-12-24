@@ -37,7 +37,7 @@ const (
 	screenshotH     = 8000
 	thumbSlack      = 0.5
 	pixelSlack      = 6
-	barHeight       = 76
+	barHeight       = 72
 	stageBottom     = 32
 	stageMiddle     = (barHeight + wideH - stageBottom) / 2
 	tallPhotoW      = 9000

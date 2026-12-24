@@ -52,8 +52,8 @@ func windowTheme(t ui.Theme, tk Tokens) *ui.Theme {
 	t.Text = tk.Foreground
 	t.TextMuted = tk.TextSecondary
 	t.Accent = tk.ControlOn
-	t.AccentHover = tk.ControlOn.Mix(tk.AccentStrong, accentHoverMix)
-	t.AccentPressed = tk.ControlOn.Mix(tk.AccentStrong, accentPressedMix)
+	t.AccentHover = tk.ControlOn.Mix(tk.TextSecondary, accentHoverMix)
+	t.AccentPressed = tk.ControlOn.Mix(tk.TextSecondary, accentPressedMix)
 	t.AccentText = tk.AccentForeground
 	t.Danger = tk.Danger
 	t.Warning = tk.Warning
@@ -75,6 +75,8 @@ func adapt(l, d Tokens) Tokens {
 		Surface:           pair(l.Surface, d.Surface),
 		SurfaceRaised:     pair(l.SurfaceRaised, d.SurfaceRaised),
 		SurfaceMuted:      pair(l.SurfaceMuted, d.SurfaceMuted),
+		Sidebar:           pair(l.Sidebar, d.Sidebar),
+		Selected:          pair(l.Selected, d.Selected),
 		Foreground:        pair(l.Foreground, d.Foreground),
 		TextSecondary:     pair(l.TextSecondary, d.TextSecondary),
 		TextMuted:         pair(l.TextMuted, d.TextMuted),
@@ -85,6 +87,8 @@ func adapt(l, d Tokens) Tokens {
 		AccentStrong:      pair(l.AccentStrong, d.AccentStrong),
 		AccentSubtle:      pair(l.AccentSubtle, d.AccentSubtle),
 		AccentForeground:  pair(l.AccentForeground, d.AccentForeground),
+		Ink:               pair(l.Ink, d.Ink),
+		OnInk:             pair(l.OnInk, d.OnInk),
 		Success:           pair(l.Success, d.Success),
 		Warning:           pair(l.Warning, d.Warning),
 		Danger:            pair(l.Danger, d.Danger),
@@ -92,6 +96,7 @@ func adapt(l, d Tokens) Tokens {
 		ControlOn:         pair(l.ControlOn, d.ControlOn),
 		ControlTrack:      pair(l.ControlTrack, d.ControlTrack),
 		ControlThumb:      pair(l.ControlThumb, d.ControlThumb),
+		ControlThumbOn:    pair(l.ControlThumbOn, d.ControlThumbOn),
 		ControlTrackHover: pair(l.ControlTrackHover, d.ControlTrackHover),
 		AvatarForeground:  pair(l.AvatarForeground, d.AvatarForeground),
 		BeeForeground:     pair(l.BeeForeground, d.BeeForeground),

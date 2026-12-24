@@ -83,11 +83,53 @@ func hasUnknownWorker(ev api.ChatEvent, workers map[string]api.Worker) bool {
 	})
 }
 
-func activityOf(ev api.ChatEvent) api.ConversationActivity {
-	if ev.State != "queued" && ev.State != "running" {
-		return api.ConversationActivity{State: "idle"}
+const (
+	ActivityIdle   = "idle"
+	ActivityQueued = "queued"
+	PhaseThinking  = "thinking"
+	PhaseWorking   = "working"
+)
+
+func WorkerAvatarStatus(worker string, act api.ConversationActivity) string {
+	switch act.State {
+	case ActivityQueued:
+		return ActivityQueued
+	case ExecutionRunning:
+		if act.Phase == PhaseThinking {
+			return PhaseThinking
+		}
+		return PhaseWorking
 	}
-	return api.ConversationActivity{State: ev.State, QueuedAhead: ev.QueuedAhead, ExecutionID: ev.ExecutionID}
+	return worker
+}
+
+func BeeAvatarStatus(act api.ConversationActivity, busy bool) string {
+	switch {
+	case act.State == ExecutionRunning && act.Phase == PhaseWorking:
+		return PhaseWorking
+	case busy || act.State == ExecutionRunning || act.State == ActivityQueued:
+		return PhaseThinking
+	}
+	return ActivityIdle
+}
+
+func PhaseOnly(ev api.ChatEvent, summaries []api.ConversationSummary) bool {
+	if ev.Type != "task" || ev.State != ExecutionRunning || ev.ExecutionID == "" {
+		return false
+	}
+	i := slices.IndexFunc(summaries, func(c api.ConversationSummary) bool { return c.ID == ev.ConversationID })
+	if i < 0 {
+		return false
+	}
+	a := summaries[i].Activity
+	return a.State == ExecutionRunning && a.ExecutionID == ev.ExecutionID
+}
+
+func activityOf(ev api.ChatEvent) api.ConversationActivity {
+	if ev.State != ActivityQueued && ev.State != ExecutionRunning {
+		return api.ConversationActivity{State: ActivityIdle}
+	}
+	return api.ConversationActivity{State: ev.State, QueuedAhead: ev.QueuedAhead, ExecutionID: ev.ExecutionID, Phase: ev.Phase}
 }
 
 func withMessage(c api.ConversationSummary, m api.ChatMessage, seen bool) api.ConversationSummary {

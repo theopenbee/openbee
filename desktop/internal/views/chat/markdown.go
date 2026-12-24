@@ -20,6 +20,13 @@ import (
 )
 
 const (
+	inkMuted = 0.72
+	inkLine  = 0.24
+	inkChip  = 0.16
+	inkWash  = 0.08
+)
+
+const (
 	headingOneSize   = 18
 	headingTwoSize   = 16
 	headingTop       = 20
@@ -66,15 +73,30 @@ type bodySource struct {
 }
 
 type markdownSet struct {
-	full, collapsed *markdown.Options
+	full, collapsed, ink, inkCollapsed *markdown.Options
 }
 
-var proseTheme = markdownTheme(theme.Adaptive())
+var (
+	proseTheme = markdownTheme(theme.Adaptive())
+	inkTheme   = inkMarkdownTheme(theme.Adaptive())
+)
+
+func (m *markdownSet) pick(ink, collapsed bool) *markdown.Options {
+	switch {
+	case ink && collapsed:
+		return m.inkCollapsed
+	case ink:
+		return m.ink
+	case collapsed:
+		return m.collapsed
+	}
+	return m.full
+}
 
 func newMarkdown(v *View, loads *imageLoads) *markdownSet {
-	options := func(rows int) *markdown.Options {
+	options := func(th *markdown.Theme, rows int) *markdown.Options {
 		return &markdown.Options{
-			Theme:      proseTheme,
+			Theme:      th,
 			Extensions: parser.GFM | parser.ExtFootnotes,
 			OnLink:     v.showLink,
 			LoadImage:  loads.track(v.images),
@@ -82,7 +104,10 @@ func newMarkdown(v *View, loads *imageLoads) *markdownSet {
 			Block:      func(d *parser.Document, i int) bool { return v.block(d, i, rows) },
 		}
 	}
-	return &markdownSet{full: options(0), collapsed: options(collapsedTableRows)}
+	return &markdownSet{
+		full: options(proseTheme, 0), collapsed: options(proseTheme, collapsedTableRows),
+		ink: options(inkTheme, 0), inkCollapsed: options(inkTheme, collapsedTableRows),
+	}
 }
 
 func ems(px float32) float32 {
@@ -127,6 +152,20 @@ func markdownTheme(tk theme.Tokens) *markdown.Theme {
 		th.Headings[i] = heading(bodySize)
 	}
 	return th
+}
+
+func inkMarkdownTheme(tk theme.Tokens) *markdown.Theme {
+	th := *markdownTheme(tk)
+	on := tk.OnInk
+	th.Text, th.Strong, th.Code, th.Link, th.Checkbox = on, on, on, on, on
+	th.Muted, th.QuoteText = on.Alpha(inkMuted), on.Alpha(inkMuted)
+	th.QuoteBar, th.Rule, th.TableBorder = on.Alpha(inkLine), on.Alpha(inkLine), on.Alpha(inkLine)
+	th.CodeBackground, th.CodeBlockBorder = on.Alpha(inkChip), on.Alpha(inkChip)
+	th.CodeBlockBackground, th.TableHeader = on.Alpha(inkWash), on.Alpha(inkWash)
+	for i := range th.Headings {
+		th.Headings[i].Color = on
+	}
+	return &th
 }
 
 func codeChip() style.Color {

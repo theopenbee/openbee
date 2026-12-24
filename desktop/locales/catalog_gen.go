@@ -2278,6 +2278,42 @@ func (msgs Messages) ArcUserMenuTriggerWithStatus(name string, status string) st
 	return Catalog.Format(msgs.locale, "arcUserMenuTriggerWithStatus", map[string]any{"name": name, "status": status})
 }
 
+// AvatarStateNeedsYou says "Needs you"
+// in the language the app shows.
+func AvatarStateNeedsYou() string {
+	return Catalog.Say("avatarStateNeedsYou", nil)
+}
+
+// AvatarStateNeedsYou says "Needs you"
+// in the language of msgs.
+func (msgs Messages) AvatarStateNeedsYou() string {
+	return Catalog.Format(msgs.locale, "avatarStateNeedsYou", nil)
+}
+
+// AvatarStateThinking says "Thinking"
+// in the language the app shows.
+func AvatarStateThinking() string {
+	return Catalog.Say("avatarStateThinking", nil)
+}
+
+// AvatarStateThinking says "Thinking"
+// in the language of msgs.
+func (msgs Messages) AvatarStateThinking() string {
+	return Catalog.Format(msgs.locale, "avatarStateThinking", nil)
+}
+
+// AvatarStateWaiting says "Waiting"
+// in the language the app shows.
+func AvatarStateWaiting() string {
+	return Catalog.Say("avatarStateWaiting", nil)
+}
+
+// AvatarStateWaiting says "Waiting"
+// in the language of msgs.
+func (msgs Messages) AvatarStateWaiting() string {
+	return Catalog.Format(msgs.locale, "avatarStateWaiting", nil)
+}
+
 // ChatAttachments says "Attachments"
 // in the language the app shows.
 func ChatAttachments() string {
@@ -9058,6 +9094,18 @@ func (msgs Messages) WelcomeSkip() string {
 	return Catalog.Format(msgs.locale, "welcomeSkip", nil)
 }
 
+// WorkerCurrentRun says "Current run"
+// in the language the app shows.
+func WorkerCurrentRun() string {
+	return Catalog.Say("workerCurrentRun", nil)
+}
+
+// WorkerCurrentRun says "Current run"
+// in the language of msgs.
+func (msgs Messages) WorkerCurrentRun() string {
+	return Catalog.Format(msgs.locale, "workerCurrentRun", nil)
+}
+
 // WorkerDetailConstraintsPanelAdd says "Add work constraints"
 // in the language the app shows.
 func WorkerDetailConstraintsPanelAdd() string {
@@ -9368,6 +9416,42 @@ func WorkerDetailSectionNav() string {
 // in the language of msgs.
 func (msgs Messages) WorkerDetailSectionNav() string {
 	return Catalog.Format(msgs.locale, "workerDetailSectionNav", nil)
+}
+
+// WorkerRoutines says "Scheduled tasks"
+// in the language the app shows.
+func WorkerRoutines() string {
+	return Catalog.Say("workerRoutines", nil)
+}
+
+// WorkerRoutines says "Scheduled tasks"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutines() string {
+	return Catalog.Format(msgs.locale, "workerRoutines", nil)
+}
+
+// WorkerRoutinesLoadError says "Couldn't load scheduled tasks"
+// in the language the app shows.
+func WorkerRoutinesLoadError() string {
+	return Catalog.Say("workerRoutinesLoadError", nil)
+}
+
+// WorkerRoutinesLoadError says "Couldn't load scheduled tasks"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutinesLoadError() string {
+	return Catalog.Format(msgs.locale, "workerRoutinesLoadError", nil)
+}
+
+// WorkerRoutinesNext says "Next {time}"
+// in the language the app shows.
+func WorkerRoutinesNext(time_ string) string {
+	return Catalog.Say("workerRoutinesNext", map[string]any{"time": time_})
+}
+
+// WorkerRoutinesNext says "Next {time}"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutinesNext(time_ string) string {
+	return Catalog.Format(msgs.locale, "workerRoutinesNext", map[string]any{"time": time_})
 }
 
 // WorkersCreateWorker says "Create worker"

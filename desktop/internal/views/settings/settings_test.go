@@ -589,7 +589,7 @@ func TestSystemRowsFollowTheContentWidth(t *testing.T) {
 	for _, tc := range []struct {
 		window int
 		side   bool
-	}{{1080, true}, {1040, false}} {
+	}{{1056, true}, {1016, false}} {
 		f := open(t, tc.window, settings.SectionSystem, configured)
 		title := f.rect(locales.SystemSettingsEngineSectionRowTitle())
 		field := f.rect(locales.SystemSettingsEngineSectionLabel())

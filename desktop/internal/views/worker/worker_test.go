@@ -676,3 +676,35 @@ func TestEditOffersPluginEngines(t *testing.T) {
 		t.Fatalf("PUT body = %v, want the plugin engine", body)
 	}
 }
+
+func TestPanelShowsTheCurrentRun(t *testing.T) {
+	started := time.Now().Add(-90 * time.Second).UnixMilli()
+	f := newFixture(t, wideW, route.ChatPanel("w1", route.PanelConstraints), func(st *fakeapi.State) {
+		crew(st)
+		st.Conversations[1].Activity = api.ConversationActivity{State: "running", ExecutionID: "e9"}
+		st.Executions = map[string]api.ExecutionDetail{"e9": {
+			ExecutionSummary: api.ExecutionSummary{ID: "e9", Status: "running", StartedAt: started},
+			WorkerID:         "w1", Instruction: "Draft the  1.4.2\nrelease notes",
+		}}
+	})
+	f.wantShown(locales.WorkerCurrentRun(), "Draft the 1.4.2 release notes", locales.ExecutionShow())
+	labels := func(text string) int {
+		return len(slices.DeleteFunc(f.T.Texts(), func(s string) bool { return s != text }))
+	}
+	if n := labels(locales.StatusesWorking()); n != 3 {
+		t.Fatalf("%d working avatars, want both busy rows and the run card; texts %q", n, f.T.Texts())
+	}
+	f.Fake.Emit(api.ChatEvent{Type: "task", ConversationID: api.WorkerConversation("w1"), TaskID: "t1", WorkerID: "w1", State: "running", ExecutionID: "e9", Phase: "thinking"})
+	f.Fix.Await(t, func() bool { return f.Store.Activity(api.WorkerConversation("w1")).Phase == "thinking" })
+	f.settle()
+	if n := labels(locales.AvatarStateThinking()); n != 2 {
+		t.Fatalf("%d thinking avatars, want the row and the run card; texts %q", n, f.T.Texts())
+	}
+	f.click(locales.ExecutionShow())
+	if got, want := f.router.Location(), route.ChatRun(route.Param(api.WorkerConversation("w1")), "e9"); got != want {
+		t.Fatalf("location = %q, want %q", got, want)
+	}
+
+	idle := newFixture(t, wideW, route.ChatPanel("w1", route.PanelConstraints), crew)
+	idle.wantHidden(locales.WorkerCurrentRun(), locales.ExecutionShow())
+}

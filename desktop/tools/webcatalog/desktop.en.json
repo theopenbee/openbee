@@ -59,5 +59,12 @@
   "aboutDownloadLatest": "Download latest",
   "aboutVersionUnknown": "Unknown",
   "shortcutsNewWorker": "New worker",
-  "shortcutsCloseDialog": "Close dialog"
+  "shortcutsCloseDialog": "Close dialog",
+  "avatarStateThinking": "Thinking",
+  "avatarStateWaiting": "Waiting",
+  "avatarStateNeedsYou": "Needs you",
+  "workerCurrentRun": "Current run",
+  "workerRoutines": "Scheduled tasks",
+  "workerRoutinesNext": "Next {time}",
+  "workerRoutinesLoadError": "Couldn't load scheduled tasks"
 }
