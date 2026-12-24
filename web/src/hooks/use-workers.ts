@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { api } from "@/lib/api"
-import { CONVERSATIONS_KEY } from "@/lib/chat-events"
+import { api, ApiError } from "@/lib/api"
+import { CONVERSATIONS_KEY, workerTasksKey } from "@/lib/chat-events"
 import type { Worker, Engine } from "@/lib/types"
 
 function workersQuery() {
@@ -22,6 +22,18 @@ export function useWorker(id: string) {
   return useQuery({
     queryKey: ["workers", id],
     queryFn: () => api.workers.get(id),
+  })
+}
+
+export function workerTasksMissing(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+export function useWorkerTasks(id: string) {
+  return useQuery({
+    queryKey: workerTasksKey(id),
+    queryFn: () => api.workers.tasks(id),
+    retry: (failures, error) => !workerTasksMissing(error) && failures < 1,
   })
 }
 

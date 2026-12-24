@@ -12,6 +12,7 @@ import { formatMessageTimestamp } from "@/lib/chat-format"
 import type { ChatMessage } from "@/lib/types"
 import { hasUiBlocks, uiBlocksToMarkdown, uiLabels } from "@/lib/ui-blocks"
 import { cn } from "@/lib/utils"
+import styles from "./message-bubble.module.css"
 
 const COLLAPSE_HEIGHT = 640
 
@@ -28,6 +29,7 @@ interface MessageBubbleProps {
   message: ChatMessage
   sender: MessageSender | null
   isGroupStart: boolean
+  isGroupEnd?: boolean
   onExpandToggle: () => void
   onShowExecution?: (executionId: string) => void
   onChoose?: (messageId: string, index: number) => Promise<void>
@@ -53,20 +55,41 @@ function Attachments({ paths, hasContent, isUser }: { paths: string[]; hasConten
   )
 }
 
+function bubbleCorners(mine: boolean, starts: boolean, ends: boolean): string {
+  if (mine) return cn("rounded-bubble", !starts && "rounded-tr-bubble-join", !ends && "rounded-br-bubble-join")
+  return cn("rounded-bubble", !starts && "rounded-tl-bubble-join", !ends && "rounded-bl-bubble-join")
+}
+
 function BubbleBody({
   content,
   onExpandToggle,
   expandable = true,
+  mine = false,
+  starts,
+  ends,
 }: {
   content: string
   onExpandToggle: () => void
   expandable?: boolean
+  mine?: boolean
+  starts: boolean
+  ends: boolean
 }) {
   const markdown = <ChatMarkdown breaks>{content}</ChatMarkdown>
   return (
-    <div className="min-w-0 grow rounded-panel bg-surface-muted px-4 py-2.5">
+    <div
+      className={cn(
+        "min-w-0 grow px-3 py-2",
+        bubbleCorners(mine, starts, ends),
+        mine ? styles.ink : "bg-surface-muted",
+      )}
+    >
       {expandable ? (
-        <ExpandableContent maxHeight={COLLAPSE_HEIGHT} onToggle={onExpandToggle} fadeClassName="h-16 from-surface-muted">
+        <ExpandableContent
+          maxHeight={COLLAPSE_HEIGHT}
+          onToggle={onExpandToggle}
+          fadeClassName={cn("h-16", mine ? "from-ink" : "from-surface-muted")}
+        >
           {markdown}
         </ExpandableContent>
       ) : (
@@ -97,6 +120,7 @@ export const MessageBubble = memo(function MessageBubble({
   message,
   sender,
   isGroupStart,
+  isGroupEnd = true,
   onExpandToggle,
   onShowExecution,
   onChoose,
@@ -121,7 +145,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   if (!sender) {
     return (
-      <div className={cn("group flex min-w-0 flex-col items-end first:mt-0", isGroupStart ? "mt-6" : "mt-2")}>
+      <div className={cn("group flex min-w-0 flex-col items-end first:mt-0", isGroupStart ? "mt-5" : "mt-1")}>
         {isGroupStart && (
           <div className="mb-2 flex items-baseline gap-2 text-xs">
             <span className="sr-only">{t("chat.you")}</span>
@@ -133,7 +157,13 @@ export const MessageBubble = memo(function MessageBubble({
 
         {hasContent && (
           <div className="relative min-w-0 max-w-[min(85%,36rem)]">
-            <BubbleBody content={message.content} onExpandToggle={onExpandToggle} />
+            <BubbleBody
+              content={message.content}
+              onExpandToggle={onExpandToggle}
+              mine
+              starts={isGroupStart}
+              ends={isGroupEnd}
+            />
             <span className={cn("absolute top-1 right-full mr-1 inline-flex", COPY_REVEAL)}>
               <CopyButton value={message.content} label={t("chat.copyMessage")} />
             </span>
@@ -143,11 +173,13 @@ export const MessageBubble = memo(function MessageBubble({
     )
   }
 
+  const showMeta = isGroupStart || Boolean(message.execution_id && onShowExecution)
+
   return (
-    <div className="group mt-6 flex min-w-0 gap-3 first:mt-0">
-      <div className="w-7 shrink-0">{sender.avatar}</div>
-      <div className="flex min-w-0 flex-1 flex-col items-start">
-        <div className="mb-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+    <div className={cn("group flex min-w-0 flex-col items-start first:mt-0", isGroupStart ? "mt-5" : "mt-1")}>
+      {showMeta && (
+        <div className="mb-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="inline-flex shrink-0">{sender.avatar}</span>
           <span className="truncate font-medium text-foreground">{sender.name}</span>
           {sender.via && (
             <Badge tone="neutral" size="sm">
@@ -159,32 +191,38 @@ export const MessageBubble = memo(function MessageBubble({
             <ShowExecutionButton executionId={message.execution_id} onShow={onShowExecution} />
           )}
         </div>
+      )}
 
-        {body ?? (
-          <>
-            <Attachments paths={mediaPaths} hasContent={hasContent} isUser={false} />
+      {body ?? (
+        <>
+          <Attachments paths={mediaPaths} hasContent={hasContent} isUser={false} />
 
-            {hasContent && (
-              <div className={cn("flex min-w-0 max-w-full items-start gap-0.5", hasBlocks && "w-full")}>
-                <UiBlockContext.Provider value={host}>
-                  <BubbleBody content={message.content} onExpandToggle={onExpandToggle} expandable={!hasBlocks} />
-                </UiBlockContext.Provider>
-                <span className={cn("mt-1 inline-flex shrink-0", COPY_REVEAL)}>
-                  <CopyButton value={copyValue} label={t("chat.copyMessage")} />
-                </span>
-              </div>
-            )}
-          </>
-        )}
+          {hasContent && (
+            <div className={cn("flex min-w-0 max-w-full items-start gap-0.5", hasBlocks && "w-full")}>
+              <UiBlockContext.Provider value={host}>
+                <BubbleBody
+                  content={message.content}
+                  onExpandToggle={onExpandToggle}
+                  expandable={!hasBlocks}
+                  starts={showMeta}
+                  ends={isGroupEnd}
+                />
+              </UiBlockContext.Provider>
+              <span className={cn("mt-1 inline-flex shrink-0", COPY_REVEAL)}>
+                <CopyButton value={copyValue} label={t("chat.copyMessage")} />
+              </span>
+            </div>
+          )}
+        </>
+      )}
 
-        {onChoose && message.buttons && message.buttons.length > 0 && (
-          <ChoiceButtons
-            buttons={message.buttons}
-            choice={message.choice}
-            onChoose={(index) => onChoose(message.id, index)}
-          />
-        )}
-      </div>
+      {onChoose && message.buttons && message.buttons.length > 0 && (
+        <ChoiceButtons
+          buttons={message.buttons}
+          choice={message.choice}
+          onChoose={(index) => onChoose(message.id, index)}
+        />
+      )}
     </div>
   )
 })

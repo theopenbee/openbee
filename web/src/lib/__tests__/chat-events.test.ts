@@ -10,6 +10,7 @@ import {
   detectGap,
   ingestChatEvent,
   hasUnknownWorker,
+  isPhaseOnly,
   notifyHandlers,
   previewOf,
   reconnectDelay,
@@ -18,7 +19,9 @@ import {
   RETRY_FEEDBACK_MS,
   workerCacheUpdater,
   workerIdsOf,
+  workerTasksKey,
   type ChatEvent,
+  type TaskEvent,
 } from "../chat-events"
 import { uiLabels } from "../ui-blocks"
 import { testI18n } from "@/test/i18n"
@@ -505,6 +508,64 @@ describe("applyEventToCaches", () => {
     expect(list[1].activity).toEqual({ state: "running" })
   })
 
+  const runEvent = (executionId: string, phase?: TaskEvent["phase"]): TaskEvent => ({
+    type: "task",
+    seq: 1,
+    conversation_id: "worker:w1",
+    task_id: "t1",
+    worker_id: "w1",
+    state: "running",
+    execution_id: executionId,
+    phase,
+  })
+
+  it("keeps the run phase on the conversation activity", () => {
+    queryClient.setQueryData(CONVERSATIONS_KEY, [summary("worker:w1")])
+
+    applyEventToCaches(queryClient, runEvent("e1", "thinking"), idle)
+    expect(queryClient.getQueryData<ConversationSummary[]>(CONVERSATIONS_KEY)![0].activity).toEqual({
+      state: "running",
+      execution_id: "e1",
+      phase: "thinking",
+    })
+
+    applyEventToCaches(queryClient, runEvent("e1", "working"), idle)
+    expect(queryClient.getQueryData<ConversationSummary[]>(CONVERSATIONS_KEY)![0].activity.phase).toBe("working")
+  })
+
+  it("refreshes the worker tasks on task changes but not on phase changes", () => {
+    queryClient.setQueryData(CONVERSATIONS_KEY, [summary("worker:w1")])
+    queryClient.setQueryData(workerTasksKey("w1"), [])
+
+    applyEventToCaches(queryClient, runEvent("e1", "thinking"), idle)
+    expect(queryClient.getQueryState(workerTasksKey("w1"))?.isInvalidated).toBe(true)
+
+    queryClient.setQueryData(workerTasksKey("w1"), [])
+    applyEventToCaches(queryClient, runEvent("e1", "working"), idle)
+    expect(queryClient.getQueryState(workerTasksKey("w1"))?.isInvalidated).toBe(false)
+
+    applyEventToCaches(queryClient, taskEvent("completed"), idle)
+    expect(queryClient.getQueryState(workerTasksKey("w1"))?.isInvalidated).toBe(true)
+  })
+
+  it("refreshes the tasks of the worker a handoff goes to", () => {
+    queryClient.setQueryData(workerTasksKey("w2"), [])
+    queryClient.setQueryData(workerTasksKey("w1"), [])
+
+    applyEventToCaches(
+      queryClient,
+      messageEvent("bee", message("do it", {
+        sender: { type: "bee" },
+        kind: "handoff",
+        handoff: { worker_id: "w2", task_id: "t9", task_type: "scheduled", conversation_id: "worker:w2" },
+      })),
+      idle,
+    )
+
+    expect(queryClient.getQueryState(workerTasksKey("w2"))?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(workerTasksKey("w1"))?.isInvalidated).toBe(false)
+  })
+
   describe("message_update", () => {
     const page = (messages: ChatMessage[]): ConversationMessagesResponse => ({ messages, has_more: true })
     const asked = message("pick one", { id: "q1", buttons })
@@ -828,5 +889,34 @@ describe("notifyHandlers", () => {
     expect(onMessageUpdate).toHaveBeenCalledWith("bee", msg)
     expect(onMessage).toHaveBeenCalledTimes(1)
     expect(onMessage).not.toHaveBeenCalledWith("bee", msg)
+  })
+})
+
+describe("isPhaseOnly", () => {
+  const running = (executionId?: string): TaskEvent => ({
+    type: "task",
+    seq: 2,
+    conversation_id: "worker:w1",
+    task_id: "t1",
+    worker_id: "w1",
+    state: "running",
+    execution_id: executionId,
+    phase: "working",
+  })
+  const list = [summary("worker:w1", { activity: { state: "running", execution_id: "e1", phase: "thinking" } })]
+
+  it("is true for the same run reporting a new phase", () => {
+    expect(isPhaseOnly(list, running("e1"))).toBe(true)
+  })
+
+  it.each([
+    ["another run", list, running("e2")],
+    ["a run without an id", list, running()],
+    ["an idle conversation", [summary("worker:w1")], running("e1")],
+    ["an unknown conversation", [summary("worker:w2")], running("e1")],
+    ["no cached list", undefined, running("e1")],
+    ["a finished task", list, { ...running("e1"), state: "completed" } as TaskEvent],
+  ])("is false for %s", (_, conversations, event) => {
+    expect(isPhaseOnly(conversations, event)).toBe(false)
   })
 })

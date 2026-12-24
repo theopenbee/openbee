@@ -136,6 +136,16 @@
     "permissionsSaveError": "Couldn't update permissions",
     "effectiveEnvDescription": "What the worker sees after global and worker values are merged."
   },
+  "worker": {
+    "currentRun": "Current run",
+    "routines": "Scheduled tasks",
+    "routinesLoadError": "Couldn't load scheduled tasks",
+    "routinesNext": "Next {{time}}"
+  },
+  "avatarState": {
+    "thinking": "Thinking",
+    "waiting": "Waiting"
+  },
   "chat": {
     "title": "Chat",
     "youPrefix": "You: ",

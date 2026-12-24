@@ -17,17 +17,20 @@
   --font-weight-*: initial;
   --text-*: initial;
 
-  --radius-control: 1.125rem;
-  --radius-panel: 1.625rem;
-  --radius-surface: 2.125rem;
-  --radius-inset: max(6px, calc(var(--radius-surface) - var(--space-6)));
+  --radius-control: .625rem;
+  --radius-panel: .875rem;
+  --radius-surface: 1.25rem;
+  --radius-tile: .75rem;
+  --radius-inset: .5rem;
+  --radius-bubble: 1rem;
+  --radius-bubble-join: .375rem;
 
   --container-page: 75rem;
   --container-form: 45rem;
 
-  --shadow-resting: 0 1px 2px oklch(0% 0 0 / .035);
-  --shadow-raised: 0 6px 18px oklch(0% 0 0 / .065), 0 1px 3px oklch(0% 0 0 / .035);
-  --shadow-floating: 0 20px 48px oklch(0% 0 0 / .105), 0 3px 10px oklch(0% 0 0 / .045);
+  --shadow-resting: 0 1px 2px rgb(15 13 10 / .05);
+  --shadow-raised: 0 2px 6px rgb(70 37 0 / .04), 0 8px 12px rgb(70 37 0 / .04);
+  --shadow-floating: 0 12px 32px rgb(70 37 0 / .08), 0 2px 8px rgb(15 13 10 / .06);
 
   --font-display: var(--font-geist, "Geist Variable"), sans-serif;
 
@@ -66,6 +69,12 @@
   --color-accent-strong: var(--accent-strong);
   --color-accent-subtle: var(--accent-subtle);
   --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
+  --color-link-strong: var(--link-strong);
+  --color-link-subtle: var(--link-subtle);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-selected: var(--selected);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -82,24 +91,24 @@
   --color-primary: var(--foreground);
   --color-primary-foreground: var(--background);
   --color-primary-strong: var(--foreground);
-  --color-brand: var(--accent);
-  --color-brand-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--neutral-11);
   --color-secondary-foreground: var(--foreground);
   --color-destructive: var(--danger);
   --color-destructive-foreground: var(--background);
   --color-input: var(--border-strong);
-  --color-ring: var(--accent);
+  --color-ring: var(--link);
   --color-status-idle: var(--success);
-  --color-status-working: var(--accent);
+  --color-status-working: var(--link);
   --color-status-error: var(--danger);
-  --color-sidebar: var(--background);
+  --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--accent-strong);
   --color-sidebar-primary-foreground: var(--accent-foreground);
-  --color-sidebar-accent: var(--surface-muted);
+  --color-sidebar-accent: var(--selected);
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--border);
-  --color-sidebar-ring: var(--accent);
+  --color-sidebar-ring: var(--link);
 }
 
 :root {
@@ -131,10 +140,6 @@
   --avatar-foreground: var(--neutral-0);
 }
 
-:root[data-theme="dark"][data-accent="orange"] {
-  --accent-subtle: rgb(244 129 32 / .12);
-}
-
 @layer base {
   *,
   ::before,
@@ -160,7 +165,7 @@
     min-height: 100dvh;
   }
   ::selection {
-    background: var(--accent-subtle);
+    background: var(--link-subtle);
   }
 }
 

@@ -9,6 +9,7 @@
 
 ### Changed
 - Desktop redesigned with compact corners and calmer colors.
+- Web app restyled to match the desktop.
 
 ### Fixed
 - Desktop chart axis labels wrap instead of overlapping.

@@ -2,7 +2,7 @@ export type ThemePreference = "light" | "dark" | "system"
 export type Theme = "light" | "dark"
 
 const THEME_KEY = "theme"
-const ACCENT = "orange"
+const ACCENT = "neutral"
 const darkQuery = "(prefers-color-scheme: dark)"
 
 export function getStoredPreference(): ThemePreference {

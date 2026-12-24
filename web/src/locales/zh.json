@@ -136,6 +136,16 @@
     "permissionsSaveError": "无法更新权限",
     "effectiveEnvDescription": "合并全局与员工级变量后，该员工实际可见的值。"
   },
+  "worker": {
+    "currentRun": "当前执行",
+    "routines": "定时任务",
+    "routinesLoadError": "定时任务加载失败",
+    "routinesNext": "下次 {{time}}"
+  },
+  "avatarState": {
+    "thinking": "思考中",
+    "waiting": "排队中"
+  },
   "chat": {
     "title": "聊天",
     "youPrefix": "你：",

@@ -18,7 +18,7 @@
   border-radius: var(--radius-pill);
 }
 
-.photo:is([data-status="working"], [data-status="error"])::after {
+.photo:is([data-status="working"], [data-status="thinking"], [data-status="queued"], [data-status="error"])::after {
   content: "";
   position: absolute;
   inset: -2px;
@@ -27,8 +27,16 @@
   pointer-events: none;
 }
 
-.photo[data-status="working"]::after {
-  border-color: var(--accent) transparent;
+.photo:is([data-status="working"], [data-status="thinking"])::after {
+  border-color: var(--text-secondary) transparent;
+}
+
+.photo[data-status="queued"]::after {
+  border-color: var(--border-strong);
+}
+
+.face[data-expression="thinking"] .eyes {
+  transform: translateY(-5px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -60,6 +68,26 @@
     animation: flick .64s ease-in-out var(--phase) infinite;
   }
 
+  .face[data-expression="thinking"] {
+    animation: ponder 2.4s linear var(--phase) infinite;
+  }
+
+  .face[data-expression="thinking"] .eyes {
+    animation: wonder 2.4s linear var(--phase) infinite;
+  }
+
+  .face[data-expression="thinking"] .antennae {
+    animation: perk 2.4s linear var(--phase) infinite;
+  }
+
+  .face[data-expression="queued"] {
+    animation: breathe 2.8s ease-in-out var(--phase) infinite;
+  }
+
+  .face[data-expression="queued"] .eyes {
+    animation: wait-look 2.8s ease-in-out var(--phase) infinite;
+  }
+
   .face[data-expression="smile"] {
     animation: bounce .58s ease-out;
   }
@@ -68,7 +96,7 @@
     animation: shake .38s ease-in-out;
   }
 
-  .photo[data-status="working"]::after {
+  .photo:is([data-status="working"], [data-status="thinking"])::after {
     animation: spin 1.4s linear infinite;
   }
 }
@@ -96,6 +124,35 @@
 @keyframes flick {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.18, .75); }
+}
+
+@keyframes ponder {
+  0%, 50%, 100% { transform: rotate(-2deg); }
+  25% { transform: rotate(0deg); }
+  75% { transform: rotate(-4deg); }
+}
+
+@keyframes wonder {
+  0%, 100% { transform: translate(2px, -5px); }
+  25% { transform: translate(0, -3px); }
+  50% { transform: translate(-2px, -5px); }
+  75% { transform: translate(0, -7px); }
+}
+
+@keyframes perk {
+  0%, 50%, 100% { transform: scale(1.045, .94); }
+  25% { transform: scale(1.09, .875); }
+  75% { transform: scale(1); }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2%) scale(1.02, 1.03); }
+}
+
+@keyframes wait-look {
+  0%, 100% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
 }
 
 @keyframes bounce {

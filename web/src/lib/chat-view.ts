@@ -2,7 +2,16 @@ import { ApiError } from "@/lib/api"
 import { workerIdOf } from "@/lib/conversations"
 import { findEngine } from "@/lib/engines"
 import { profileEngine } from "@/lib/worker-edit"
-import type { ActiveTask, ChatMessage, ConversationActivity, ConversationId, EngineChoice, Worker } from "@/lib/types"
+import type {
+  ActiveTask,
+  AvatarStatus,
+  ChatMessage,
+  ConversationActivity,
+  ConversationId,
+  EngineChoice,
+  Worker,
+  WorkerStatus,
+} from "@/lib/types"
 
 export const GROUP_GAP_MS = 5 * 60_000
 
@@ -71,8 +80,22 @@ export function composerDisabled(activity: ConversationActivity): boolean {
 
 export function statusText(activity: ConversationActivity, worker: Worker | undefined, t: Translate): string {
   if (activity.state === "queued") return t("chat.status.queued", { count: activity.queued_ahead ?? 0 })
-  if (activity.state === "running") return t("chat.status.running")
+  if (activity.state === "running") return t(activity.phase === "thinking" ? "avatarState.thinking" : "chat.status.running")
   return worker?.status === "error" ? t("statuses.error") : t("statuses.idle")
+}
+
+export function workerAvatarStatus(
+  worker: WorkerStatus | undefined,
+  activity: ConversationActivity | undefined,
+): AvatarStatus | undefined {
+  if (activity?.state === "queued") return "queued"
+  if (activity?.state === "running") return activity.phase === "thinking" ? "thinking" : "working"
+  return worker
+}
+
+export function beeAvatarStatus(activity: ConversationActivity | undefined, busy: boolean): AvatarStatus {
+  if (activity?.state === "running" && activity.phase === "working") return "working"
+  return busy || (activity && activity.state !== "idle") ? "thinking" : "idle"
 }
 
 export function headerSubtitle(

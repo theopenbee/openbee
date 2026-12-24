@@ -6,6 +6,19 @@
     "attach input send";
   align-items: end;
   column-gap: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1);
+  background: var(--surface);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.composer:focus-within {
+  border-color: var(--border-strong);
+}
+
+.composer[data-expanded] {
+  border-radius: var(--radius-surface);
 }
 
 .files {
@@ -17,43 +30,80 @@
   min-width: 0;
 }
 
-.attach {
-  grid-area: attach;
+.attach,
+.send {
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-height-md);
+  min-height: 2.25rem;
 }
 
-.hint {
-  display: none;
-  grid-area: hint;
-  min-width: 0;
+.attach {
+  grid-area: attach;
 }
 
 .send {
   grid-area: send;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--control-height-md);
   justify-self: end;
 }
 
+.round {
+  display: inline-grid;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.round:disabled {
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .round:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+}
+
+.round[data-primary] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.round[data-primary]:disabled {
+  background: var(--control-track);
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .round[data-primary]:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ink) 86%, var(--on-ink));
+    color: var(--on-ink);
+  }
+}
+
+.hint {
+  display: none;
+  margin-top: var(--space-2);
+  text-align: center;
+}
+
 @media (min-width: 40rem) {
-  .composer {
-    grid-template-areas:
-      "files files files"
-      "input input input"
-      "attach hint send";
-    align-items: center;
-    column-gap: var(--space-2);
-  }
-
-  .attach,
-  .send {
-    min-height: 0;
-  }
-
   .hint {
     display: block;
+  }
+}
+
+@media (pointer: coarse) {
+  .round {
+    width: var(--control-height-md);
+    height: var(--control-height-md);
   }
 }

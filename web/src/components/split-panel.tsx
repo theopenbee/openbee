@@ -69,20 +69,20 @@ function InlinePanel({ open, onClose, title, children }: { open: boolean; onClos
         <motion.aside
           key="panel"
           aria-label={title}
-          className="w-100 shrink-0 overflow-hidden border-l border-border bg-surface"
+          className="w-100 shrink-0 overflow-hidden border-l border-border bg-background"
           initial={reduced ? { opacity: 0 } : { width: 0, opacity: 0 }}
           animate={{ width: PANEL_WIDTH, opacity: 1 }}
           exit={reduced ? { opacity: 0 } : { width: 0, opacity: 0 }}
           transition={reduced ? fade : slide}
         >
           <div className="flex h-full w-[calc(25rem-1px)] flex-col">
-            <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border pr-3 pl-6">
-              <h2 className="min-w-0 truncate text-base font-medium text-foreground">{title}</h2>
+            <header className="flex h-12 shrink-0 items-center justify-between gap-3 pr-2 pl-4">
+              <h2 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h2>
               <Button variant="ghost" size="sm" aria-label={closeLabel} onClick={onClose}>
                 <XIcon size={18} strokeWidth={1.75} aria-hidden="true" />
               </Button>
             </header>
-            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">{children}</div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
           </div>
         </motion.aside>
       )}
