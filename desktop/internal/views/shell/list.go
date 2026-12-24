@@ -19,9 +19,9 @@ const (
 	clockInterval = time.Minute
 	skeletonRows  = 4
 	headerGap     = 8
-	listPadX      = 12
+	listPadX      = 10
 	listPadBottom = 12
-	rowGap        = 2
+	rowGap        = 1
 	noteGap       = 12
 	notePadX      = 12
 	notePadY      = 16
@@ -85,10 +85,10 @@ func (sh *Shell) listView(tk theme.Tokens, param func() string, active *ui.Memo[
 		sh.s.Conversations.Ensure()
 		sh.s.Workers.Ensure()
 	})
-	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Background(tk.Background)).Children(func() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Background(tk.Sidebar)).Children(func() {
 		sh.listHeader(tk, param)
 		sh.listBody(tk, param, active)
-		ui.Row().Style(style.NoShrink(true), style.Justify(style.SpaceBetween), style.Gap(footerGap), style.Padding(footerPad), style.BorderColor(tk.BorderSubtle), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.NoShrink(true), style.Justify(style.SpaceBetween), style.Gap(footerGap), style.Padding(footerPad)).Children(func() {
 			sh.account.View()
 			kit.IconButton(tk, "settings", locales.NavSettings(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM, Shortcut: shortcuts.OpenSettings.Text()}).
 				Style(style.MarginStart(style.AutoMargin)).OnClick(sh.settings)
@@ -101,7 +101,7 @@ func (sh *Shell) listHeader(tk theme.Tokens, param func() string) {
 	top := func() float32 { return max(listPadX, bar.Get().Height+headerGap) }
 	ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(headerGap), style.PaddingTop(top), style.PaddingX(listPadX), style.PaddingBottom(listPadX)).DragWindow().Children(func() {
 		kit.SearchField(tk, sh.list.query, locales.ChatSearch(), locales.ChatSearch()).Style(style.Grow(1), style.MinWidth(0))
-		kit.IconButton(tk, "plus", locales.ChatNewWorker(), kit.ButtonOpts{Variant: kit.Ghost, Shortcut: shortcuts.NewWorker.Text()}).
+		kit.IconButton(tk, "plus", locales.ChatNewWorker(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Shortcut: shortcuts.NewWorker.Text()}).
 			OnClick(func() { sh.openNewWorker(param()) })
 	})
 }

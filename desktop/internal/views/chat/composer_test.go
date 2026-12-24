@@ -22,8 +22,8 @@ import (
 
 const (
 	mediaPath      = "/api/local/media"
-	composerCap    = 160
-	composerMin    = 48
+	composerCap    = 6*20 + 2*6
+	composerMin    = 32
 	composerLines  = 10
 	narrowComposer = 600
 )
@@ -347,7 +347,7 @@ func TestComposerHint(t *testing.T) {
 }
 
 func TestNarrowComposerButtonsCenterOnTheLastLine(t *testing.T) {
-	const lineHeight, padY = 24, 10
+	const lineHeight, padY = 24, 8
 	f := newFixture(t, narrowComposer, wideH, "w1", seedChat(team(), workerCID))
 	f.startTyping("one")
 	for lines := 1; lines <= 3; lines++ {

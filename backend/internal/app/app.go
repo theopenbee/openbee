@@ -51,6 +51,8 @@ import (
 	"github.com/theopenbee/openbee/internal/webui"
 )
 
+const phaseEvery = 2 * time.Second
+
 // App holds all wired-up components and runs the server.
 type App struct {
 	db        *sql.DB
@@ -177,6 +179,9 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 	// Local platform — always enabled, separate gateway with short debounce
 	localHub := local.NewSSEHub()
 	localPub := local.NewEventPublisher(localHub)
+	execSvc := execution.New(s.execStore, s.taskStore, pluginMgr)
+	phases := local.NewPhaseTracker(localPub, execSvc.Phase, phaseEvery)
+	taskObserver := localTaskObserver{pub: localPub, phases: phases}
 	localReceiver := local.NewLocalReceiver(64)
 	legacyChat := local.NewLegacySession(s.sessionStore, localMediaRoot)
 	rawLocalSender := local.NewLocalSender(localPub, localMediaRoot)
@@ -188,7 +193,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		sender, ok := sendersByPlatform.Get(id)
 		return ok && platform.SendsUI(sender)
 	}
-	feeder, sched := buildBee(cfg.Bee, s, dispatchCh, failureNotifier, pluginMgr, engineCfg, envSvc, localMediaRoot, handoff, localTaskObserver{pub: localPub}, showsUI)
+	feeder, sched := buildBee(cfg.Bee, s, dispatchCh, failureNotifier, pluginMgr, engineCfg, envSvc, localMediaRoot, handoff, taskObserver, showsUI)
 
 	mgr.SetBotNameSource(pluginMgr.BotNameList)
 	mgr.SetAvatarSource(pluginMgr)
@@ -196,7 +201,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		localPub.WorkerStatus(id, string(status))
 	})
 
-	disp := buildDispatcher(s, mgr, dispatchCh, failureNotifier, engineCfg, localTaskObserver{pub: localPub}, showsUI)
+	disp := buildDispatcher(s, mgr, dispatchCh, failureNotifier, engineCfg, taskObserver, showsUI)
 	beeBusy := command.NewBeeBusyChecker(s.msgStore, s.execStore)
 	workerBusy := command.NewWorkerBusyChecker(s.execStore, s.taskStore)
 	engineCmdHandler := command.NewEngineCommandHandler(s.workerStore, s.systemConfigStore, sendersByPlatform, mgr, beeBusy, workerBusy, engineCfg)
@@ -258,6 +263,10 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		func(ctx context.Context) { sched.Run(ctx) },
 		func(ctx context.Context) { disp.Run(ctx) },
 		func(ctx context.Context) { reconciler.Run(ctx) },
+		func(ctx context.Context) {
+			<-ctx.Done()
+			phases.Close()
+		},
 		func(ctx context.Context) { tokenSyncer.Run(ctx) },
 		func(ctx context.Context) { observation.NewPruner(s.observationStore).Run(ctx) },
 		func(ctx context.Context) { storageSvc.Run(ctx) },
@@ -279,7 +288,7 @@ func buildApp(ctx context.Context, cfg config.Config) (*App, error) {
 		MediaRoot:  localMediaRoot,
 	})
 
-	srv, err := buildAPIServer(cfg.Server, cfg.Bee.RPC, s, mgr, beeRPCSrv, localChatHandler, workerChats, legacyChat.Claim, cfg.Language, envSvc, engineCfg, pluginMgr, storageSvc)
+	srv, err := buildAPIServer(cfg.Server, cfg.Bee.RPC, s, mgr, beeRPCSrv, localChatHandler, workerChats, legacyChat.Claim, cfg.Language, envSvc, engineCfg, pluginMgr, storageSvc, execSvc)
 	if err != nil {
 		return nil, fmt.Errorf("building API server: %w", err)
 	}
@@ -378,18 +387,21 @@ func buildDispatcher(
 }
 
 type localTaskObserver struct {
-	pub *local.EventPublisher
+	pub    *local.EventPublisher
+	phases *local.PhaseTracker
 }
 
 func (o localTaskObserver) TaskStateChanged(t task.DispatchTask, state string, queuedAhead int, executionID string) {
 	o.pub.TaskState(t.SessionKey, t.TaskID, t.WorkerID, state, queuedAhead, executionID)
+	o.phases.Track(t.SessionKey, t.TaskID, state, executionID)
 }
 
 func (o localTaskObserver) BeeRunStateChanged(sessionKey, executionID string, status model.ExecutionStatus) {
 	o.pub.TaskState(sessionKey, executionID, "", string(status), 0, executionID)
+	o.phases.Track(sessionKey, executionID, string(status), executionID)
 }
 
-func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s appStores, mgr *worker.Manager, beeRPCSrv *rpc.Server, localChat *api.LocalChatHandler, workerChats api.WorkerChatCleaner, claimLegacyChat func(ctx context.Context, userID string) error, language string, envSvc *env.Service, engineCfg *enginecfg.Store, plugins *pluginmgr.Manager, storageSvc *storage.Service) (*routes.Server, error) {
+func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s appStores, mgr *worker.Manager, beeRPCSrv *rpc.Server, localChat *api.LocalChatHandler, workerChats api.WorkerChatCleaner, claimLegacyChat func(ctx context.Context, userID string) error, language string, envSvc *env.Service, engineCfg *enginecfg.Store, plugins *pluginmgr.Manager, storageSvc *storage.Service, execSvc *execution.Service) (*routes.Server, error) {
 	secret := serverCfg.Auth.JWTSecret
 	jwtSvc := auth.NewJWTService(secret, serverCfg.Auth.AccessTokenTTL, serverCfg.Auth.RefreshTokenTTL)
 	rateLimiter := auth.NewLoginRateLimiter(5, time.Minute)
@@ -410,7 +422,7 @@ func buildAPIServer(serverCfg config.ServerConfig, rpcCfg config.RPCConfig, s ap
 		Plugins:           api.NewPluginHandler(plugins),
 		Avatars:           api.NewAvatarHandler(plugins),
 		Version:           api.NewVersionHandler(buildinfo.Version, buildinfo.Bundled),
-		Executions:        api.NewExecutionHandler(execution.New(s.execStore, s.taskStore, plugins)),
+		Executions:        api.NewExecutionHandler(execSvc),
 		BeeRPC:            beeRPCSrv,
 		RPCAuthMiddleware: rpcAuthMiddleware,
 		StaticFS:          webui.DistFS,

@@ -25,7 +25,7 @@ func CopyButton[T ui.StringValue](tk theme.Tokens, text T, label string) ui.Elem
 	copiedText := locales.ArcCopyButtonCopied()
 	b := ui.ButtonBase().Label(label).Style(
 		s.MinHeight(theme.ControlSM), s.Padding(0, copyPaddingX, 0, copyPaddingX), s.Gap(buttonGap),
-		s.Radius(theme.RadiusControl), s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)),
+		s.Radius(theme.RadiusPill), s.FontSize(bodyFontSize), s.FontWeight(s.Weight(mediumWeight)),
 		s.TextColor(tk.Foreground), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
 		s.Hover(s.Background(tk.SurfaceMuted), s.BorderColor(tk.BorderStrong)),
 		s.Pressed(s.Background(tk.SurfaceMuted), s.BorderColor(tk.BorderStrong), s.Scale(pressScale)),
@@ -49,7 +49,7 @@ func CopyIconButton[T ui.StringValue](tk theme.Tokens, text T, label string) ui.
 		label = locales.ArcCopyButtonCopy()
 	}
 	b := ui.ButtonBase().Label(label).Style(
-		s.Width(theme.ControlSM), s.Height(theme.ControlSM), s.NoShrink(true), s.Radius(theme.RadiusControl),
+		s.Width(theme.ControlSM), s.Height(theme.ControlSM), s.NoShrink(true), s.Radius(theme.RadiusPill),
 		s.Background(tk.SurfaceMuted.Alpha(0)), s.TextColor(tk.TextSecondary),
 		s.Hover(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground)),
 		s.Pressed(s.Background(tk.SurfaceMuted), s.TextColor(tk.Foreground), s.Scale(iconPressScale)),

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
 	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
@@ -62,4 +63,29 @@ func TestRowAvatarFallsBackToFaceWhenTheImageFails(t *testing.T) {
 	if n := len(f.Fake.Calls(http.MethodGet, "/api/avatars/mfers/00001")); n != 1 {
 		t.Fatalf("the failed image was fetched %d times, want once", n)
 	}
+}
+
+func TestRowAvatarFollowsTheRunPhase(t *testing.T) {
+	now := time.Now()
+	f := newFixture(t, wideW, wideH, route.Chat("bee"), seed(team(), conversation("w1", said("worker", "done", now), 0)))
+	phase := func(state, phase string) {
+		f.t.Helper()
+		f.Fake.Emit(api.ChatEvent{Type: "task", ConversationID: api.WorkerConversation("w1"), TaskID: "t1", WorkerID: "w1", State: state, ExecutionID: "e1", Phase: phase})
+		f.Fix.Await(t, func() bool {
+			act := f.Store.Activity(api.WorkerConversation("w1"))
+			return act.Phase == phase && (state == "running") == (act.State == "running")
+		})
+		f.Settle()
+	}
+
+	phase("running", "thinking")
+	f.wantShown(locales.AvatarStateThinking())
+	f.wantHidden(locales.StatusesWorking())
+
+	phase("running", "working")
+	f.wantShown(locales.StatusesWorking())
+	f.wantHidden(locales.AvatarStateThinking())
+
+	phase("completed", "")
+	f.wantHidden(locales.StatusesWorking(), locales.AvatarStateThinking())
 }

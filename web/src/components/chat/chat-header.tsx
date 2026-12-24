@@ -16,7 +16,7 @@ import { useClearConversation, useStopConversation } from "@/hooks/use-conversat
 import { activeTasksOf, taskTypeLabelKey } from "@/lib/chat-view"
 import { BEE_CONVERSATION } from "@/lib/conversations"
 import { DEFAULT_PANEL_SECTION, panelFromSearch, panelToSearch } from "@/lib/routes"
-import type { ActiveTask, ConversationId, Worker } from "@/lib/types"
+import type { ActiveTask, AvatarStatus, ConversationId, Worker } from "@/lib/types"
 import { getErrorMessage } from "@/lib/utils"
 
 interface ChatHeaderProps {
@@ -25,10 +25,11 @@ interface ChatHeaderProps {
   name: string
   subtitle: string
   busy: boolean
+  avatarStatus?: AvatarStatus
   onCleared: () => void
 }
 
-const HEADER = "flex h-16 shrink-0 items-center gap-3 border-b border-border px-3 md:px-5"
+const HEADER = "flex h-12 shrink-0 items-center gap-2.5 px-3 md:px-4"
 
 export function ChatBackLink() {
   const { t } = useTranslation()
@@ -51,7 +52,7 @@ export function ChatHeaderPlaceholder() {
   )
 }
 
-export function ChatHeader({ conversation, worker, name, subtitle, busy, onCleared }: ChatHeaderProps) {
+export function ChatHeader({ conversation, worker, name, subtitle, busy, avatarStatus, onCleared }: ChatHeaderProps) {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const isBee = conversation === BEE_CONVERSATION
@@ -67,23 +68,23 @@ export function ChatHeader({ conversation, worker, name, subtitle, busy, onClear
     <header className={HEADER}>
       <ChatBackLink />
       {isBee ? (
-        <BeeAvatar busy={busy} />
+        <BeeAvatar status={avatarStatus} size="sm" />
       ) : worker ? (
-        <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={worker.status} />
+        <WorkerAvatar workerId={worker.id} name={worker.name} avatar={worker.avatar} status={avatarStatus} size="sm" />
       ) : (
-        <Avatar name="?" aria-hidden="true" />
+        <Avatar name="?" size="sm" aria-hidden="true" />
       )}
       <div className="grid min-w-0 flex-1 justify-items-start">
         <h1 className="flex max-w-full min-w-0">
           {isBee ? (
-            <span className="truncate text-base font-medium text-foreground">{name}</span>
+            <span className="truncate text-sm font-medium text-foreground">{name}</span>
           ) : (
             <Tooltip content={panelLabel} side="bottom">
               <button
                 type="button"
                 onClick={togglePanel}
                 aria-expanded={panelOpen}
-                className="-mx-2 min-w-0 truncate rounded-control px-2 text-left text-base font-medium text-foreground transition-colors hover:bg-surface-muted"
+                className="-mx-2 min-w-0 truncate rounded-control px-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
               >
                 {name}
               </button>

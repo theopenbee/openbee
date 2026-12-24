@@ -14,6 +14,7 @@ import (
 	ai "github.com/theopenbee/openbee/internal/ai"
 	"github.com/theopenbee/openbee/internal/infra/logger"
 	"github.com/theopenbee/openbee/internal/infra/model"
+	"github.com/theopenbee/openbee/internal/infra/store"
 	"github.com/theopenbee/openbee/internal/platform/local"
 )
 
@@ -38,6 +39,7 @@ type executionStore interface {
 
 type taskStore interface {
 	GetByID(ctx context.Context, id string) (model.Task, error)
+	List(ctx context.Context, f store.TaskFilter) ([]model.Task, error)
 }
 
 type Summary struct {

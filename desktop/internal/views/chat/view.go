@@ -91,6 +91,7 @@ type convState struct {
 	reset     resetState
 	refetched bool
 	moreSpace *ui.Signal[bool]
+	held      *ui.Signal[string]
 	scroll    *ui.ScrollState
 	list      *ui.ListElement[logItem, string]
 	composer  *composerState
@@ -103,6 +104,7 @@ func newConvState() *convState {
 		expanded:  ui.NewSet[string](),
 		reset:     newResetState(),
 		moreSpace: ui.NewSignal(false),
+		held:      ui.NewSignal(""),
 		scroll:    ui.NewScrollState(),
 		composer:  newComposerState(),
 	}
@@ -113,6 +115,7 @@ func (cs *convState) clear() {
 	cs.reset.close()
 	cs.refetched = false
 	cs.moreSpace.Set(false)
+	cs.held.Set("")
 	cs.composer.clear()
 	cs.steps = nil
 	cs.forms = nil
@@ -335,14 +338,7 @@ func (v *View) activity(cid string) api.ConversationActivity {
 }
 
 func (v *View) serverActivity(cid string) api.ConversationActivity {
-	if v.s.Conversations.Loaded {
-		for _, sum := range v.s.Conversations.Data {
-			if sum.ID == cid {
-				return sum.Activity
-			}
-		}
-	}
-	return api.ConversationActivity{State: stateIdle}
+	return v.s.Activity(cid)
 }
 
 func isBee(cid string) bool {

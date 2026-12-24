@@ -19,6 +19,7 @@ const (
 	StatusError
 	StatusRunning
 	StatusQueued
+	StatusThinking
 )
 
 func StartsGroup(msgs []Message, i int) bool {
@@ -39,7 +40,10 @@ func ChatStatus(a api.ConversationActivity, worker *api.Worker) (StatusKind, int
 	switch a.State {
 	case "queued":
 		return StatusQueued, a.QueuedAhead
-	case "running":
+	case ExecutionRunning:
+		if a.Phase == PhaseThinking {
+			return StatusThinking, 0
+		}
 		return StatusRunning, 0
 	}
 	if worker != nil && worker.Status == "error" {

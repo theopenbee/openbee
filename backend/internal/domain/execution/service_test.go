@@ -19,6 +19,7 @@ import (
 	"github.com/theopenbee/openbee/internal/ai/aitest"
 	"github.com/theopenbee/openbee/internal/infra/logger"
 	"github.com/theopenbee/openbee/internal/infra/model"
+	"github.com/theopenbee/openbee/internal/infra/store"
 	"github.com/theopenbee/openbee/internal/platform/local"
 )
 
@@ -52,6 +53,16 @@ func (f *fakeExecutions) ListByTaskIDs(_ context.Context, taskIDs []string, limi
 }
 
 type fakeTasks map[string]model.Task
+
+func (f fakeTasks) List(_ context.Context, filter store.TaskFilter) ([]model.Task, error) {
+	out := make([]model.Task, 0, len(f))
+	for _, t := range f {
+		if filter.WorkerID == "" || t.WorkerID == filter.WorkerID {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
 
 func (f fakeTasks) GetByID(_ context.Context, id string) (model.Task, error) {
 	t, ok := f[id]

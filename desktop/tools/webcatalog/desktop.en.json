@@ -59,5 +59,6 @@
   "aboutDownloadLatest": "Download latest",
   "aboutVersionUnknown": "Unknown",
   "shortcutsNewWorker": "New worker",
-  "shortcutsCloseDialog": "Close dialog"
+  "shortcutsCloseDialog": "Close dialog",
+  "avatarStateNeedsYou": "Needs you"
 }

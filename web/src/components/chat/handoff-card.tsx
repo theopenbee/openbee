@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next"
-import { ArrowRightIcon, CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react"
+import { ArrowRightIcon, ChevronRightIcon } from "lucide-react"
 import { Avatar } from "@/components/arc/avatar/avatar"
 import { Badge } from "@/components/arc/badge/badge"
+import { RunStatusIcon } from "@/components/chat/run-status-icon"
 import { WorkerAvatar } from "@/components/worker-avatar"
 import { instructionPreview, taskTypeLabelKey } from "@/lib/chat-view"
 import { handoffRunLabel } from "@/lib/execution"
@@ -70,16 +71,6 @@ export function HandoffCard({ info, instruction, workers, onOpen, onShowExecutio
       )}
     </div>
   )
-}
-
-function RunStatusIcon({ status }: { status: ExecutionSummary["status"] }) {
-  if (status === "running") {
-    return <LoaderCircleIcon size={14} strokeWidth={1.75} className="shrink-0 animate-spin" aria-hidden="true" />
-  }
-  if (status === "completed") {
-    return <CheckIcon size={14} strokeWidth={2} className="shrink-0 text-success" aria-hidden="true" />
-  }
-  return <CircleAlertIcon size={14} strokeWidth={1.75} className="shrink-0 text-danger" aria-hidden="true" />
 }
 
 function RunRow({

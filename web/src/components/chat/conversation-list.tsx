@@ -90,8 +90,8 @@ export function ConversationList({ active, className }: ConversationListProps) {
   const newWorkerLabel = t("chat.newWorker")
 
   return (
-    <aside className={cn("h-full min-h-0 flex-col bg-background", className)}>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 pr-3 pl-5">
+    <aside className={cn("h-full min-h-0 flex-col bg-sidebar", className)}>
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
         <Link to="/" aria-label="OpenBee" className="flex items-center rounded-control">
           <BeeAvatar size="sm" className="mr-0.5 size-6" />
           <LogoFull wordmarkOnly className="h-7 w-auto" />
@@ -102,13 +102,13 @@ export function ConversationList({ active, className }: ConversationListProps) {
           </Button>
         </Tooltip>
       </div>
-      <div className="shrink-0 px-3 pb-3 [&_label]:sr-only">
+      <div className="shrink-0 px-2 pb-2 [&_label]:sr-only">
         <SearchField label={t("chat.search")} placeholder={t("chat.search")} value={query} onValueChange={setQuery} />
       </div>
       <nav
         ref={navRef}
         aria-label={t("chat.title")}
-        className="relative min-h-0 flex-1 scroll-py-3 overflow-y-auto overscroll-contain px-3 pb-3 [overflow-anchor:none]"
+        className="relative min-h-0 flex-1 scroll-py-2 overflow-y-auto overscroll-contain px-2 pb-2 [overflow-anchor:none]"
       >
         {loading ? (
           <ListSkeleton />
@@ -140,7 +140,7 @@ export function ConversationList({ active, className }: ConversationListProps) {
           </>
         )}
       </nav>
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-subtle px-3 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
         <NavUser showName align="start" />
         <SettingsButton />
       </div>

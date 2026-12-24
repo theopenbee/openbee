@@ -134,7 +134,7 @@ func TestWorkerAvatarShowsTheImageInACircle(t *testing.T) {
 	for _, tc := range []struct {
 		status string
 		color  s.Color
-	}{{"working", tk.Accent}, {"error", tk.Danger}, {"idle", tk.Background}} {
+	}{{"working", tk.TextSecondary}, {"error", tk.Danger}, {"idle", tk.Background}} {
 		status.Set(tc.status)
 		tt.Frame()
 		if got := tt.Image().RGBAAt(center, pad-1); !near(got, tc.color) {

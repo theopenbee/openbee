@@ -9,18 +9,18 @@ import (
 )
 
 const (
-	searchPadX  = 12
-	searchGap   = 8
-	searchGlyph = 18
-	clearBox    = 24
-	clearGlyph  = 16
+	searchPadX  = 10
+	searchGap   = 6
+	searchGlyph = 16
+	clearBox    = 22
+	clearGlyph  = 14
 )
 
 func SearchField(tk theme.Tokens, query *ui.Signal[string], label, placeholder string) ui.Element {
 	field := ui.Row().Style(
-		s.MinHeight(theme.ControlMD), s.Gap(searchGap), s.Padding(0, searchPadX, 0, searchPadX),
-		s.Radius(theme.RadiusControl), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.BorderStrong),
-		s.Hover(s.BorderColor(tk.Foreground)), s.FocusWithin(s.BorderColor(tk.Foreground)), fastColors,
+		s.MinHeight(theme.ControlSM), s.Gap(searchGap), s.Padding(0, searchPadX, 0, searchPadX),
+		s.Radius(theme.RadiusControl), s.Background(tk.Surface), s.BorderWidth(1), s.BorderColor(tk.Border),
+		s.Hover(s.BorderColor(tk.BorderStrong)), s.FocusWithin(s.BorderColor(tk.TextMuted)), fastColors,
 	)
 	filled := func() bool { return query.Get() != "" }
 	return field.Children(func() {

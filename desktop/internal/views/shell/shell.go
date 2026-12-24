@@ -15,11 +15,11 @@ import (
 
 const (
 	settingsSection = "env"
-	panelPadStart   = 24
-	panelPadEnd     = 12
-	panelHeaderGap  = 12
-	panelBodyPad    = 24
-	panelTitleSize  = 16
+	panelPadStart   = 16
+	panelPadEnd     = 8
+	panelHeaderGap  = 8
+	panelBodyPad    = 16
+	panelTitleSize  = 14
 	mediumWeight    = 500
 )
 
@@ -89,7 +89,7 @@ func (sh *Shell) View(param func() string) {
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.Background(tk.Background)).Children(func() {
 		ui.Column().Style(
 			style.MinWidth(0),
-			style.When(twoPane, style.Width(theme.SidebarWidth), style.NoShrink(true), style.BorderWidth(0, theme.SidebarBorder, 0, 0), style.BorderColor(tk.Border)),
+			style.When(twoPane, style.Width(theme.SidebarWidth), style.NoShrink(true), style.BorderWidth(0, theme.SidebarBorder, 0, 0), style.BorderColor(tk.BorderSubtle)),
 			style.When(onePane, style.Grow(1)),
 		).Hidden(func() bool { return onePane() && cid.Get() != "" }).Children(func() { sh.listView(tk, param, cid) })
 		ui.Show(func() bool { return twoPane.Get() || cid.Get() != "" }, func() {
@@ -159,9 +159,9 @@ func (sh *Shell) panelView(tk theme.Tokens, param func() string, cid *ui.Memo[st
 
 func (sh *Shell) inlinePanel(tk theme.Tokens, param func() string, panel func() route.Panel, pane func()) {
 	title := func() string { return panelTitle(panel()) }
-	ui.Column().Style(style.Width(theme.PanelWidth), style.NoShrink(true), style.Overflow(style.Clip), style.Background(tk.Surface), style.BorderColor(tk.Border), style.BorderWidth(0, 0, 0, 1), panelMotion).Label(title).
+	ui.Column().Style(style.Width(theme.PanelWidth), style.NoShrink(true), style.Overflow(style.Clip), style.Background(tk.Sidebar), style.BorderColor(tk.BorderSubtle), style.BorderWidth(0, 0, 0, 1), panelMotion).Label(title).
 		Children(func() {
-			ui.Row().Style(style.Height(theme.HeaderHeight), style.NoShrink(true), style.Gap(panelHeaderGap), style.PaddingStart(panelPadStart), style.PaddingEnd(panelPadEnd), style.BorderColor(tk.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(style.Height(theme.HeaderHeight), style.NoShrink(true), style.Gap(panelHeaderGap), style.PaddingStart(panelPadStart), style.PaddingEnd(panelPadEnd)).Children(func() {
 				ui.Text(title).Style(style.FontSize(panelTitleSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 				kit.IconButton(tk, "x", locales.ChatPanelClose(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
 					OnClick(func() { sh.closePanel(param()) })

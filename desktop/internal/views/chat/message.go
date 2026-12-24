@@ -23,12 +23,12 @@ const (
 	metaGapY           = 4
 	userMetaBelow      = 8
 	senderMetaBelow    = 6
-	avatarColumn       = 28
-	avatarGap          = 12
-	systemGlyph        = 14
-	bubblePadX         = 16
-	bubblePadY         = 10
-	bodyLineHeight     = 1.65
+	metaTracking       = -0.08
+	avatarColumn       = 20
+	systemGlyph        = 12
+	bubblePadX         = 12
+	bubblePadY         = 8
+	bodyLineHeight     = 1.45
 	userBubbleShare    = 85
 	userBubbleMax      = 576
 	userCopyGap        = 4
@@ -100,7 +100,21 @@ func (v *View) message(rc rowContext, it logItem) {
 		v.userMessage(rc, it)
 		return
 	}
-	v.senderMessage(rc, it.Message)
+	v.senderMessage(rc, it)
+}
+
+func bubbleCorners(it logItem) [4]float32 {
+	join := func(alone bool) float32 {
+		if alone {
+			return theme.RadiusBubble
+		}
+		return theme.RadiusBubbleJoin
+	}
+	round := theme.RadiusBubble
+	if it.Sender.Type == senderUser {
+		return [4]float32{round, join(it.starts), join(it.ends), round}
+	}
+	return [4]float32{join(it.starts), round, round, join(it.ends)}
 }
 
 func (v *View) userMessage(rc rowContext, it logItem) {
@@ -115,7 +129,7 @@ func (v *View) userMessage(rc rowContext, it logItem) {
 		if hasText(m.Content) {
 			ui.Column().Style(s.MaxWidth(s.Percent(userBubbleShare)), s.MinWidth(0)).Children(func() {
 				ui.Column().Style(s.MaxWidth(userBubbleMax), s.MinWidth(0)).Children(func() {
-					v.bubble(rc, m, bodyParts(m.Content, false))
+					v.bubble(rc, it, bodyParts(m.Content, false))
 				})
 			})
 		}
@@ -135,13 +149,13 @@ func (v *View) senderName(m api.ChatMessage, cid string) func() string {
 	})
 }
 
-func (v *View) senderMessage(rc rowContext, m model.Message) {
-	tk := rc.tk
+func (v *View) senderMessage(rc rowContext, it logItem) {
+	tk, m := rc.tk, it.Message
 	who := senderDisplay(m.ChatMessage, rc.cid, nil)
-	ui.Row().Style(s.Align(s.Start), s.Gap(avatarGap), s.MinWidth(0)).Group().Children(func() {
-		ui.Box().Style(s.Width(avatarColumn), s.NoShrink(true)).Children(func() { v.senderAvatar(tk, who) })
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
-			ui.Row().Style(s.MinHeight(avatarColumn), s.MinWidth(0), s.GapX(metaGapX), s.GapY(metaGapY), s.Wrap(true), s.Margin(0, 0, senderMetaBelow, 0), s.FontSize(metaSize)).Children(func() {
+	ui.Column().Style(s.Align(s.Start), s.MinWidth(0)).Group().Children(func() {
+		if it.starts || m.ExecutionID != "" {
+			ui.Row().Style(s.Align(s.Center), s.MinHeight(avatarColumn), s.MinWidth(0), s.GapX(metaGapX), s.GapY(metaGapY), s.Wrap(true), s.Margin(0, 0, senderMetaBelow, 0), s.FontSize(metaSize), s.LetterSpacing(metaTracking)).Children(func() {
+				v.senderAvatar(tk, who)
 				ui.Text(v.senderName(m.ChatMessage, rc.cid)).Style(s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.Foreground), s.SingleLine(true), s.MinWidth(0))
 				if who.viaBee {
 					kit.SmallBadge(tk, locales.ChatFromBee(), kit.ToneNeutral)
@@ -153,20 +167,20 @@ func (v *View) senderMessage(rc rowContext, m model.Message) {
 					v.processLink(tk, rc.cid, m.ExecutionID)
 				}
 			})
-			switch {
-			case m.Kind == kindHandoff && m.Handoff != nil:
-				v.handoffCard(tk, rc.cid, m)
-			default:
-				v.attachments(tk, m, false)
-				if hasText(m.Content) {
-					parts := bodyParts(m.Content, true)
-					ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0), s.When(hasBlocks(parts), s.AlignSelf(s.Stretch))).Children(func() {
-						v.bubble(rc, m, parts)
-					})
-				}
+		}
+		switch {
+		case m.Kind == kindHandoff && m.Handoff != nil:
+			v.handoffCard(tk, rc.cid, m)
+		default:
+			v.attachments(tk, m, false)
+			if hasText(m.Content) {
+				parts := bodyParts(m.Content, true)
+				ui.Column().Style(s.MaxWidth(s.Percent(100)), s.MinWidth(0), s.When(hasBlocks(parts), s.AlignSelf(s.Stretch))).Children(func() {
+					v.bubble(rc, it, parts)
+				})
 			}
-			v.choices(tk, rc.pane, m)
-		})
+		}
+		v.choices(tk, rc.pane, m)
 	})
 }
 
@@ -186,7 +200,7 @@ func (v *View) processLink(tk theme.Tokens, cid, executionID string) {
 func (v *View) senderAvatar(tk theme.Tokens, who sender) {
 	switch who.kind {
 	case senderBee:
-		kit.BeeAvatar(tk, kit.AvatarSM)
+		kit.BeeAvatar(tk, kit.AvatarXS)
 	case senderWorker:
 		known := ui.NewMemo(store.Get(v.s, func() bool {
 			_, ok := v.s.Worker(who.workerID)
@@ -194,9 +208,9 @@ func (v *View) senderAvatar(tk theme.Tokens, who sender) {
 		}))
 		ui.DynamicOn(known.Get, func(known bool) {
 			if known {
-				kit.WorkerAvatar(tk, v.avatarData(who.workerID), kit.AvatarSM, false)
+				kit.WorkerAvatar(tk, v.avatarData(who.workerID), kit.AvatarXS, false)
 			} else {
-				kit.UnknownAvatar(tk, kit.AvatarSM)
+				kit.UnknownAvatar(tk, kit.AvatarXS)
 			}
 		})
 	default:
@@ -213,11 +227,16 @@ func (v *View) avatarData(id string) func() kit.AvatarData {
 	})
 }
 
-func (v *View) bubble(rc rowContext, m model.Message, parts []bodyPart) {
-	tk := rc.tk
+func (v *View) bubble(rc rowContext, it logItem, parts []bodyPart) {
+	tk, m := rc.tk, it.Message
+	fill, mine := tk.SurfaceMuted, m.Sender.Type == senderUser
+	if mine {
+		fill = tk.Ink
+	}
+	r := bubbleCorners(it)
 	ui.Row().Style(s.MinWidth(0), s.Align(s.Start), s.Gap(senderCopyGap)).Children(func() {
-		ui.Column().Style(s.MinWidth(0), s.Grow(1), s.Radius(theme.RadiusPanel), s.Background(tk.SurfaceMuted), s.Padding(bubblePadY, bubblePadX)).
-			Children(func() { v.expandable(rc, m, parts) })
+		ui.Column().Style(s.MinWidth(0), s.Grow(1), s.Radius(r[0], r[1], r[2], r[3]), s.Background(fill), s.Padding(bubblePadY, bubblePadX)).
+			Children(func() { v.expandable(rc, m, parts, fill) })
 		button := kit.CopyIconButton(tk, copyText(m, parts), locales.ChatCopyMessage()).Style(revealed)
 		if m.Sender.Type == senderUser {
 			button.Style(s.Position(s.Absolute), s.Top(copyTop), s.Right(s.Percent(100)), s.X(-userCopyGap))
@@ -227,7 +246,7 @@ func (v *View) bubble(rc rowContext, m model.Message, parts []bodyPart) {
 	})
 }
 
-func (v *View) expandable(rc rowContext, m model.Message, parts []bodyPart) {
+func (v *View) expandable(rc rowContext, m model.Message, parts []bodyPart, fill s.Color) {
 	tk, cs := rc.tk, rc.cs
 	expanded := func() bool { return cs.expanded.Has(m.ID) }
 	short, cut := collapseParts(parts)
@@ -252,7 +271,7 @@ func (v *View) expandable(rc rowContext, m model.Message, parts []bodyPart) {
 		})
 		ui.Show(func() bool { return overflows.Get() && !expanded() }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(collapseFade),
-				ui.GradientFill(ui.LinearGradient{From: tk.SurfaceMuted.Alpha(0), To: tk.SurfaceMuted, Angle: 180}))
+				ui.GradientFill(ui.LinearGradient{From: fill.Alpha(0), To: fill, Angle: 180}))
 		})
 	})
 	ui.Show(overflows.Get, func() {

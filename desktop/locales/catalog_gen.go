@@ -670,30 +670,6 @@ func (msgs Messages) ArcBarChartValue() string {
 	return Catalog.Format(msgs.locale, "arcBarChartValue", nil)
 }
 
-// ArcBreadcrumbLabel says "Breadcrumb"
-// in the language the app shows.
-func ArcBreadcrumbLabel() string {
-	return Catalog.Say("arcBreadcrumbLabel", nil)
-}
-
-// ArcBreadcrumbLabel says "Breadcrumb"
-// in the language of msgs.
-func (msgs Messages) ArcBreadcrumbLabel() string {
-	return Catalog.Format(msgs.locale, "arcBreadcrumbLabel", nil)
-}
-
-// ArcCardClose says "Close quick look"
-// in the language the app shows.
-func ArcCardClose() string {
-	return Catalog.Say("arcCardClose", nil)
-}
-
-// ArcCardClose says "Close quick look"
-// in the language of msgs.
-func (msgs Messages) ArcCardClose() string {
-	return Catalog.Format(msgs.locale, "arcCardClose", nil)
-}
-
 // ArcCheckboxLabel says "Checkbox"
 // in the language the app shows.
 func ArcCheckboxLabel() string {
@@ -776,54 +752,6 @@ func ArcCodeBlockSourceCode() string {
 // in the language of msgs.
 func (msgs Messages) ArcCodeBlockSourceCode() string {
 	return Catalog.Format(msgs.locale, "arcCodeBlockSourceCode", nil)
-}
-
-// ArcComboboxClear says "Clear selection"
-// in the language the app shows.
-func ArcComboboxClear() string {
-	return Catalog.Say("arcComboboxClear", nil)
-}
-
-// ArcComboboxClear says "Clear selection"
-// in the language of msgs.
-func (msgs Messages) ArcComboboxClear() string {
-	return Catalog.Format(msgs.locale, "arcComboboxClear", nil)
-}
-
-// ArcComboboxEmpty says "No matches found"
-// in the language the app shows.
-func ArcComboboxEmpty() string {
-	return Catalog.Say("arcComboboxEmpty", nil)
-}
-
-// ArcComboboxEmpty says "No matches found"
-// in the language of msgs.
-func (msgs Messages) ArcComboboxEmpty() string {
-	return Catalog.Format(msgs.locale, "arcComboboxEmpty", nil)
-}
-
-// ArcComboboxOptions says "{label} options"
-// in the language the app shows.
-func ArcComboboxOptions(label string) string {
-	return Catalog.Say("arcComboboxOptions", map[string]any{"label": label})
-}
-
-// ArcComboboxOptions says "{label} options"
-// in the language of msgs.
-func (msgs Messages) ArcComboboxOptions(label string) string {
-	return Catalog.Format(msgs.locale, "arcComboboxOptions", map[string]any{"label": label})
-}
-
-// ArcComboboxPlaceholder says "Search or select…"
-// in the language the app shows.
-func ArcComboboxPlaceholder() string {
-	return Catalog.Say("arcComboboxPlaceholder", nil)
-}
-
-// ArcComboboxPlaceholder says "Search or select…"
-// in the language of msgs.
-func (msgs Messages) ArcComboboxPlaceholder() string {
-	return Catalog.Format(msgs.locale, "arcComboboxPlaceholder", nil)
 }
 
 // ArcCommandPaletteClear says "Clear search"
@@ -944,198 +872,6 @@ func ArcCommandPaletteResults() string {
 // in the language of msgs.
 func (msgs Messages) ArcCommandPaletteResults() string {
 	return Catalog.Format(msgs.locale, "arcCommandPaletteResults", nil)
-}
-
-// ArcConfirmMorphCancel says "Cancel"
-// in the language the app shows.
-func ArcConfirmMorphCancel() string {
-	return Catalog.Say("arcConfirmMorphCancel", nil)
-}
-
-// ArcConfirmMorphCancel says "Cancel"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphCancel() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphCancel", nil)
-}
-
-// ArcConfirmMorphCancelled says "Cancelled"
-// in the language the app shows.
-func ArcConfirmMorphCancelled() string {
-	return Catalog.Say("arcConfirmMorphCancelled", nil)
-}
-
-// ArcConfirmMorphCancelled says "Cancelled"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphCancelled() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphCancelled", nil)
-}
-
-// ArcConfirmMorphConfirm says "Delete"
-// in the language the app shows.
-func ArcConfirmMorphConfirm() string {
-	return Catalog.Say("arcConfirmMorphConfirm", nil)
-}
-
-// ArcConfirmMorphConfirm says "Delete"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphConfirm() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphConfirm", nil)
-}
-
-// ArcConfirmMorphCountdown says "{pending} in"
-// in the language the app shows.
-func ArcConfirmMorphCountdown(pending string, confirm string) string {
-	return Catalog.Say("arcConfirmMorphCountdown", map[string]any{"pending": pending, "confirm": confirm})
-}
-
-// ArcConfirmMorphCountdown says "{pending} in"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphCountdown(pending string, confirm string) string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphCountdown", map[string]any{"pending": pending, "confirm": confirm})
-}
-
-// ArcConfirmMorphCountdownAnnouncement says "{label} {seconds} seconds"
-// in the language the app shows.
-func ArcConfirmMorphCountdownAnnouncement(label string, seconds string) string {
-	return Catalog.Say("arcConfirmMorphCountdownAnnouncement", map[string]any{"label": label, "seconds": seconds})
-}
-
-// ArcConfirmMorphCountdownAnnouncement says "{label} {seconds} seconds"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphCountdownAnnouncement(label string, seconds string) string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphCountdownAnnouncement", map[string]any{"label": label, "seconds": seconds})
-}
-
-// ArcConfirmMorphDone says "Deleted"
-// in the language the app shows.
-func ArcConfirmMorphDone() string {
-	return Catalog.Say("arcConfirmMorphDone", nil)
-}
-
-// ArcConfirmMorphDone says "Deleted"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphDone() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphDone", nil)
-}
-
-// ArcConfirmMorphError says "Couldn’t finish"
-// in the language the app shows.
-func ArcConfirmMorphError() string {
-	return Catalog.Say("arcConfirmMorphError", nil)
-}
-
-// ArcConfirmMorphError says "Couldn’t finish"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphError() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphError", nil)
-}
-
-// ArcConfirmMorphHoldHint says "Press and hold"
-// in the language the app shows.
-func ArcConfirmMorphHoldHint() string {
-	return Catalog.Say("arcConfirmMorphHoldHint", nil)
-}
-
-// ArcConfirmMorphHoldHint says "Press and hold"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphHoldHint() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphHoldHint", nil)
-}
-
-// ArcConfirmMorphKeepHolding says "Keep holding to {action}"
-// in the language the app shows.
-func ArcConfirmMorphKeepHolding(action string) string {
-	return Catalog.Say("arcConfirmMorphKeepHolding", map[string]any{"action": action})
-}
-
-// ArcConfirmMorphKeepHolding says "Keep holding to {action}"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphKeepHolding(action string) string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphKeepHolding", map[string]any{"action": action})
-}
-
-// ArcConfirmMorphPending says "Deleting"
-// in the language the app shows.
-func ArcConfirmMorphPending() string {
-	return Catalog.Say("arcConfirmMorphPending", nil)
-}
-
-// ArcConfirmMorphPending says "Deleting"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphPending() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphPending", nil)
-}
-
-// ArcConfirmMorphQuestion says "?"
-// in the language the app shows.
-func ArcConfirmMorphQuestion() string {
-	return Catalog.Say("arcConfirmMorphQuestion", nil)
-}
-
-// ArcConfirmMorphQuestion says "?"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphQuestion() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphQuestion", nil)
-}
-
-// ArcConfirmMorphRetry says "Retry"
-// in the language the app shows.
-func ArcConfirmMorphRetry() string {
-	return Catalog.Say("arcConfirmMorphRetry", nil)
-}
-
-// ArcConfirmMorphRetry says "Retry"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphRetry() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphRetry", nil)
-}
-
-// ArcConfirmMorphUndo says "Undo"
-// in the language the app shows.
-func ArcConfirmMorphUndo() string {
-	return Catalog.Say("arcConfirmMorphUndo", nil)
-}
-
-// ArcConfirmMorphUndo says "Undo"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphUndo() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphUndo", nil)
-}
-
-// ArcConfirmMorphUndoAvailable says "{done}. {undo} is available."
-// in the language the app shows.
-func ArcConfirmMorphUndoAvailable(done string, undo string) string {
-	return Catalog.Say("arcConfirmMorphUndoAvailable", map[string]any{"done": done, "undo": undo})
-}
-
-// ArcConfirmMorphUndoAvailable says "{done}. {undo} is available."
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphUndoAvailable(done string, undo string) string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphUndoAvailable", map[string]any{"done": done, "undo": undo})
-}
-
-// ArcConfirmMorphUndoing says "Restoring"
-// in the language the app shows.
-func ArcConfirmMorphUndoing() string {
-	return Catalog.Say("arcConfirmMorphUndoing", nil)
-}
-
-// ArcConfirmMorphUndoing says "Restoring"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphUndoing() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphUndoing", nil)
-}
-
-// ArcConfirmMorphUndone says "Undone"
-// in the language the app shows.
-func ArcConfirmMorphUndone() string {
-	return Catalog.Say("arcConfirmMorphUndone", nil)
-}
-
-// ArcConfirmMorphUndone says "Undone"
-// in the language of msgs.
-func (msgs Messages) ArcConfirmMorphUndone() string {
-	return Catalog.Format(msgs.locale, "arcConfirmMorphUndone", nil)
 }
 
 // ArcCopyButtonCopied says "Copied"
@@ -1438,30 +1174,6 @@ func (msgs Messages) ArcDrawerClose() string {
 	return Catalog.Format(msgs.locale, "arcDrawerClose", nil)
 }
 
-// ArcExpandableTextLess says "Show less"
-// in the language the app shows.
-func ArcExpandableTextLess() string {
-	return Catalog.Say("arcExpandableTextLess", nil)
-}
-
-// ArcExpandableTextLess says "Show less"
-// in the language of msgs.
-func (msgs Messages) ArcExpandableTextLess() string {
-	return Catalog.Format(msgs.locale, "arcExpandableTextLess", nil)
-}
-
-// ArcExpandableTextMore says "Read more"
-// in the language the app shows.
-func ArcExpandableTextMore() string {
-	return Catalog.Say("arcExpandableTextMore", nil)
-}
-
-// ArcExpandableTextMore says "Read more"
-// in the language of msgs.
-func (msgs Messages) ArcExpandableTextMore() string {
-	return Catalog.Format(msgs.locale, "arcExpandableTextMore", nil)
-}
-
 // ArcLineChartAllHidden says "Choose a series to show"
 // in the language the app shows.
 func ArcLineChartAllHidden() string {
@@ -1654,54 +1366,6 @@ func (msgs Messages) ArcNumberFieldMin(value string) string {
 	return Catalog.Format(msgs.locale, "arcNumberFieldMin", map[string]any{"value": value})
 }
 
-// ArcPaginationLabel says "Pagination"
-// in the language the app shows.
-func ArcPaginationLabel() string {
-	return Catalog.Say("arcPaginationLabel", nil)
-}
-
-// ArcPaginationLabel says "Pagination"
-// in the language of msgs.
-func (msgs Messages) ArcPaginationLabel() string {
-	return Catalog.Format(msgs.locale, "arcPaginationLabel", nil)
-}
-
-// ArcPaginationNext says "Next page"
-// in the language the app shows.
-func ArcPaginationNext() string {
-	return Catalog.Say("arcPaginationNext", nil)
-}
-
-// ArcPaginationNext says "Next page"
-// in the language of msgs.
-func (msgs Messages) ArcPaginationNext() string {
-	return Catalog.Format(msgs.locale, "arcPaginationNext", nil)
-}
-
-// ArcPaginationPage says "Page {number}"
-// in the language the app shows.
-func ArcPaginationPage(number string) string {
-	return Catalog.Say("arcPaginationPage", map[string]any{"number": number})
-}
-
-// ArcPaginationPage says "Page {number}"
-// in the language of msgs.
-func (msgs Messages) ArcPaginationPage(number string) string {
-	return Catalog.Format(msgs.locale, "arcPaginationPage", map[string]any{"number": number})
-}
-
-// ArcPaginationPrevious says "Previous page"
-// in the language the app shows.
-func ArcPaginationPrevious() string {
-	return Catalog.Say("arcPaginationPrevious", nil)
-}
-
-// ArcPaginationPrevious says "Previous page"
-// in the language of msgs.
-func (msgs Messages) ArcPaginationPrevious() string {
-	return Catalog.Format(msgs.locale, "arcPaginationPrevious", nil)
-}
-
 // ArcPasswordFieldHide says "Hide password"
 // in the language the app shows.
 func ArcPasswordFieldHide() string {
@@ -1822,186 +1486,6 @@ func (msgs Messages) ArcSkeletonLabel() string {
 	return Catalog.Format(msgs.locale, "arcSkeletonLabel", nil)
 }
 
-// ArcSortableDataTableCaption says "Data table"
-// in the language the app shows.
-func ArcSortableDataTableCaption() string {
-	return Catalog.Say("arcSortableDataTableCaption", nil)
-}
-
-// ArcSortableDataTableCaption says "Data table"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableCaption() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableCaption", nil)
-}
-
-// ArcSortableDataTableClear says "Clear selection"
-// in the language the app shows.
-func ArcSortableDataTableClear() string {
-	return Catalog.Say("arcSortableDataTableClear", nil)
-}
-
-// ArcSortableDataTableClear says "Clear selection"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableClear() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableClear", nil)
-}
-
-// ArcSortableDataTableEmpty says "No rows to show"
-// in the language the app shows.
-func ArcSortableDataTableEmpty() string {
-	return Catalog.Say("arcSortableDataTableEmpty", nil)
-}
-
-// ArcSortableDataTableEmpty says "No rows to show"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableEmpty() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableEmpty", nil)
-}
-
-// ArcSortableDataTableRow says "row"
-// in the language the app shows.
-func ArcSortableDataTableRow() string {
-	return Catalog.Say("arcSortableDataTableRow", nil)
-}
-
-// ArcSortableDataTableRow says "row"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableRow() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableRow", nil)
-}
-
-// ArcSortableDataTableRows says "rows"
-// in the language the app shows.
-func ArcSortableDataTableRows() string {
-	return Catalog.Say("arcSortableDataTableRows", nil)
-}
-
-// ArcSortableDataTableRows says "rows"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableRows() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableRows", nil)
-}
-
-// ArcSortableDataTableSelectAll says "Select all rows"
-// in the language the app shows.
-func ArcSortableDataTableSelectAll() string {
-	return Catalog.Say("arcSortableDataTableSelectAll", nil)
-}
-
-// ArcSortableDataTableSelectAll says "Select all rows"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSelectAll() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSelectAll", nil)
-}
-
-// ArcSortableDataTableSelectRow says "Select {row}"
-// in the language the app shows.
-func ArcSortableDataTableSelectRow(row string) string {
-	return Catalog.Say("arcSortableDataTableSelectRow", map[string]any{"row": row})
-}
-
-// ArcSortableDataTableSelectRow says "Select {row}"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSelectRow(row string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSelectRow", map[string]any{"row": row})
-}
-
-// ArcSortableDataTableSelected says "selected"
-// in the language the app shows.
-func ArcSortableDataTableSelected() string {
-	return Catalog.Say("arcSortableDataTableSelected", nil)
-}
-
-// ArcSortableDataTableSelected says "selected"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSelected() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSelected", nil)
-}
-
-// ArcSortableDataTableSelectedCount says "{selected} of {total} selected"
-// in the language the app shows.
-func ArcSortableDataTableSelectedCount(selected string, total string) string {
-	return Catalog.Say("arcSortableDataTableSelectedCount", map[string]any{"selected": selected, "total": total})
-}
-
-// ArcSortableDataTableSelectedCount says "{selected} of {total} selected"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSelectedCount(selected string, total string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSelectedCount", map[string]any{"selected": selected, "total": total})
-}
-
-// ArcSortableDataTableSelectionCleared says "Selection cleared"
-// in the language the app shows.
-func ArcSortableDataTableSelectionCleared() string {
-	return Catalog.Say("arcSortableDataTableSelectionCleared", nil)
-}
-
-// ArcSortableDataTableSelectionCleared says "Selection cleared"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSelectionCleared() string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSelectionCleared", nil)
-}
-
-// ArcSortableDataTableSortBy says "Sort by {column}"
-// in the language the app shows.
-func ArcSortableDataTableSortBy(column string) string {
-	return Catalog.Say("arcSortableDataTableSortBy", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortBy says "Sort by {column}"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSortBy(column string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSortBy", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortByAscending says "Sort by {column}, currently ascending"
-// in the language the app shows.
-func ArcSortableDataTableSortByAscending(column string) string {
-	return Catalog.Say("arcSortableDataTableSortByAscending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortByAscending says "Sort by {column}, currently ascending"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSortByAscending(column string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSortByAscending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortByDescending says "Sort by {column}, currently descending"
-// in the language the app shows.
-func ArcSortableDataTableSortByDescending(column string) string {
-	return Catalog.Say("arcSortableDataTableSortByDescending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortByDescending says "Sort by {column}, currently descending"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSortByDescending(column string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSortByDescending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortedAscending says "Sorted by {column}, ascending"
-// in the language the app shows.
-func ArcSortableDataTableSortedAscending(column string) string {
-	return Catalog.Say("arcSortableDataTableSortedAscending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortedAscending says "Sorted by {column}, ascending"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSortedAscending(column string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSortedAscending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortedDescending says "Sorted by {column}, descending"
-// in the language the app shows.
-func ArcSortableDataTableSortedDescending(column string) string {
-	return Catalog.Say("arcSortableDataTableSortedDescending", map[string]any{"column": column})
-}
-
-// ArcSortableDataTableSortedDescending says "Sorted by {column}, descending"
-// in the language of msgs.
-func (msgs Messages) ArcSortableDataTableSortedDescending(column string) string {
-	return Catalog.Format(msgs.locale, "arcSortableDataTableSortedDescending", map[string]any{"column": column})
-}
-
 // ArcTabsScrollLeft says "Scroll tabs left"
 // in the language the app shows.
 func ArcTabsScrollLeft() string {
@@ -2026,42 +1510,6 @@ func (msgs Messages) ArcTabsScrollRight() string {
 	return Catalog.Format(msgs.locale, "arcTabsScrollRight", nil)
 }
 
-// ArcThemeSwitchLabel says "Switch theme"
-// in the language the app shows.
-func ArcThemeSwitchLabel() string {
-	return Catalog.Say("arcThemeSwitchLabel", nil)
-}
-
-// ArcThemeSwitchLabel says "Switch theme"
-// in the language of msgs.
-func (msgs Messages) ArcThemeSwitchLabel() string {
-	return Catalog.Format(msgs.locale, "arcThemeSwitchLabel", nil)
-}
-
-// ArcThemeSwitchToDark says "Switch to dark mode"
-// in the language the app shows.
-func ArcThemeSwitchToDark() string {
-	return Catalog.Say("arcThemeSwitchToDark", nil)
-}
-
-// ArcThemeSwitchToDark says "Switch to dark mode"
-// in the language of msgs.
-func (msgs Messages) ArcThemeSwitchToDark() string {
-	return Catalog.Format(msgs.locale, "arcThemeSwitchToDark", nil)
-}
-
-// ArcThemeSwitchToLight says "Switch to light mode"
-// in the language the app shows.
-func ArcThemeSwitchToLight() string {
-	return Catalog.Say("arcThemeSwitchToLight", nil)
-}
-
-// ArcThemeSwitchToLight says "Switch to light mode"
-// in the language of msgs.
-func (msgs Messages) ArcThemeSwitchToLight() string {
-	return Catalog.Format(msgs.locale, "arcThemeSwitchToLight", nil)
-}
-
 // ArcToastDismiss says "Dismiss notification"
 // in the language the app shows.
 func ArcToastDismiss() string {
@@ -2072,18 +1520,6 @@ func ArcToastDismiss() string {
 // in the language of msgs.
 func (msgs Messages) ArcToastDismiss() string {
 	return Catalog.Format(msgs.locale, "arcToastDismiss", nil)
-}
-
-// ArcTreeViewLabel says "File tree"
-// in the language the app shows.
-func ArcTreeViewLabel() string {
-	return Catalog.Say("arcTreeViewLabel", nil)
-}
-
-// ArcTreeViewLabel says "File tree"
-// in the language of msgs.
-func (msgs Messages) ArcTreeViewLabel() string {
-	return Catalog.Format(msgs.locale, "arcTreeViewLabel", nil)
 }
 
 // ArcUserMenuLanguage says "Language"
@@ -2276,6 +1712,42 @@ func ArcUserMenuTriggerWithStatus(name string, status string) string {
 // in the language of msgs.
 func (msgs Messages) ArcUserMenuTriggerWithStatus(name string, status string) string {
 	return Catalog.Format(msgs.locale, "arcUserMenuTriggerWithStatus", map[string]any{"name": name, "status": status})
+}
+
+// AvatarStateNeedsYou says "Needs you"
+// in the language the app shows.
+func AvatarStateNeedsYou() string {
+	return Catalog.Say("avatarStateNeedsYou", nil)
+}
+
+// AvatarStateNeedsYou says "Needs you"
+// in the language of msgs.
+func (msgs Messages) AvatarStateNeedsYou() string {
+	return Catalog.Format(msgs.locale, "avatarStateNeedsYou", nil)
+}
+
+// AvatarStateThinking says "Thinking"
+// in the language the app shows.
+func AvatarStateThinking() string {
+	return Catalog.Say("avatarStateThinking", nil)
+}
+
+// AvatarStateThinking says "Thinking"
+// in the language of msgs.
+func (msgs Messages) AvatarStateThinking() string {
+	return Catalog.Format(msgs.locale, "avatarStateThinking", nil)
+}
+
+// AvatarStateWaiting says "Waiting"
+// in the language the app shows.
+func AvatarStateWaiting() string {
+	return Catalog.Say("avatarStateWaiting", nil)
+}
+
+// AvatarStateWaiting says "Waiting"
+// in the language of msgs.
+func (msgs Messages) AvatarStateWaiting() string {
+	return Catalog.Format(msgs.locale, "avatarStateWaiting", nil)
 }
 
 // ChatAttachments says "Attachments"
@@ -9058,6 +8530,18 @@ func (msgs Messages) WelcomeSkip() string {
 	return Catalog.Format(msgs.locale, "welcomeSkip", nil)
 }
 
+// WorkerCurrentRun says "Current run"
+// in the language the app shows.
+func WorkerCurrentRun() string {
+	return Catalog.Say("workerCurrentRun", nil)
+}
+
+// WorkerCurrentRun says "Current run"
+// in the language of msgs.
+func (msgs Messages) WorkerCurrentRun() string {
+	return Catalog.Format(msgs.locale, "workerCurrentRun", nil)
+}
+
 // WorkerDetailConstraintsPanelAdd says "Add work constraints"
 // in the language the app shows.
 func WorkerDetailConstraintsPanelAdd() string {
@@ -9368,6 +8852,42 @@ func WorkerDetailSectionNav() string {
 // in the language of msgs.
 func (msgs Messages) WorkerDetailSectionNav() string {
 	return Catalog.Format(msgs.locale, "workerDetailSectionNav", nil)
+}
+
+// WorkerRoutines says "Scheduled tasks"
+// in the language the app shows.
+func WorkerRoutines() string {
+	return Catalog.Say("workerRoutines", nil)
+}
+
+// WorkerRoutines says "Scheduled tasks"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutines() string {
+	return Catalog.Format(msgs.locale, "workerRoutines", nil)
+}
+
+// WorkerRoutinesLoadError says "Couldn't load scheduled tasks"
+// in the language the app shows.
+func WorkerRoutinesLoadError() string {
+	return Catalog.Say("workerRoutinesLoadError", nil)
+}
+
+// WorkerRoutinesLoadError says "Couldn't load scheduled tasks"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutinesLoadError() string {
+	return Catalog.Format(msgs.locale, "workerRoutinesLoadError", nil)
+}
+
+// WorkerRoutinesNext says "Next {time}"
+// in the language the app shows.
+func WorkerRoutinesNext(time_ string) string {
+	return Catalog.Say("workerRoutinesNext", map[string]any{"time": time_})
+}
+
+// WorkerRoutinesNext says "Next {time}"
+// in the language of msgs.
+func (msgs Messages) WorkerRoutinesNext(time_ string) string {
+	return Catalog.Format(msgs.locale, "workerRoutinesNext", map[string]any{"time": time_})
 }
 
 // WorkersCreateWorker says "Create worker"

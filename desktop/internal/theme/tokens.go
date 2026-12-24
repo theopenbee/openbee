@@ -6,13 +6,15 @@ type Tokens struct {
 	Dark bool
 
 	Background, Surface, SurfaceRaised, SurfaceMuted s.Color
+	Sidebar, Selected                                s.Color
 	Foreground, TextSecondary, TextMuted             s.Color
 	Border, BorderSubtle, BorderStrong               s.Color
 	Accent, AccentStrong, AccentSubtle               s.Color
 	AccentForeground                                 s.Color
+	Ink, OnInk                                       s.Color
 	Success, Warning, Danger, Brand                  s.Color
 	ControlOn, ControlTrack, ControlThumb            s.Color
-	ControlTrackHover                                s.Color
+	ControlThumbOn, ControlTrackHover                s.Color
 	AvatarForeground, BeeForeground                  s.Color
 	Avatars                                          [8]s.Color
 	Series                                           [6]s.Color
@@ -36,11 +38,23 @@ func black(alpha float32) s.Color {
 	return s.Oklch(0, 0, 0).Alpha(alpha)
 }
 
+func umber(alpha float32) s.Color {
+	return s.RGB(70, 37, 0).Alpha(alpha)
+}
+
+func soot(alpha float32) s.Color {
+	return s.RGB(15, 13, 10).Alpha(alpha)
+}
+
 func scrim(alpha float32) s.Color {
 	return s.Oklch(0.10, 0, 0).Alpha(alpha)
 }
 
-var orange = s.Hex("#f48120")
+var (
+	orange    = s.Hex("#f48120")
+	linkBlue  = s.Hex("#1084fe")
+	nightBlue = s.Hex("#4b9cff")
+)
 
 var (
 	White = s.RGB(255, 255, 255)
@@ -48,31 +62,36 @@ var (
 )
 
 func Light() Tokens {
-	surfaceMuted := s.Oklch(0.978, 0, 0)
+	ink := s.Hex("#111110")
 	return Tokens{
 		Dark:              false,
-		Background:        s.Oklch(1, 0, 0),
-		Surface:           s.Oklch(1, 0, 0),
-		SurfaceRaised:     s.Oklch(1, 0, 0),
-		SurfaceMuted:      surfaceMuted,
-		Foreground:        s.Oklch(0.15, 0, 0),
-		TextSecondary:     s.Oklch(0.46, 0, 0),
-		TextMuted:         s.Oklch(0.59, 0, 0),
-		Border:            s.Oklch(0.935, 0, 0),
-		BorderSubtle:      s.Oklch(0.965, 0, 0),
-		BorderStrong:      s.Oklch(0.82, 0, 0),
-		Accent:            orange,
-		AccentStrong:      s.Hex("#aa4700"),
-		AccentSubtle:      orange.Alpha(0.13),
-		AccentForeground:  s.Hex("#17130f"),
+		Background:        s.Hex("#fcfcfb"),
+		Surface:           White,
+		SurfaceRaised:     White,
+		SurfaceMuted:      s.Hex("#f3f3f1"),
+		Sidebar:           s.Hex("#f7f6f4"),
+		Selected:          s.Hex("#ebeae7"),
+		Foreground:        s.Hex("#141413"),
+		TextSecondary:     s.Hex("#6c6964"),
+		TextMuted:         s.Hex("#9b9891"),
+		Border:            s.Hex("#e8e7e4"),
+		BorderSubtle:      s.Hex("#f0efec"),
+		BorderStrong:      s.Hex("#d3d2ce"),
+		Accent:            linkBlue,
+		AccentStrong:      s.Hex("#0469d9"),
+		AccentSubtle:      linkBlue.Alpha(0.14),
+		AccentForeground:  White,
+		Ink:               ink,
+		OnInk:             White,
 		Success:           s.Oklch(0.49, 0.19, 150),
 		Warning:           s.Oklch(0.58, 0.18, 75),
 		Danger:            s.Oklch(0.54, 0.21, 25),
 		Brand:             s.Oklch(0.70, 0.161, 49),
-		ControlOn:         s.Hex("#f07818"),
-		ControlTrack:      s.Oklch(0.895, 0, 0),
-		ControlThumb:      s.Oklch(1, 0, 0),
-		ControlTrackHover: s.Oklch(0.86, 0, 0),
+		ControlOn:         ink,
+		ControlTrack:      s.Hex("#e3e2df"),
+		ControlThumb:      White,
+		ControlThumbOn:    White,
+		ControlTrackHover: s.Hex("#d7d6d2"),
 		AvatarForeground:  s.Oklch(0.15, 0, 0),
 		BeeForeground:     s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.72),
@@ -80,15 +99,15 @@ func Light() Tokens {
 		Scrim:             scrim(0.46),
 		DrawerScrim:       scrim(0.38),
 		ShadowResting: []Shadow{
-			{0, 1, 2, 0, black(0.035)},
+			{0, 1, 2, 0, soot(0.05)},
 		},
 		ShadowRaised: []Shadow{
-			{0, 6, 18, 0, black(0.065)},
-			{0, 1, 3, 0, black(0.035)},
+			{0, 2, 6, 0, umber(0.04)},
+			{0, 8, 12, 0, umber(0.04)},
 		},
 		ShadowFloating: []Shadow{
-			{0, 20, 48, 0, black(0.105)},
-			{0, 3, 10, 0, black(0.045)},
+			{0, 12, 32, 0, umber(0.08)},
+			{0, 2, 8, 0, soot(0.06)},
 		},
 		ShadowThumb: []Shadow{
 			{0, 0, 0, 0.5, black(0.07)},
@@ -99,31 +118,36 @@ func Light() Tokens {
 }
 
 func Dark() Tokens {
-	surfaceMuted := s.Oklch(0.26, 0, 0)
+	paper := s.Hex("#f5f5f3")
 	return Tokens{
 		Dark:              true,
-		Background:        s.Oklch(0.19, 0, 0),
-		Surface:           s.Oklch(0.215, 0, 0),
-		SurfaceRaised:     s.Oklch(0.24, 0, 0),
-		SurfaceMuted:      surfaceMuted,
-		Foreground:        s.Oklch(0.96, 0, 0),
-		TextSecondary:     s.Oklch(0.77, 0, 0),
-		TextMuted:         s.Oklch(0.64, 0, 0),
-		Border:            s.Oklch(0.29, 0, 0),
-		BorderSubtle:      s.Oklch(0.25, 0, 0),
-		BorderStrong:      s.Oklch(0.40, 0, 0),
-		Accent:            s.Hex("#ffad5e"),
-		AccentStrong:      s.Hex("#ffd0a0"),
-		AccentSubtle:      orange.Alpha(0.12),
-		AccentForeground:  s.Hex("#17130f"),
+		Background:        s.Hex("#232322"),
+		Surface:           s.Hex("#2a2a28"),
+		SurfaceRaised:     s.Hex("#2f2f2d"),
+		SurfaceMuted:      s.Hex("#31312f"),
+		Sidebar:           s.Hex("#1a1a18"),
+		Selected:          s.Hex("#2e2e2c"),
+		Foreground:        paper,
+		TextSecondary:     s.Hex("#a5a39e"),
+		TextMuted:         s.Hex("#7d7b76"),
+		Border:            s.Hex("#363634"),
+		BorderSubtle:      s.Hex("#2d2d2b"),
+		BorderStrong:      s.Hex("#4a4946"),
+		Accent:            nightBlue,
+		AccentStrong:      s.Hex("#7ab5ff"),
+		AccentSubtle:      nightBlue.Alpha(0.18),
+		AccentForeground:  s.Hex("#141413"),
+		Ink:               s.Hex("#565552"),
+		OnInk:             s.Hex("#fcfcfa"),
 		Success:           s.Oklch(0.78, 0.18, 150),
 		Warning:           s.Oklch(0.83, 0.17, 80),
 		Danger:            s.Oklch(0.76, 0.2, 25),
 		Brand:             s.Oklch(0.753, 0.135, 51),
-		ControlOn:         s.Hex("#ef873a"),
-		ControlTrack:      s.Oklch(0.33, 0, 0),
-		ControlThumb:      s.Oklch(0.97, 0, 0),
-		ControlTrackHover: s.Oklch(0.37, 0, 0),
+		ControlOn:         paper,
+		ControlTrack:      s.Hex("#40403d"),
+		ControlThumb:      paper,
+		ControlThumbOn:    s.Hex("#1a1a18"),
+		ControlTrackHover: s.Hex("#4a4946"),
 		AvatarForeground:  White,
 		BeeForeground:     s.Oklch(0.15, 0, 0),
 		Avatars:           avatarPalette(0.58),
@@ -134,10 +158,12 @@ func Dark() Tokens {
 			{0, 1, 2, 0, black(0.18)},
 		},
 		ShadowRaised: []Shadow{
-			{0, 8, 22, 0, black(0.22)},
+			{0, 2, 6, 0, black(0.12)},
+			{0, 8, 12, 0, black(0.10)},
 		},
 		ShadowFloating: []Shadow{
-			{0, 22, 55, 0, black(0.34)},
+			{0, 12, 32, 0, black(0.30)},
+			{0, 2, 8, 0, black(0.20)},
 		},
 		ShadowThumb: []Shadow{
 			{0, 0, 0, 0.5, black(0.3)},

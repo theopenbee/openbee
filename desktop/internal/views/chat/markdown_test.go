@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	bodyLine     = 14 * 1.65
+	bodyLine     = 14 * 1.45
 	imageTimeout = 3 * time.Second
 	smallImages  = 70
 	cachedImages = 64

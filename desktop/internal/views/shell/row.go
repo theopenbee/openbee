@@ -17,14 +17,21 @@ import (
 
 const (
 	avatarSize    = 36
-	rowPadX       = 12
-	rowPadY       = 10
-	rowContentGap = 12
-	lineGap       = 2
+	rowPadX       = 8
+	rowPadY       = 8
+	rowContentGap = 10
+	lineGap       = 0
 	lineInnerGap  = 8
-	previewHeight = 20
+	previewHeight = 18
 	nameSize      = 14
+	previewSize   = 13
 	metaSize      = 12
+	hoverShade    = 0.6
+)
+
+const (
+	nameTracking    = -0.15
+	previewTracking = -0.08
 )
 
 var (
@@ -37,7 +44,6 @@ type entry struct {
 	isWorker bool
 	workerID string
 	name     string
-	beeBusy  bool
 	preview  model.Preview
 	hasLast  bool
 	ts       int64
@@ -49,8 +55,6 @@ func newEntry(conv api.ConversationSummary, workers map[string]api.Worker) entry
 	e := entry{id: conv.ID, preview: model.ConversationPreview(conv, workers), unread: conv.Unread}
 	if w, ok := workers[conv.WorkerID]; ok {
 		e.isWorker, e.workerID, e.name = true, w.ID, w.Name
-	} else {
-		e.beeBusy = conv.Activity.State == "running" || conv.Activity.State == "queued"
 	}
 	if last := conv.LastMessage; last != nil {
 		e.hasLast, e.ts = true, last.TS
@@ -76,9 +80,9 @@ func (sh *Shell) row(tk theme.Tokens, e entry, active *ui.Selector[string], cloc
 	name := e.label()
 	b := ui.ButtonBase().Label(name).Role(ui.RoleLink).Style(
 		style.Justify(style.Start), style.Align(style.Center), style.Gap(rowContentGap), style.Padding(rowPadY, rowPadX), style.Radius(theme.RadiusControl), style.MinWidth(0),
-		style.Background(tk.SurfaceMuted.Alpha(0)), style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)),
+		style.Background(tk.Selected.Alpha(0)), style.Hover(style.Background(tk.Selected.Alpha(hoverShade))), style.Pressed(style.Background(tk.Selected)),
 		style.When(func() bool { return active.Is(e.id) },
-			style.Background(tk.AccentSubtle), style.Hover(style.Background(tk.AccentSubtle)), style.Pressed(style.Background(tk.AccentSubtle))),
+			style.Background(tk.Selected), style.Hover(style.Background(tk.Selected)), style.Pressed(style.Background(tk.Selected))),
 		rowColors,
 	)
 	b.OnClick(func() { sh.nav.Push(route.Chat(route.Param(e.id))) })
@@ -91,16 +95,17 @@ func (sh *Shell) row(tk theme.Tokens, e entry, active *ui.Selector[string], cloc
 		if e.isWorker {
 			kit.WorkerAvatar(tk, store.Get(sh.s, func() kit.AvatarData {
 				w, _ := sh.s.Worker(e.workerID)
-				return kit.AvatarData{ID: e.workerID, Name: e.name, Status: w.Status, Image: sh.s.AvatarImage(w.Avatar)}
+				status := model.WorkerAvatarStatus(w.Status, sh.s.Activity(e.id))
+				return kit.AvatarData{ID: e.workerID, Name: e.name, Status: status, Image: sh.s.AvatarImage(w.Avatar)}
 			}), kit.AvatarMD, true)
 		} else {
-			kit.LiveBeeAvatar(tk, kit.AvatarMD, store.Get(sh.s, func() bool {
-				return e.beeBusy || sh.s.Chat(api.BeeConversation).BeeBusy
+			kit.LiveBeeAvatar(tk, kit.AvatarMD, store.Get(sh.s, func() string {
+				return model.BeeAvatarStatus(sh.s.Activity(e.id), sh.s.Chat(api.BeeConversation).BeeBusy)
 			}))
 		}
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(lineGap)).Children(func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(lineInnerGap)).Children(func() {
-				ui.Text(name).Style(style.FontSize(nameSize), style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground), style.SingleLine(true), style.MinWidth(0))
+				ui.Text(name).Style(style.FontSize(nameSize), style.FontWeight(style.Weight(mediumWeight)), style.LetterSpacing(nameTracking), style.TextColor(tk.Foreground), style.SingleLine(true), style.MinWidth(0))
 				if e.hasLast {
 					ui.Text(func() string { return listTime(e.ts, clock.Get(), i18n.Locale()) }).
 						Style(style.FontSize(metaSize), style.TextColor(tk.TextMuted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true), style.MarginStart(style.AutoMargin))
@@ -111,9 +116,9 @@ func (sh *Shell) row(tk theme.Tokens, e entry, active *ui.Selector[string], cloc
 				if !e.hasLast {
 					color = tk.TextMuted
 				}
-				ui.Text(func() string { return previewText(e.preview) }).Style(style.FontSize(metaSize), style.TextColor(color), style.SingleLine(true), style.MinWidth(0))
+				ui.Text(func() string { return previewText(e.preview) }).Style(style.FontSize(previewSize), style.LetterSpacing(previewTracking), style.TextColor(color), style.SingleLine(true), style.MinWidth(0))
 				if e.unread > 0 {
-					kit.SmallBadge(tk, model.BadgeText(e.unread), kit.ToneInfo).Style(style.MarginStart(style.AutoMargin))
+					kit.CountBadge(tk, model.BadgeText(e.unread)).Style(style.MarginStart(style.AutoMargin))
 				}
 			})
 		})

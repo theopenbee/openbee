@@ -17,7 +17,7 @@ const (
 func OperationProgress(tk theme.Tokens, label string, started time.Time) ui.Element {
 	now := Clock(func(now time.Time) time.Duration { return untilNextSecond(started, now) })
 	return ui.Row().Style(s.MinHeight(theme.ControlSM), s.Align(s.Center), s.Gap(progressGap)).Role(ui.RoleStatus).Children(func() {
-		Spinner(tk, progressGlyph).Style(s.TextColor(tk.Accent))
+		Spinner(tk, progressGlyph).Style(s.TextColor(tk.TextSecondary))
 		Shimmer(label)
 		ui.Text(func() string { return model.Elapsed(started, now.Get()) }).Style(s.FontSize(bodyFontSize), s.FontFeatures("tnum"), s.TextColor(tk.TextSecondary), s.SingleLine(true))
 	})

@@ -11,7 +11,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import { ensureFreshToken, tokenParam } from "@/lib/auth"
 import {
+  CONVERSATIONS_KEY,
   ingestChatEvent,
+  isPhaseOnly,
   notifyHandlers,
   reconnectDelay,
   resyncCaches,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/chat-events"
 import { BEE_CONVERSATION } from "@/lib/conversations"
 import { config } from "@/lib/config"
-import type { ConversationId } from "@/lib/types"
+import type { ConversationId, ConversationSummary } from "@/lib/types"
 
 interface ActiveConversation {
   beeBusy: boolean
@@ -99,6 +101,8 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
     }
 
     const handle = (event: ChatEvent) => {
+      const phaseOnly =
+        event.type === "task" && isPhaseOnly(queryClient.getQueryData<ConversationSummary[]>(CONVERSATIONS_KEY), event)
       lastSeq = ingestChatEvent(
         queryClient,
         event,
@@ -107,6 +111,7 @@ export function ChatEventsProvider({ children }: { children: ReactNode }) {
         resync,
       )
       const reply = event.type === "message" && event.message.sender.type !== "user" && event.message.kind !== "reset"
+      if (phaseOnly) return
       if ((event.type === "task" || reply) && event.conversation_id === BEE_CONVERSATION) setBeeBusy(false)
       notifyHandlers(handlersRef.current, event)
     }

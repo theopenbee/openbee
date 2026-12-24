@@ -22,7 +22,7 @@ type activityState struct {
 }
 
 func isBusy(kind model.StatusKind) bool {
-	return kind == model.StatusRunning || kind == model.StatusQueued
+	return kind == model.StatusRunning || kind == model.StatusThinking || kind == model.StatusQueued
 }
 
 func (v *View) activityBar(tk theme.Tokens, p pane) {

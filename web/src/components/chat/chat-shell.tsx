@@ -63,7 +63,7 @@ export function ChatShell() {
     <div className="flex h-dvh bg-background">
       <ConversationList
         active={conversation}
-        className={cn("w-full shrink-0 md:flex md:w-76 md:border-r md:border-border", listRoute ? "flex" : "hidden")}
+        className={cn("w-full shrink-0 md:flex md:w-70 md:border-r md:border-border", listRoute ? "flex" : "hidden")}
       />
       <main className={cn("min-h-0 min-w-0 flex-1 flex-col", listRoute ? "hidden md:flex" : "flex")}>
         <Suspense fallback={null}>

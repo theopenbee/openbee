@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/theopenbee/openbee/internal/apperr"
@@ -16,6 +17,26 @@ type ExecutionHandler struct {
 
 func NewExecutionHandler(service *execution.Service) *ExecutionHandler {
 	return &ExecutionHandler{service: service}
+}
+
+func (h *ExecutionHandler) WorkerTasks(c *gin.Context) {
+	limit := execution.DefaultTaskLimit
+	if raw := c.Query("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 || n > execution.MaxTaskLimit {
+			respondError(c, http.StatusBadRequest, apperr.New("invalid_limit", "limit must be between 1 and "+strconv.Itoa(execution.MaxTaskLimit)))
+			return
+		}
+		limit = n
+	}
+	tasks, err := h.service.WorkerTasks(c.Request.Context(), auth.UserID(c), execution.TaskQuery{
+		WorkerID: c.Param("id"), Types: c.Query("type"), Statuses: c.Query("status"), Limit: limit,
+	})
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": tasks})
 }
 
 func (h *ExecutionHandler) Get(c *gin.Context) {

@@ -47,9 +47,17 @@ func (f *fixture) lastPost() map[string]any {
 }
 
 func (f *fixture) deletes(path string) []fakeapi.Call {
+	return f.exactCalls(http.MethodDelete, path)
+}
+
+func (f *fixture) gets(path string) []fakeapi.Call {
+	return f.exactCalls(http.MethodGet, path)
+}
+
+func (f *fixture) exactCalls(method, path string) []fakeapi.Call {
 	f.t.Helper()
 	var out []fakeapi.Call
-	for _, call := range f.Fake.Calls(http.MethodDelete, path) {
+	for _, call := range f.Fake.Calls(method, path) {
 		if call.Path == path {
 			out = append(out, call)
 		}
@@ -507,7 +515,7 @@ func TestDeleteNavigatesToBee(t *testing.T) {
 	if n := len(f.Fake.Calls(http.MethodGet, "/api/local/conversations")); n <= conversationCalls {
 		t.Fatalf("conversation list calls = %d, want a refetch after deleting", n)
 	}
-	if n := len(f.Fake.Calls(http.MethodGet, alicePath)); n != 1 {
+	if n := len(f.gets(alicePath)); n != 1 {
 		t.Fatalf("deleted worker detail calls = %d, want only the first load", n)
 	}
 	f.wantTracked()

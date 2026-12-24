@@ -103,6 +103,7 @@ func copyText(m model.Message, parts []bodyPart) string {
 }
 
 func (v *View) renderParts(rc rowContext, m model.Message, parts []bodyPart, collapsed bool) {
+	ink := m.Sender.Type == senderUser
 	ui.Column().Style(s.MinWidth(0), s.Gap(blockGap)).Children(func() {
 		for _, p := range parts {
 			if p.block != nil {
@@ -112,11 +113,7 @@ func (v *View) renderParts(rc rowContext, m model.Message, parts []bodyPart, col
 			text := p.text
 			ui.Column().Style(s.MinWidth(0)).Children(func() {
 				ui.DynamicOn(v.md.Get, func(set *markdownSet) {
-					o := set.full
-					if collapsed {
-						o = set.collapsed
-					}
-					markdown.View(text, o)
+					markdown.View(text, set.pick(ink, collapsed))
 				})
 			})
 		}

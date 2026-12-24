@@ -43,7 +43,7 @@ func navLook(tk theme.Tokens) s.Attr {
 }
 
 func navActive(tk theme.Tokens) s.Attr {
-	on := s.Of(s.Background(tk.AccentSubtle), s.TextColor(tk.Foreground))
+	on := s.Of(s.Background(tk.Selected), s.TextColor(tk.Foreground))
 	return s.Of(on, s.Hover(on), s.Pressed(on))
 }
 
@@ -103,7 +103,7 @@ func (d *Page) sidebarItem(tk theme.Tokens, icon string, label func() string, ac
 	return b.Children(func() {
 		glyph := ui.Icon(icons.Get(icon)).Style(s.Width(navIconSize), s.Height(navIconSize), s.NoShrink(true))
 		if active != nil {
-			glyph.Style(s.When(active, s.TextColor(tk.AccentStrong)))
+			glyph.Style(s.When(active, s.TextColor(tk.Foreground)))
 		}
 		ui.Text(label).Style(s.SingleLine(true), s.MinWidth(0))
 	})

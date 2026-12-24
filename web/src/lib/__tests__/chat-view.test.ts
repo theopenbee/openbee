@@ -13,6 +13,8 @@ import {
   senderDisplay,
   showsHandoffTask,
   statusText,
+  workerAvatarStatus,
+  beeAvatarStatus,
   taskTypeLabelKey,
 } from "../chat-view"
 
@@ -154,6 +156,35 @@ describe("statusText", () => {
     expect(statusText({ state: "idle" }, worker("w1", "Lin", "error"), t)).toBe("statuses.error")
     expect(statusText({ state: "idle" }, worker("w1", "Lin", "working"), t)).toBe("statuses.idle")
     expect(statusText({ state: "idle" }, undefined, t)).toBe("statuses.idle")
+  })
+
+  it("says thinking while the run is in its thinking phase", () => {
+    expect(statusText({ state: "running", phase: "thinking" }, undefined, t)).toBe("avatarState.thinking")
+    expect(statusText({ state: "running", phase: "working" }, undefined, t)).toBe("chat.status.running")
+  })
+})
+
+describe("workerAvatarStatus", () => {
+  it("follows the run phase while a task runs", () => {
+    expect(workerAvatarStatus("idle", { state: "running", phase: "thinking" })).toBe("thinking")
+    expect(workerAvatarStatus("idle", { state: "running", phase: "working" })).toBe("working")
+    expect(workerAvatarStatus("idle", { state: "running" })).toBe("working")
+  })
+
+  it("waits while queued and falls back to the worker status", () => {
+    expect(workerAvatarStatus("working", { state: "queued", queued_ahead: 1 })).toBe("queued")
+    expect(workerAvatarStatus("error", { state: "idle" })).toBe("error")
+    expect(workerAvatarStatus(undefined, undefined)).toBeUndefined()
+  })
+})
+
+describe("beeAvatarStatus", () => {
+  it("thinks whenever the Bee is busy unless it reports work", () => {
+    expect(beeAvatarStatus({ state: "running", phase: "working" }, false)).toBe("working")
+    expect(beeAvatarStatus({ state: "running" }, false)).toBe("thinking")
+    expect(beeAvatarStatus({ state: "queued" }, false)).toBe("thinking")
+    expect(beeAvatarStatus({ state: "idle" }, true)).toBe("thinking")
+    expect(beeAvatarStatus({ state: "idle" }, false)).toBe("idle")
   })
 })
 

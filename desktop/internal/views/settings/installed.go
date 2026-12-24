@@ -190,7 +190,7 @@ func (d *Page) pluginLink(tk theme.Tokens, plugin api.PluginStatus, name string)
 		ui.Column().Style(s.MinWidth(0), s.Shrink(1)).Children(func() {
 			ui.Text(name).Style(
 				s.FontSize(textSize), s.FontWeight(s.Weight(mediumWeight)), s.TextColor(tk.Foreground),
-				s.GroupHover(s.TextColor(tk.AccentStrong)), s.GroupPressed(s.TextColor(tk.AccentStrong)), navColors,
+				s.GroupHover(s.TextColor(tk.TextSecondary)), s.GroupPressed(s.TextColor(tk.TextSecondary)), navColors,
 				s.SingleLine(true), s.MinWidth(0),
 			)
 			ui.Text(plugin.ID).Style(s.Font(theme.FontMono), s.FontSize(metaSize), s.TextColor(tk.TextSecondary), s.SingleLine(true), s.MinWidth(0))

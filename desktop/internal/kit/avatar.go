@@ -18,6 +18,7 @@ const (
 	AvatarMD
 	AvatarLG
 	AvatarXL
+	AvatarXS
 )
 
 const unknownInitials = "?"
@@ -30,6 +31,8 @@ func (s AvatarSize) diameter() float32 {
 		return 48
 	case AvatarXL:
 		return 88
+	case AvatarXS:
+		return 20
 	}
 	return 36
 }
@@ -42,6 +45,8 @@ func (s AvatarSize) fontSize() float32 {
 		return 14
 	case AvatarXL:
 		return 22
+	case AvatarXS:
+		return 8
 	}
 	return 12
 }
@@ -54,6 +59,8 @@ func (s AvatarSize) logo() float32 {
 		return 28
 	case AvatarXL:
 		return 50
+	case AvatarXS:
+		return 12
 	}
 	return 20
 }
@@ -113,18 +120,15 @@ func BeeAvatar(tk theme.Tokens, size AvatarSize) ui.Element {
 	return beeFace(tk, size.diameter(), nil)
 }
 
-func LiveBeeAvatar(tk theme.Tokens, size AvatarSize, busy func() bool) ui.Element {
-	return beeFace(tk, size.diameter(), busy)
+func LiveBeeAvatar(tk theme.Tokens, size AvatarSize, status func() string) ui.Element {
+	return beeFace(tk, size.diameter(), status)
 }
 
-func beeFace(tk theme.Tokens, diameter float32, busy func() bool) ui.Element {
+func beeFace(tk theme.Tokens, diameter float32, status func() string) ui.Element {
 	return drawFace(tk, faceBox(diameter), func() AvatarData {
 		data := AvatarData{ID: "bee"}
-		if busy != nil {
-			data.Status = "idle"
-			if busy() {
-				data.Status = "working"
-			}
+		if status != nil {
+			data.Status = status()
 		}
 		return data
 	}, true)

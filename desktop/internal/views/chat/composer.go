@@ -23,23 +23,25 @@ import (
 const (
 	composerBottom     = 12
 	composerBottomWide = 24
-	composerBoxPad     = 8
+	composerBoxPad     = 6
 	composerGap        = 4
-	composerGapWide    = 8
+	composerGapWide    = 4
 	composerAlertGap   = 12
 	composerLine       = 24
+	composerLineWide   = 20
 	composerFont       = 16
 	composerFontWide   = 14
-	composerPadY       = 10
-	composerPadYWide   = 12
-	composerPadX       = 8
-	composerPadXWide   = 12
-	composerMin        = 44
-	composerButtonLift = (composerMin - theme.ControlSM) / 2
-	composerMinWide    = 48
+	composerPadY       = 8
+	composerPadYWide   = 6
+	composerPadX       = 6
+	composerPadXWide   = 6
+	composerMin        = theme.ControlMD
+	composerMinWide    = theme.ControlSM
+	composerPillMax    = composerMin + 2*composerBoxPad + 2
 	composerMax        = 160
 	composerMaxLines   = 6
 	hintSize           = 12
+	hintAbove          = 8
 	pastedName         = "pasted-%d.png"
 )
 
@@ -151,7 +153,6 @@ func (v *View) composer(tk theme.Tokens, p pane) {
 
 func (v *View) composerBox(tk theme.Tokens, p pane, wide func() bool) {
 	cm := p.cs.composer
-	narrow := kit.Not(wide)
 	over := ui.NewSignal(false)
 	gap := func() float32 {
 		if wide() {
@@ -159,8 +160,16 @@ func (v *View) composerBox(tk theme.Tokens, p pane, wide func() bool) {
 		}
 		return composerGap
 	}
+	lift := func() float32 {
+		if wide() {
+			return (composerMinWide - theme.ControlSM) / 2
+		}
+		return (composerMin - theme.ControlSM) / 2
+	}
 	box := ui.Column()
-	box.Style(s.Radius(theme.RadiusSurface), s.Background(tk.Surface), s.Padding(composerBoxPad), s.BorderWidth(1), s.BorderColor(func() s.Color {
+	size := box.Size()
+	tall := ui.NewMemo(func() bool { return len(cm.files.Get()) > 0 || size.Get().Height > composerPillMax })
+	box.Style(s.Radius(theme.RadiusPill), s.When(tall.Get, s.Radius(theme.RadiusSurface)), s.Background(tk.Surface), s.Padding(composerBoxPad), s.BorderWidth(1), s.BorderColor(func() s.Color {
 		switch {
 		case over.Get():
 			return tk.Accent
@@ -175,21 +184,13 @@ func (v *View) composerBox(tk theme.Tokens, p pane, wide func() bool) {
 			chips(tk, cm, wide)
 		})
 		ui.Row().Style(s.Align(s.End), s.Gap(gap)).Children(func() {
-			ui.Show(narrow, func() {
-				v.attachButton(tk, p).Style(s.Margin(0, 0, composerButtonLift, 0))
-			})
+			v.attachButton(tk, p).Style(s.MarginBottom(lift))
 			v.input(tk, p, wide)
-			ui.Show(narrow, func() {
-				v.sendButton(tk, p).Style(s.Margin(0, 0, composerButtonLift, 0))
-			})
+			v.sendButton(tk, p).Style(s.MarginBottom(lift))
 		})
-		ui.Show(wide, func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(gap)).Children(func() {
-				v.attachButton(tk, p)
-				ui.Text(composerHint(p.cid)).Style(s.FontSize(hintSize), s.TextColor(tk.TextMuted), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				v.sendButton(tk, p)
-			})
-		})
+	})
+	ui.Show(wide, func() {
+		ui.Text(composerHint(p.cid)).Style(s.FontSize(hintSize), s.TextColor(tk.TextMuted), s.SingleLine(true), s.AlignSelf(s.Center), s.MinWidth(0), s.Margin(hintAbove, 0, 0, 0))
 	})
 }
 
@@ -219,7 +220,7 @@ func (v *View) input(tk theme.Tokens, p pane, wide func() bool) {
 		}).
 		OnPaste(func(text string) bool { return v.paste(c, cs, text) })
 	ta.Label(locales.ChatMessageLabel()).FocusRing(false).Style(
-		s.FontSize(font), s.LineHeight(func() float32 { return composerLine / font() }), s.TextColor(tk.Foreground),
+		s.FontSize(font), s.LineHeight(func() float32 { return pick(composerLine, composerLineWide)() / font() }), s.TextColor(tk.Foreground),
 		s.PaddingY(pick(composerPadY, composerPadYWide)), s.PaddingX(pick(composerPadX, composerPadXWide)),
 		s.MinHeight(pick(composerMin, composerMinWide)), s.MaxHeight(composerMax), s.Grow(1), s.MinWidth(0),
 	).OnFocus(func(on bool) {

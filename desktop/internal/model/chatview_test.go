@@ -108,6 +108,8 @@ func TestChatStatus(t *testing.T) {
 	}{
 		{"queued beats worker error", api.ConversationActivity{State: "queued", QueuedAhead: 2}, w("error"), StatusQueued, 2},
 		{"running beats worker error", api.ConversationActivity{State: "running"}, w("error"), StatusRunning, 0},
+		{"thinking run", api.ConversationActivity{State: "running", Phase: "thinking"}, w("working"), StatusThinking, 0},
+		{"working run", api.ConversationActivity{State: "running", Phase: "working"}, w("working"), StatusRunning, 0},
 		{"counts zero ahead when the position is unknown", api.ConversationActivity{State: "queued"}, nil, StatusQueued, 0},
 		{"idle with a worker in error", api.ConversationActivity{State: "idle"}, w("error"), StatusError, 0},
 		{"idle with a working worker", api.ConversationActivity{State: "idle"}, w("working"), StatusIdle, 0},

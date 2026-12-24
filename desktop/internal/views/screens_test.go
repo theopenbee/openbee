@@ -532,6 +532,44 @@ func panelCrew(st *fakeapi.State) {
 	}
 }
 
+func panelRun(st *fakeapi.State) {
+	panelCrew(st)
+	for i := range st.Conversations {
+		if st.Conversations[i].WorkerID == "ada" {
+			st.Conversations[i].Activity = api.ConversationActivity{State: "running", ExecutionID: "run-ada"}
+		}
+	}
+	st.Executions = map[string]api.ExecutionDetail{"run-ada": {
+		ExecutionSummary: api.ExecutionSummary{ID: "run-ada", Status: "running", StartedAt: time.Now().Add(-3*time.Minute - 12*time.Second).UnixMilli()},
+		WorkerID:         "ada", Instruction: "Rerun the March report with trial accounts excluded, then update the churn table.",
+	}}
+}
+
+func panelRoutines(st *fakeapi.State) {
+	panelRun(st)
+	for i := range st.Conversations {
+		if st.Conversations[i].WorkerID == "ada" {
+			st.Conversations[i].Activity.Phase = "thinking"
+		}
+	}
+	now := time.Now()
+	ms := func(t time.Time) *int64 {
+		v := t.UnixMilli()
+		return &v
+	}
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 9, 0, 0, 0, now.Location())
+	friday := time.Date(now.Year(), now.Month(), now.Day()+3, 16, 30, 0, 0, now.Location())
+	finished := now.Add(-15 * time.Hour)
+	failed := now.Add(-39 * time.Hour)
+	st.WorkerTasks = map[string][]api.WorkerTask{"ada": {
+		{ID: "weekly", Instruction: "Send the weekly revenue digest to the finance channel", Type: "scheduled", Status: "pending", CronExpr: "0 9 * * 1",
+			NextRunAt: ms(tomorrow.AddDate(0, 0, 4)), LastRun: &api.ExecutionSummary{ID: "run-weekly", Status: "failed", StartedAt: failed.Add(-48 * time.Second).UnixMilli(), CompletedAt: ms(failed)}},
+		{ID: "daily", Instruction: "Refresh the churn dashboard and flag accounts over 10% drop", Type: "scheduled", Status: "pending", CronExpr: "0 9 * * *",
+			NextRunAt: ms(tomorrow), LastRun: &api.ExecutionSummary{ID: "run-daily", Status: "completed", StartedAt: finished.Add(-2*time.Minute - 4*time.Second).UnixMilli(), CompletedAt: ms(finished)}},
+		{ID: "once", Instruction: "Remind me to review the Q1 board deck", Type: "countdown", Status: "pending", ScheduledAt: ms(friday)},
+	}}
+}
+
 func openPanel(param, tab string) func(t *testing.T, h *testkit.Harness) {
 	return func(_ *testing.T, h *testkit.Harness) {
 		h.Root.Nav().Push(route.ChatPanel(param, tab))
@@ -555,6 +593,8 @@ func drawerPanel(t *testing.T, h *testkit.Harness) {
 var panelScreens = []screen{
 	{name: "panel-profile", seed: panelCrew, signedIn: true, prepare: openPanel("ada", route.PanelConstraints), shots: wideOnly,
 		want: func() string { return locales.WorkerDetailConstraintsPanelCharCount(len(adaRules)) }},
+	{name: "panel-run", seed: panelRun, signedIn: true, prepare: openPanel("ada", route.PanelConstraints), shots: wideOnly, want: locales.WorkerCurrentRun},
+	{name: "panel-routines", seed: panelRoutines, signedIn: true, prepare: openPanel("ada", route.PanelConstraints), shots: wideOnly, want: locales.WorkerRoutines},
 	{name: "panel-edit", seed: panelCrew, signedIn: true, prepare: editPanel, shots: wideOnly, want: locales.WorkerDetailEditInfoTitle},
 	{name: "panel-constraints-empty", seed: panelCrew, signedIn: true, prepare: openPanel("grace", route.PanelConstraints), shots: wideOnly,
 		want: locales.WorkerDetailConstraintsPanelTemplatesLabel},

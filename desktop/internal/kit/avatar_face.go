@@ -45,7 +45,7 @@ func loadFaceParts() faceParts {
 	}
 	for state, d := range paths.Eyes {
 		width := 8
-		if state == "idle" {
+		if state == StatusIdle || state == StatusQueued {
 			width = 10
 		}
 		parts.eyes[state] = stroke(d, width)
@@ -72,7 +72,16 @@ const (
 	blinkPeriod = 5400 * time.Millisecond
 	blinkSpan   = 200 * time.Millisecond
 	leanPeriod  = 1280 * time.Millisecond
+	thinkPeriod = 2400 * time.Millisecond
+	waitPeriod  = 2800 * time.Millisecond
+	nudgePeriod = 4 * time.Second
+	nudgeSpan   = 380 * time.Millisecond
+	glance      = 5
 )
+
+func busyStatus(status string) bool {
+	return status == StatusWorking || status == StatusThinking
+}
 
 type faceMotion struct {
 	id         string
@@ -86,7 +95,7 @@ type faceMotion struct {
 func (m *faceMotion) paint(p *ui.Painter, r ui.Rect, data AvatarData, tk theme.Tokens, bee bool) {
 	now := p.Now()
 	if data.ID != m.id || data.Status != m.status {
-		m.returning = data.ID == m.id && m.status == "working" && data.Status == "idle"
+		m.returning = data.ID == m.id && busyStatus(m.status) && data.Status == StatusIdle
 		m.id, m.status, m.start = data.ID, data.Status, now
 	}
 	hash := model.AvatarHash(data.ID)
@@ -95,25 +104,42 @@ func (m *faceMotion) paint(p *ui.Painter, r ui.Rect, data AvatarData, tk theme.T
 	expression := m.status
 	body, eyes := ui.Identity, ui.Identity
 	var flick float32
+	if m.status == StatusThinking {
+		eyes = avatarPose(r, 0, -glance, 0, 1, 1)
+	}
 	if !p.ReduceMotion() {
 		if p.Hovered() != m.hovered {
 			m.hovered, m.hoverStart = p.Hovered(), now
 		}
 		switch m.status {
-		case "working":
+		case StatusWorking:
 			t := 2 * math.Pi * float64(phase%leanPeriod) / float64(leanPeriod)
 			lean := float32(-math.Cos(t))
 			body = avatarPose(r, 2*lean, -1-2*lean, 1.5+3.5*lean, 1, 1)
 			eyes = avatarPose(r, 1.5+5.5*lean, 0, 0, 1, 1)
 			flick = float32(.5 - .5*math.Cos(2*t))
 			p.AnimationFrameRate(30)
-		case "error":
-			if elapsed < 380*time.Millisecond {
-				t := float64(elapsed) / float64(380*time.Millisecond)
+		case StatusThinking:
+			sin, cos := math.Sincos(2 * math.Pi * float64(phase%thinkPeriod) / float64(thinkPeriod))
+			eyes = avatarPose(r, 2*float32(cos), -glance+2*float32(sin), 0, 1, 1)
+			body = avatarPose(r, 0, 0, -2+2*float32(sin), 1, 1)
+			flick = .25 + .25*float32(sin)
+			p.AnimationFrameRate(30)
+		case StatusQueued:
+			cos := math.Cos(2 * math.Pi * float64(phase%waitPeriod) / float64(waitPeriod))
+			breath := float32(.5 - .5*cos)
+			body = avatarPose(r, 0, -2*breath, 0, 1+.02*breath, 1+.03*breath)
+			eyes = avatarPose(r, -glance*float32(cos), 0, 0, 1, 1)
+			p.AnimationFrameRate(30)
+		case StatusError:
+			if e := elapsed % nudgePeriod; e < nudgeSpan {
+				t := float64(e) / float64(nudgeSpan)
 				body = avatarPose(r, float32(-5*math.Sin(4*math.Pi*t)*(1-t)), 0, 0, 1, 1)
 				p.AnimationFrameRate(30)
+			} else {
+				p.RepaintAfter(nudgePeriod - e)
 			}
-		case "idle":
+		case StatusIdle:
 			switch {
 			case m.returning && elapsed < 900*time.Millisecond:
 				expression = "smile"

@@ -48,7 +48,7 @@ const (
 	buttonGap        = 8
 	buttonBorder     = 1
 	buttonIconSize   = 16
-	iconButtonGlyph  = 18
+	iconButtonGlyph  = 16
 	buttonSpinPeriod = 700 * time.Millisecond
 	primaryHover     = 0.91
 	primaryPress     = 0.84
@@ -168,7 +168,7 @@ func IconButton(tk theme.Tokens, icon, label string, o ButtonOpts) ui.Element {
 
 func button[L ui.StringValue](tk theme.Tokens, o ButtonOpts, label L, squeeze float32, content func()) ui.Element {
 	b := ui.ButtonBase().Label(label).Style(
-		s.MinHeight(o.Size.height()), s.Gap(buttonGap), s.Radius(theme.RadiusControl), s.FontSize(bodyFontSize),
+		s.MinHeight(o.Size.height()), s.Gap(buttonGap), s.Radius(theme.RadiusPill), s.FontSize(bodyFontSize),
 		s.FontWeight(s.Weight(mediumWeight)), s.BorderWidth(buttonBorder),
 		variantStyle(tk, o.Variant, squeeze), fastControl,
 	)

@@ -8,6 +8,7 @@ import type {
   ConversationId,
   ConversationMessagesResponse,
   ConversationSummary,
+  RunPhase,
   Worker,
   WorkerStatus,
 } from "@/lib/types"
@@ -45,6 +46,7 @@ export interface TaskEvent {
   state: TaskState
   queued_ahead?: number
   execution_id?: string
+  phase?: RunPhase
 }
 
 export type ChatEvent = ChatMessageEvent | MessageUpdateEvent | WorkerStatusEvent | TaskEvent
@@ -66,6 +68,8 @@ export const CONVERSATIONS_KEY = ["conversations"] as const
 export const conversationMessagesKey = (id: ConversationId) => ["conversation-messages", id] as const
 
 const WORKERS_KEY = ["workers"] as const
+
+export const workerTasksKey = (workerId: string) => ["worker-tasks", workerId] as const
 
 const RECONNECT_BASE_DELAY_MS = 2000
 const RECONNECT_MAX_DELAY_MS = 30_000
@@ -163,7 +167,18 @@ function activityOf(event: TaskEvent): ConversationActivity {
     state: event.state,
     ...(event.queued_ahead === undefined ? {} : { queued_ahead: event.queued_ahead }),
     ...(event.execution_id ? { execution_id: event.execution_id } : {}),
+    ...(event.state === "running" && event.phase ? { phase: event.phase } : {}),
   }
+}
+
+export function isPhaseOnly(list: ConversationSummary[] | undefined, event: TaskEvent): boolean {
+  if (event.state !== "running" || !event.execution_id) return false
+  const activity = list?.find((item) => item.id === event.conversation_id)?.activity
+  return activity?.state === "running" && activity.execution_id === event.execution_id
+}
+
+function refreshWorkerTasks(queryClient: QueryClient, workerId: string | undefined) {
+  if (workerId) queryClient.invalidateQueries({ queryKey: workerTasksKey(workerId) })
 }
 
 export function applyEventToConversations(
@@ -274,9 +289,15 @@ export function applyEventToCaches(queryClient: QueryClient, event: ChatEvent, v
   refreshUnknownWorkers(queryClient, event)
   switch (event.type) {
     case "message":
-    case "task":
       updateConversationCache(queryClient, event, view)
+      refreshWorkerTasks(queryClient, event.message.handoff?.worker_id)
       return
+    case "task": {
+      const phaseOnly = isPhaseOnly(queryClient.getQueryData<ConversationSummary[]>(CONVERSATIONS_KEY), event)
+      updateConversationCache(queryClient, event, view)
+      if (!phaseOnly) refreshWorkerTasks(queryClient, event.worker_id)
+      return
+    }
     case "message_update":
       updateCachedMessage(queryClient, event.conversation_id, event.message)
       return

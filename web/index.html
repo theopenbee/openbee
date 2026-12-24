@@ -11,7 +11,6 @@
         var stored = localStorage.getItem('theme');
         var dark = stored === 'light' ? false : stored === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        document.documentElement.dataset.accent = 'orange';
       })();
     </script>
   </head>

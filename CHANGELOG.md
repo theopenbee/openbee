@@ -4,6 +4,12 @@
 
 ### Added
 - Animated avatars show Bee and worker activity.
+- Worker panel lists scheduled tasks with next and last runs.
+- Worker avatars show whether they are thinking or working.
+
+### Changed
+- Desktop redesigned with compact corners and calmer colors.
+- Web app restyled to match the desktop.
 
 ### Fixed
 - Desktop chart axis labels wrap instead of overlapping.

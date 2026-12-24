@@ -83,7 +83,7 @@ func switchTrack(tk theme.Tokens, on *ui.Signal[bool]) {
 		ui.Box().Style(
 			style.Width(switchThumb), style.Height(switchThumb), style.Radius(theme.RadiusPill), style.Background(tk.ControlThumb),
 			theme.Thumb.Constant(), style.GroupPressed(stretched),
-			style.When(on, style.X(switchTravel), style.GroupPressed(stretched, style.X(switchTravel-switchStretch))),
+			style.When(on, style.Background(tk.ControlThumbOn), style.X(switchTravel), style.GroupPressed(stretched, style.X(switchTravel-switchStretch))),
 			switchThumbMotion,
 		)
 	})
@@ -112,7 +112,7 @@ func CheckboxRow(tk theme.Tokens, on *ui.Signal[bool], title, description string
 				style.When(on, style.BorderColor(tk.ControlOn), style.GroupHover(style.BorderColor(tk.ControlOn))),
 				style.GroupPressed(style.Scale(checkPressScale)), checkPress,
 			)
-			glyph := tk.ControlThumb
+			glyph := tk.ControlThumbOn
 			box.Children(func() {
 				shown := style.Of(style.Opacity(1), style.Scale(1))
 				ui.Box().Style(fillParent, style.Radius(radius), style.Background(tk.ControlOn), style.Opacity(0), style.Scale(checkFillFrom), style.When(on, shown), checkShow)

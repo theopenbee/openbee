@@ -14,13 +14,13 @@ func TestLightTokens(t *testing.T) {
 	if l.Dark {
 		t.Error("Light().Dark = true")
 	}
-	if l.Foreground != s.Oklch(0.15, 0, 0) {
+	if l.Foreground != s.Hex("#141413") {
 		t.Errorf("Light().Foreground = %+v", l.Foreground)
 	}
-	if l.Background != s.Oklch(1, 0, 0) {
+	if l.Background != s.Hex("#fcfcfb") {
 		t.Errorf("Light().Background = %+v", l.Background)
 	}
-	if l.TextSecondary != s.Oklch(0.46, 0, 0) {
+	if l.TextSecondary != s.Hex("#6c6964") {
 		t.Errorf("Light().TextSecondary = %+v", l.TextSecondary)
 	}
 	if l.Danger != s.Oklch(0.54, 0.21, 25) {
@@ -33,10 +33,10 @@ func TestDarkTokens(t *testing.T) {
 	if !d.Dark {
 		t.Error("Dark().Dark = false")
 	}
-	if d.Background != s.Oklch(0.19, 0, 0) {
+	if d.Background != s.Hex("#232322") {
 		t.Errorf("Dark().Background = %+v", d.Background)
 	}
-	if d.Foreground != s.Oklch(0.96, 0, 0) {
+	if d.Foreground != s.Hex("#f5f5f3") {
 		t.Errorf("Dark().Foreground = %+v", d.Foreground)
 	}
 	if d.Success != s.Oklch(0.78, 0.18, 150) {

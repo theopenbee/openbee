@@ -1,6 +1,8 @@
 package theme
 
-const RadiusControl, RadiusPanel, RadiusSurface, RadiusInset, RadiusPill float32 = 18, 26, 34, 10, 9999
+const RadiusControl, RadiusPanel, RadiusSurface, RadiusInset, RadiusPill float32 = 10, 14, 20, 8, 9999
+
+const RadiusBubble, RadiusBubbleJoin, RadiusTile float32 = 16, 6, 12
 
 const minConcentricRadius float32 = 6
 
@@ -9,13 +11,13 @@ func Concentric(outer, padding float32) float32 {
 }
 
 const (
-	ControlSM, ControlMD, ControlLG = 36, 44, 50
+	ControlSM, ControlMD, ControlLG = 32, 40, 44
 
-	HeaderHeight   = 64
-	SidebarWidth   = 304
+	HeaderHeight   = 48
+	SidebarWidth   = 280
 	SidebarBorder  = 1
 	SidebarPad     = 12
-	PanelWidth     = 400
+	PanelWidth     = 360
 	DrawerMaxWidth = 448
 	ChatColumnMax  = 768
 	DialogWidth    = 440

@@ -14,6 +14,8 @@ type taskActivity struct {
 	state       string
 	queuedAhead int
 	executionID string
+	workerID    string
+	phase       string
 }
 
 type EventPublisher struct {
@@ -49,7 +51,7 @@ func (p *EventPublisher) TaskState(sessionKey, taskID, workerID, state string, q
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	executionID = p.record(sessionKey, taskID, state, queuedAhead, executionID)
+	t := p.record(sessionKey, taskID, workerID, state, queuedAhead, executionID)
 	p.hub.Publish(userID, Event{
 		Type:           EventTask,
 		ConversationID: conversationID,
@@ -57,7 +59,32 @@ func (p *EventPublisher) TaskState(sessionKey, taskID, workerID, state string, q
 		WorkerID:       workerID,
 		State:          state,
 		QueuedAhead:    queuedAhead,
-		ExecutionID:    executionID,
+		ExecutionID:    t.executionID,
+		Phase:          t.phase,
+	})
+}
+
+func (p *EventPublisher) TaskPhase(sessionKey, taskID, phase string) {
+	userID, conversationID, ok := ParseSessionKey(sessionKey)
+	if !ok {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	t, ok := p.tasks[sessionKey][taskID]
+	if !ok || t.state != taskStateRunning || t.phase == phase {
+		return
+	}
+	t.phase = phase
+	p.tasks[sessionKey][taskID] = t
+	p.hub.Publish(userID, Event{
+		Type:           EventTask,
+		ConversationID: conversationID,
+		TaskID:         taskID,
+		WorkerID:       t.workerID,
+		State:          taskStateRunning,
+		ExecutionID:    t.executionID,
+		Phase:          phase,
 	})
 }
 
@@ -72,7 +99,7 @@ func (p *EventPublisher) Activity(sessionKey string) Activity {
 	for _, t := range p.tasks[sessionKey] {
 		switch t.state {
 		case taskStateRunning:
-			return Activity{State: ActivityRunning, ExecutionID: t.executionID}
+			return Activity{State: ActivityRunning, ExecutionID: t.executionID, Phase: t.phase}
 		case taskStateQueued:
 			if result.State == ActivityIdle || t.queuedAhead < result.QueuedAhead {
 				result = Activity{State: ActivityQueued, QueuedAhead: t.queuedAhead}
@@ -82,23 +109,30 @@ func (p *EventPublisher) Activity(sessionKey string) Activity {
 	return result
 }
 
-func (p *EventPublisher) record(sessionKey, taskID, state string, queuedAhead int, executionID string) string {
+func (p *EventPublisher) record(sessionKey, taskID, workerID, state string, queuedAhead int, executionID string) taskActivity {
 	switch state {
 	case taskStateCompleted, taskStateFailed, taskStateCancelled:
 		delete(p.tasks[sessionKey], taskID)
 		if len(p.tasks[sessionKey]) == 0 {
 			delete(p.tasks, sessionKey)
 		}
-		return ""
+		return taskActivity{}
 	}
 	if p.tasks[sessionKey] == nil {
 		p.tasks[sessionKey] = make(map[string]taskActivity)
 	}
-	if state != taskStateRunning {
-		executionID = ""
-	} else if prev := p.tasks[sessionKey][taskID]; executionID == "" && prev.state == taskStateRunning {
-		executionID = prev.executionID
+	t := taskActivity{state: state, queuedAhead: queuedAhead, executionID: executionID, workerID: workerID}
+	if prev := p.tasks[sessionKey][taskID]; state == taskStateRunning && prev.state == taskStateRunning {
+		if t.executionID == "" {
+			t.executionID = prev.executionID
+		}
+		if t.executionID == prev.executionID {
+			t.phase = prev.phase
+		}
 	}
-	p.tasks[sessionKey][taskID] = taskActivity{state: state, queuedAhead: queuedAhead, executionID: executionID}
-	return executionID
+	if state != taskStateRunning {
+		t.executionID = ""
+	}
+	p.tasks[sessionKey][taskID] = t
+	return t
 }

@@ -51,10 +51,10 @@ func sameColor(got color.RGBA, want s.Color) bool {
 func TestEditAvatarPickerSavesTheChoice(t *testing.T) {
 	f := openPicker(t, avatarCrew(6))
 	tk := theme.Light()
-	if got := f.ringAt(locales.WorkersFormAvatarOption("00001")); !sameColor(got, tk.Accent) {
-		t.Fatalf("ring of the current avatar = %v, want the accent %+v", got, tk.Accent)
+	if got := f.ringAt(locales.WorkersFormAvatarOption("00001")); !sameColor(got, tk.Foreground) {
+		t.Fatalf("ring of the current avatar = %v, want the foreground %+v", got, tk.Foreground)
 	}
-	if got := f.ringAt(locales.WorkersFormAvatarOption("00004")); sameColor(got, tk.Accent) {
+	if got := f.ringAt(locales.WorkersFormAvatarOption("00004")); sameColor(got, tk.Foreground) {
 		t.Fatal("an avatar that is not chosen has the selected ring")
 	}
 	f.click(locales.WorkersFormAvatarOption("00004"))

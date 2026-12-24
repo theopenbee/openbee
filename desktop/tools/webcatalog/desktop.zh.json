@@ -59,5 +59,6 @@
   "aboutDownloadLatest": "下载最新版",
   "aboutVersionUnknown": "未知",
   "shortcutsNewWorker": "新建员工",
-  "shortcutsCloseDialog": "关闭弹窗"
+  "shortcutsCloseDialog": "关闭弹窗",
+  "avatarStateNeedsYou": "需要你处理"
 }
