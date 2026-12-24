@@ -42,7 +42,7 @@ Every file in the folder is an avatar, except names starting with `.`. If one fi
 
 | Rule | |
 |---|---|
-| Format | `.webp`, `.png`, `.jpg` or `.jpeg`. Square images look best; they are shown in a circle from 28 to 88 px wide, so 256 × 256 is plenty. |
+| Format | `.webp`, `.png`, `.jpg` or `.jpeg`. Square images look best; they are shown in a circle from 20 to 88 px wide, so 256 × 256 is plenty. |
 | Name | The file name without its extension matches `^[a-z0-9][a-z0-9_-]{0,63}$` and is unique in the folder. |
 | Size | At most 256 KB per file, at most 2000 files. |
 | Files | Regular files only, no symlinks or subfolders. |
