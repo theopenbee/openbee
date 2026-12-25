@@ -1,6 +1,6 @@
 ---
 name: openbee-testenv
-description: Use when an openbee change needs acceptance on a real running instance — real IM bots (Telegram, Discord, Feishu, DingTalk, WeCom, WeChat, Linear), bee/worker/task flows, plugin install or setup, or the web UI against a live server — and whenever asked to bring up, check, restart or tear down the openbee test environment.
+description: Use when an openbee change needs acceptance on a real running instance — real IM bots (Telegram, Discord, Feishu, DingTalk, WeCom, WeChat, Linear, GitHub), bee/worker/task flows, plugin install or setup, or the web UI against a live server — and whenever asked to bring up, check, restart or tear down the openbee test environment.
 ---
 
 # OpenBee test environment
@@ -31,7 +31,7 @@ The script runs from any cwd; use its absolute path, because a worktree of an ol
 | `deepseek-key` | DeepSeek API key for pi (required); stored as the global env var `DEEPSEEK_API_KEY` |
 | `<channel>.json` | that plugin's config keys, plus optional `bot_name` |
 
-Channel files: `telegram.json` `{"token"}`, `discord.json` `{"token"}`, `feishu.json` `{"app_id", "app_secret"}`, `dingtalk.json` `{"client_id", "client_secret"}`, `wecom.json` `{"bot_id", "secret"}`, `linear.json` `{"api_key", "projects", "states"}` (lists as comma-separated strings). Any other plugin key in the file is passed through. WeChat needs no file; it logs in by QR.
+Channel files: `telegram.json` `{"token"}`, `discord.json` `{"token"}`, `feishu.json` `{"app_id", "app_secret"}`, `dingtalk.json` `{"client_id", "client_secret"}`, `wecom.json` `{"bot_id", "secret"}`, `linear.json` `{"api_key", "projects", "states"}`, `github.json` `{"token", "repos"}` (lists as comma-separated strings). Any other plugin key in the file is passed through. WeChat needs no file; it logs in by QR.
 
 Node 24 and `pi` are taken from the newest nvm v24, else from PATH; override with `OPENBEE_E2E_NODE_BIN=<dir with node and pi>`.
 
@@ -71,13 +71,13 @@ Installs an engine plugin into a running env with the same steps as `up`: instal
 ### 3. Connect channels
 
 ```bash
-$T channel <telegram|discord|feishu|dingtalk|wecom|linear|weixin> [--src <plugin checkout>] [--spec <npm spec>] [--set key=value]
+$T channel <telegram|discord|feishu|dingtalk|wecom|linear|github|weixin> [--src <plugin checkout>] [--spec <npm spec>] [--set key=value]
 ```
 
 - Default source is the published npm package. To test unpublished plugin code, build it (`npm ci && npm run build`) and pass `--src <plugin checkout>`. Running `channel` again for a connected channel reinstalls it and keeps its plugin data (authorized users, login state).
 - On builds without the plugin system, the script writes `bee.platforms.<id>` instead and restarts.
 - The script refuses a channel that another running env already uses: one bot cannot serve two instances.
-- Linear defaults to label `openbee-e2e` and refuses `openbee`, the label a real instance watches.
+- Linear and GitHub default to label `openbee-e2e` and refuse `openbee`, the label a real instance watches.
 
 **WeChat (QR login).** Ask the user to confirm they are ready to scan first; codes expire in about 2 minutes and only 3 are issued. Then run `$T weixin-login` in the background (or under Monitor). For each `QR_PNG <path>` line, send the PNG to the user. If the setup asks for a verification code, relay it with `$T weixin-input <code>`. On success the plugin is enabled automatically.
 
@@ -92,7 +92,7 @@ $T channel <telegram|discord|feishu|dingtalk|wecom|linear|weixin> [--src <plugin
    - `$T api <METHOD> <path> [--data '<json>']` for authenticated API calls as admin
    - a chat message to the worker: `$T api POST /api/local/conversations/worker:<worker_id>/messages --data '{"content": "..."}'`, then read the reply with `$T api GET /api/local/conversations/worker:<worker_id>/messages` (`worker_id` is in the `up` summary)
    - `$T logs [--lines N] [-f]` for the server log
-4. Drive Linear and web-UI checks yourself; don't ask the user to do them.
+4. Drive Linear, GitHub and web-UI checks yourself; don't ask the user to do them.
 
 ### Desktop with the built-in server
 
@@ -116,7 +116,7 @@ $T down            # or: $T down --all
 This stops the daemon, kills plugin and worker child processes, verifies the port is free, and deletes the env dir. `--keep` stops but keeps files, for post-mortems only. Afterwards:
 
 - stop any Monitor tasks
-- clean external state the test created (Linear issues and the `openbee-e2e` label; see `references/gotchas.md`)
+- clean external state the test created (Linear and GitHub issues and the `openbee-e2e` label; see `references/gotchas.md`)
 - run `$T status` and confirm nothing is left
 
 ## Layout

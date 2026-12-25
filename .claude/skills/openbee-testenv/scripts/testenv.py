@@ -26,6 +26,7 @@ PORT_RANGE = range(12360, 12380)
 AUTO_CONFIG_PORT = 19876
 DEFAULT_NAME = "e2e"
 LINEAR_LABEL = "openbee-e2e"
+GITHUB_LABEL = "openbee-e2e"
 STATE_DIR = ".openbee"
 DEFAULT_ENGINE = "pi"
 ENGINE_READY_TIMEOUT = 60
@@ -39,6 +40,7 @@ CHANNELS = {
     "wecom": {"keys": ["bot_id", "secret"], "defaults": {}, "package": "@theopenbee/channel-wecom"},
     "linear": {"keys": ["api_key", "projects", "states"], "defaults": {"label_name": LINEAR_LABEL}, "package": "@theopenbee/channel-linear"},
     "weixin": {"keys": [], "defaults": {}, "package": "@theopenbee/channel-weixin"},
+    "github": {"keys": ["token", "repos"], "defaults": {"label_name": GITHUB_LABEL}, "package": "@theopenbee/channel-github"},
 }
 
 WATCH_TABLES = [
@@ -478,7 +480,7 @@ def channel_values(ch, overrides):
     missing = [k for k in spec["keys"] if values.get(k) in (None, "", [])]
     if missing:
         die(f"{ch}: missing {', '.join(missing)} in {E2E / (ch + '.json')} (or pass --set)")
-    if ch == "linear" and values.get("label_name") == "openbee":
+    if ch in ("linear", "github") and values.get("label_name") == "openbee":
         die("label 'openbee' is what a real openbee instance watches; use a temporary label")
     return {k: ",".join(map(str, v)) if isinstance(v, list) else v for k, v in values.items()}, bot_name
 
@@ -1120,6 +1122,8 @@ def cmd_down(a):
         stop(meta)
         if "linear" in meta.get("channels", []):
             log(f"linear was connected: delete the temporary issues and the '{LINEAR_LABEL}' label")
+        if "github" in meta.get("channels", []):
+            log(f"github was connected: close the test issues and delete the '{GITHUB_LABEL}' label")
         if "weixin" in meta.get("channels", []):
             log("weixin was installed: its login token is deleted with the env")
         if a.keep:
