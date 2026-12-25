@@ -40,7 +40,7 @@ CHANNELS = {
     "wecom": {"keys": ["bot_id", "secret"], "defaults": {}, "package": "@theopenbee/channel-wecom"},
     "linear": {"keys": ["api_key", "projects", "states"], "defaults": {"label_name": LINEAR_LABEL}, "package": "@theopenbee/channel-linear"},
     "weixin": {"keys": [], "defaults": {}, "package": "@theopenbee/channel-weixin"},
-    "github": {"keys": ["token", "repos"], "defaults": {"label_name": GITHUB_LABEL}, "package": "@theopenbee/channel-github"},
+    "github": {"keys": ["token", "repos", "allowed_users"], "defaults": {"label_name": GITHUB_LABEL}, "package": "@theopenbee/channel-github"},
 }
 
 WATCH_TABLES = [

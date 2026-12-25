@@ -31,7 +31,7 @@ The script runs from any cwd; use its absolute path, because a worktree of an ol
 | `deepseek-key` | DeepSeek API key for pi (required); stored as the global env var `DEEPSEEK_API_KEY` |
 | `<channel>.json` | that plugin's config keys, plus optional `bot_name` |
 
-Channel files: `telegram.json` `{"token"}`, `discord.json` `{"token"}`, `feishu.json` `{"app_id", "app_secret"}`, `dingtalk.json` `{"client_id", "client_secret"}`, `wecom.json` `{"bot_id", "secret"}`, `linear.json` `{"api_key", "projects", "states"}`, `github.json` `{"token", "repos"}` (lists as comma-separated strings). Any other plugin key in the file is passed through. WeChat needs no file; it logs in by QR.
+Channel files: `telegram.json` `{"token"}`, `discord.json` `{"token"}`, `feishu.json` `{"app_id", "app_secret"}`, `dingtalk.json` `{"client_id", "client_secret"}`, `wecom.json` `{"bot_id", "secret"}`, `linear.json` `{"api_key", "projects", "states"}`, `github.json` `{"token", "repos", "allowed_users"}` (lists as comma-separated strings). Any other plugin key in the file is passed through. WeChat needs no file; it logs in by QR.
 
 Node 24 and `pi` are taken from the newest nvm v24, else from PATH; override with `OPENBEE_E2E_NODE_BIN=<dir with node and pi>`.
 
