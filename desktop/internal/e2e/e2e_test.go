@@ -1,8 +1,14 @@
 package e2e
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -209,6 +215,73 @@ func TestLiveTextPreview(t *testing.T) {
 	f.click(locales.ChatPreviewFile("gbk.txt"))
 	f.await("the decoded GBK text", quickWait, func() bool { return f.shows("你好") })
 	f.click(locales.ChatClosePreview())
+	f.await("the worker chat back to idle", replyWait, func() bool {
+		_, ok := f.message(cid, func(m model.Message) bool { return m.Sender.Type == senderWorker })
+		return ok && f.summary(cid).Activity.State == stateIdle
+	})
+}
+
+func TestLiveSaveToDownloads(t *testing.T) {
+	const photoName, numberedPhoto = "photo.png", "photo (1).png"
+	img := image.NewRGBA(image.Rect(0, 0, 64, 48))
+	for i := range img.Pix {
+		img.Pix[i] = 0xc0
+	}
+	img.Set(0, 0, color.Black)
+	var data bytes.Buffer
+	if err := png.Encode(&data, img); err != nil {
+		t.Fatal(err)
+	}
+	name := uniqueName("downloads")
+	var w api.Worker
+	var photo string
+	f := start(t, func(a *admin) {
+		w = a.createWorker(name)
+		photo = a.upload(photoName, data.Bytes())
+		a.send(api.WorkerConversation(w.ID), pongPrompt, photo)
+	})
+	dir := f.Fix.DownloadDir
+	mine := filepath.Join(dir, photoName)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("the user's own photo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cid := api.WorkerConversation(w.ID)
+	f.await("the new worker in the list", quickWait, func() bool { return f.shows(name) })
+	f.click(name)
+	view := locales.ChatViewImage(photoName)
+	f.await("the photo in the worker chat", quickWait, func() bool { return f.shows(view) })
+	f.click(view)
+	f.await("the lightbox", quickWait, func() bool { return f.shows(locales.ChatDownload()) })
+	f.click(locales.ChatDownload())
+	saved := filepath.Join(dir, numberedPhoto)
+	f.await("the photo saved beside the user's file", quickWait, func() bool {
+		return f.shows(locales.FileSavedToDownloads()) && f.shows(numberedPhoto)
+	})
+	f.shot("save-to-downloads")
+	if got, err := os.ReadFile(saved); err != nil || !bytes.Equal(got, data.Bytes()) {
+		t.Fatalf("%s = %d bytes, %v; want the uploaded photo", numberedPhoto, len(got), err)
+	}
+	if got, _ := os.ReadFile(mine); string(got) != "the user's own photo" {
+		t.Fatalf("%s = %q, want the user's file kept", photoName, got)
+	}
+
+	var again string
+	f.Store.SaveMedia(photo, func(p string, err error) {
+		if err != nil {
+			t.Errorf("save again: %v", err)
+		}
+		again = p
+	})
+	f.await("the second save", quickWait, func() bool { return again != "" })
+	if again != saved {
+		t.Fatalf("second save = %q, want %s reused", again, saved)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
+		t.Fatalf("downloads entries = %v, want %s and %s", entries, photoName, numberedPhoto)
+	}
 	f.await("the worker chat back to idle", replyWait, func() bool {
 		_, ok := f.message(cid, func(m model.Message) bool { return m.Sender.Type == senderWorker })
 		return ok && f.summary(cid).Activity.State == stateIdle

@@ -126,6 +126,7 @@ type Store struct {
 
 	chats   map[string]*Chat
 	media   map[string]*mediaFetch
+	saved   *savedFiles
 	streams *mediaStreams
 	avatars *avatarImages
 

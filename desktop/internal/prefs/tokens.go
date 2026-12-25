@@ -99,7 +99,7 @@ func (s *fileTokenStore) write(entries map[string]tokenRecord) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(s.path, data)
+	return WriteFileAtomic(s.path, data)
 }
 
 type memoryTokenStore struct {

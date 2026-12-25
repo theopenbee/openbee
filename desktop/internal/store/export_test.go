@@ -11,4 +11,7 @@ func CachedRuns(s *Store) []string { return slices.Sorted(maps.Keys(s.executions
 
 func ResetHooks(s *Store) int { return len(s.resets) }
 
-var DownloadName = downloadName
+var (
+	DownloadName = downloadName
+	NumberedName = numberedName
+)

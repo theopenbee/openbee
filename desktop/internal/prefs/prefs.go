@@ -58,7 +58,7 @@ func (s *fileStore) Save(p Prefs) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return writeFileAtomic(s.path, data)
+	return WriteFileAtomic(s.path, data)
 }
 
 type memoryStore struct {
@@ -83,7 +83,7 @@ func (s *memoryStore) Save(p Prefs) error {
 	return nil
 }
 
-func writeFileAtomic(path string, data []byte) (err error) {
+func WriteFileAtomic(path string, data []byte) (err error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

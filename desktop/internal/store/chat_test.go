@@ -786,8 +786,8 @@ func TestSaveMediaToDownloads(t *testing.T) {
 	if entries, _ := os.ReadDir(fix.DownloadDir); len(entries) != 1 {
 		t.Fatalf("downloads entries = %v, want only m1_clip.mp4", entries)
 	}
-	if entries, _ := os.ReadDir(fix.CacheDir); len(entries) != 0 {
-		t.Fatalf("cache entries = %v, want a save to leave the cache alone", entries)
+	if _, err := os.Stat(filepath.Join(fix.CacheDir, "media")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("media cache stat = %v, want a save to leave the cache alone", err)
 	}
 
 	if err := os.WriteFile(want, []byte("edited by the user"), 0o644); err != nil {
@@ -819,12 +819,9 @@ func TestSaveMediaToDownloads(t *testing.T) {
 func TestDownloadName(t *testing.T) {
 	const id = "26d63ea6-656b-433d-9553-6ffa5da48555"
 	for name, want := range map[string]string{
-		id + "_report.pdf":             "report_" + id + ".pdf",
-		id + "_v1.2_notes.md":          "v1.2_notes_" + id + ".md",
-		id + "_backup.tar.gz":          "backup_" + id + ".tar.gz",
-		id + "_Makefile":               "Makefile_" + id,
-		id + "_.env":                   ".env_" + id,
-		id + "_" + id + "_a.txt":       id + "_a_" + id + ".txt",
+		id + "_report.pdf":             "report.pdf",
+		id + "_backup.tar.gz":          "backup.tar.gz",
+		id + "_" + id + "_a.txt":       id + "_a.txt",
 		id + "_":                       id + "_",
 		"m1_clip.mp4":                  "m1_clip.mp4",
 		"2026-12-21_report.pdf":        "2026-12-21_report.pdf",
@@ -836,47 +833,163 @@ func TestDownloadName(t *testing.T) {
 	}
 }
 
-func TestSaveMediaPutsTheStoredIDLast(t *testing.T) {
-	const stored = "26d63ea6-656b-433d-9553-6ffa5da48555_report.pdf"
+func TestNumberedName(t *testing.T) {
+	for name, want := range map[string]string{
+		"report.pdf":    "report (2).pdf",
+		"v1.2_notes.md": "v1.2_notes (2).md",
+		"backup.tar.gz": "backup (2).tar.gz",
+		"backup.TAR.gz": "backup (2).TAR.gz",
+		"Makefile":      "Makefile (2)",
+		".env":          ".env (2)",
+	} {
+		if got := store.NumberedName(name, 0); got != name {
+			t.Errorf("numberedName(%q, 0) = %q, want it unchanged", name, got)
+		}
+		if got := store.NumberedName(name, 2); got != want {
+			t.Errorf("numberedName(%q, 2) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+const (
+	storedReport      = "26d63ea6-656b-433d-9553-6ffa5da48555_report.pdf"
+	otherStoredReport = "7f1c2b9e-0a4d-4e8f-9b3a-5c6d7e8f9a0b_report.pdf"
+)
+
+func saveMedia(t *testing.T, st *store.Store, fix *storetest.Fixture, names ...string) []string {
+	t.Helper()
+	saved := make([]string, len(names))
+	for i, name := range names {
+		st.SaveMedia(name, func(p string, err error) {
+			if err != nil {
+				t.Errorf("save %s: %v", name, err)
+			}
+			saved[i] = p
+		})
+	}
+	fix.Settle(t)
+	return saved
+}
+
+func requireFile(t *testing.T, path, want string) {
+	t.Helper()
+	if data, err := os.ReadFile(path); err != nil || string(data) != want {
+		t.Fatalf("%s = %q, %v; want %q", filepath.Base(path), data, err, want)
+	}
+}
+
+func TestSaveMediaDropsTheStoredID(t *testing.T) {
 	st, fake, fix := loaded(t, func(st *fakeapi.State) {
 		team(st)
-		st.Media[stored] = []byte("%PDF-1.7")
+		st.Media[storedReport] = []byte("first")
+		st.Media[otherStoredReport] = []byte("second")
 	})
-	var saved, cached []string
-	st.SaveMedia("uploads/"+stored, func(p string, err error) {
-		if err != nil {
-			t.Errorf("save media: %v", err)
-		}
-		saved = append(saved, p)
-	})
-	st.MediaFile(stored, func(p string, err error) {
+	var cached []string
+	st.MediaFile(storedReport, func(p string, err error) {
 		if err != nil {
 			t.Errorf("cache media: %v", err)
 		}
 		cached = append(cached, p)
 	})
-	fix.Settle(t)
-	want := filepath.Join(fix.DownloadDir, "report_26d63ea6-656b-433d-9553-6ffa5da48555.pdf")
-	if len(saved) != 1 || saved[0] != want {
-		t.Fatalf("saved = %q, want %s", saved, want)
+	report := filepath.Join(fix.DownloadDir, "report.pdf")
+	if got := saveMedia(t, st, fix, "uploads/"+storedReport); got[0] != report {
+		t.Fatalf("saved = %q, want %s", got, report)
 	}
-	if data, err := os.ReadFile(want); err != nil || string(data) != "%PDF-1.7" {
-		t.Fatalf("saved file = %q, %v", data, err)
-	}
-	if len(cached) != 1 || filepath.Base(cached[0]) != stored {
+	requireFile(t, report, "first")
+	if len(cached) != 1 || filepath.Base(cached[0]) != storedReport {
 		t.Fatalf("cached = %q, want the stored name kept in the cache", cached)
 	}
 
-	st.SaveMedia(stored, func(p string, err error) { saved = append(saved, p) })
-	fix.Settle(t)
-	if len(saved) != 2 || saved[1] != want {
-		t.Fatalf("second save = %q, want %s", saved, want)
+	numbered := filepath.Join(fix.DownloadDir, "report (1).pdf")
+	if got := saveMedia(t, st, fix, otherStoredReport); got[0] != numbered {
+		t.Fatalf("saved = %q, want %s for a second file with the same name", got, numbered)
 	}
-	if n := countCalls(fake, "GET", "/api/local/media/"+stored); n != 2 {
+	requireFile(t, numbered, "second")
+	requireFile(t, report, "first")
+
+	if got := saveMedia(t, st, fix, storedReport, otherStoredReport); !slices.Equal(got, []string{report, numbered}) {
+		t.Fatalf("saving again = %q, want %q", got, []string{report, numbered})
+	}
+	if n := countCalls(fake, "GET", "/api/local/media/"+storedReport); n != 2 {
 		t.Fatalf("download calls = %d, want one save and one cache fetch", n)
 	}
-	if entries, _ := os.ReadDir(fix.DownloadDir); len(entries) != 1 {
-		t.Fatalf("downloads entries = %v, want only the renamed file", entries)
+	if n := countCalls(fake, "GET", "/api/local/media/"+otherStoredReport); n != 1 {
+		t.Fatalf("download calls = %d, want the saved file reused", n)
+	}
+	if entries, _ := os.ReadDir(fix.DownloadDir); len(entries) != 2 {
+		t.Fatalf("downloads entries = %v, want report.pdf and report (1).pdf", entries)
+	}
+}
+
+func TestSaveMediaKeepsTheUsersFiles(t *testing.T) {
+	st, _, fix := loaded(t, func(st *fakeapi.State) {
+		team(st)
+		st.Media[storedReport] = []byte("from openbee")
+	})
+	if err := os.MkdirAll(fix.DownloadDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"report.pdf", "report (1).pdf"} {
+		if err := os.WriteFile(filepath.Join(fix.DownloadDir, name), []byte("mine"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := filepath.Join(fix.DownloadDir, "report (2).pdf")
+	if got := saveMedia(t, st, fix, storedReport); got[0] != want {
+		t.Fatalf("saved = %q, want %s", got, want)
+	}
+	requireFile(t, want, "from openbee")
+	requireFile(t, filepath.Join(fix.DownloadDir, "report.pdf"), "mine")
+	requireFile(t, filepath.Join(fix.DownloadDir, "report (1).pdf"), "mine")
+}
+
+func TestSaveMediaNamesConcurrentDuplicatesApart(t *testing.T) {
+	st, _, fix := loaded(t, func(st *fakeapi.State) {
+		team(st)
+		st.Media[storedReport] = []byte("first")
+		st.Media[otherStoredReport] = []byte("second")
+	})
+	got := saveMedia(t, st, fix, storedReport, otherStoredReport)
+	names := []string{filepath.Base(got[0]), filepath.Base(got[1])}
+	if slices.Sort(names); !slices.Equal(names, []string{"report (1).pdf", "report.pdf"}) {
+		t.Fatalf("saved = %q, want report.pdf and report (1).pdf", got)
+	}
+	requireFile(t, got[0], "first")
+	requireFile(t, got[1], "second")
+	if again := saveMedia(t, st, fix, storedReport, otherStoredReport); !slices.Equal(again, got) {
+		t.Fatalf("saving again = %q, want %q", again, got)
+	}
+}
+
+func TestSaveMediaRemembersSavedFilesAcrossRestarts(t *testing.T) {
+	seed := func(st *fakeapi.State) {
+		team(st)
+		st.Media[storedReport] = []byte("%PDF-1.7")
+	}
+	st, _, fix := loaded(t, seed)
+	report := filepath.Join(fix.DownloadDir, "report.pdf")
+	if got := saveMedia(t, st, fix, storedReport); got[0] != report {
+		t.Fatalf("saved = %q, want %s", got, report)
+	}
+
+	sameDirs := func(o *store.Options) { o.CacheDir, o.DownloadDir = fix.CacheDir, fix.DownloadDir }
+	restarted, fake, refix := signedIn(t, seed, sameDirs)
+	if got := saveMedia(t, restarted, refix, storedReport); got[0] != report {
+		t.Fatalf("saved after a restart = %q, want %s", got, report)
+	}
+	if n := countCalls(fake, "GET", "/api/local/media/"+storedReport); n != 0 {
+		t.Fatalf("download calls after a restart = %d, want the saved file reused", n)
+	}
+
+	if err := os.Remove(report); err != nil {
+		t.Fatal(err)
+	}
+	if got := saveMedia(t, restarted, refix, storedReport); got[0] != report {
+		t.Fatalf("saved after the user deleted the file = %q, want %s", got, report)
+	}
+	requireFile(t, report, "%PDF-1.7")
+	if n := countCalls(fake, "GET", "/api/local/media/"+storedReport); n != 1 {
+		t.Fatalf("download calls = %d, want a fresh copy after the user deleted it", n)
 	}
 }
 

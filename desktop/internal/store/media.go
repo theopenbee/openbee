@@ -22,6 +22,7 @@ const (
 	uploadTimeout   = 10 * time.Minute
 	downloadTimeout = 5 * time.Minute
 	mediaCacheDir   = "media"
+	savedIndexFile  = "downloads.json"
 )
 
 var (
@@ -37,6 +38,10 @@ type mediaFetch struct {
 
 func (s *Store) initMedia() {
 	s.media = map[string]*mediaFetch{}
+	s.saved = &savedFiles{}
+	if s.o.CacheDir != "" {
+		s.saved.path = filepath.Join(s.o.CacheDir, savedIndexFile)
+	}
 	s.resets = append(s.resets, func() { s.media = map[string]*mediaFetch{} })
 }
 
@@ -81,7 +86,7 @@ func (s *Store) MediaFile(mediaPath string, done func(localPath string, err erro
 }
 
 func (s *Store) SaveMedia(mediaPath string, done func(localPath string, err error)) {
-	s.fetchMedia(mediaPath, s.o.DownloadDir, errNoDownloadDir, downloadName, done)
+	s.fetchMedia(mediaPath, s.o.DownloadDir, errNoDownloadDir, s.saved, done)
 }
 
 func SplitStoredName(name string) (id, rest string, ok bool) {
@@ -93,19 +98,23 @@ func SplitStoredName(name string) (id, rest string, ok bool) {
 }
 
 func downloadName(name string) string {
-	id, rest, ok := SplitStoredName(name)
-	if !ok {
+	_, rest, _ := SplitStoredName(name)
+	return rest
+}
+
+func numberedName(name string, n int) string {
+	if n == 0 {
 		return name
 	}
-	ext := filepath.Ext(rest)
-	stem := strings.TrimSuffix(rest, ext)
+	ext := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
 	if inner := filepath.Ext(stem); strings.EqualFold(inner, ".tar") {
 		stem, ext = strings.TrimSuffix(stem, inner), inner+ext
 	}
 	if stem == "" {
-		stem, ext = rest, ""
+		stem, ext = name, ""
 	}
-	return stem + "_" + id + ext
+	return fmt.Sprintf("%s (%d)%s", stem, n, ext)
 }
 
 func (s *Store) ReadMedia(mediaPath string, limit int64, done func(data []byte, err error)) {
@@ -117,7 +126,7 @@ func (s *Store) ReadMedia(mediaPath string, limit int64, done func(data []byte, 
 	}, func() { done(nil, context.Canceled) })
 }
 
-func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, rename func(string) string, done func(localPath string, err error)) {
+func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, saved *savedFiles, done func(localPath string, err error)) {
 	if done == nil {
 		done = func(string, error) {}
 	}
@@ -129,11 +138,7 @@ func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, rename func(st
 		s.o.Post(func() { done("", err) })
 		return
 	}
-	local := name
-	if rename != nil {
-		local = rename(name)
-	}
-	key := filepath.Join(dir, local)
+	key := filepath.Join(dir, name)
 	if f, ok := s.media[key]; ok {
 		f.waiters = append(f.waiters, done)
 		return
@@ -149,7 +154,13 @@ func (s *Store) fetchMedia(mediaPath, dir string, errNoDir error, rename func(st
 		}
 	}
 	s.async(func(ctx context.Context, c *api.Client) func() {
-		localPath, err := cacheMedia(ctx, c, dir, name, local)
+		var localPath string
+		var err error
+		if saved == nil {
+			localPath, err = cacheMedia(ctx, c, dir, name)
+		} else {
+			localPath, err = saved.save(ctx, c, dir, name)
+		}
 		return func() { finish(localPath, err) }
 	}, func() { finish("", context.Canceled) })
 }
@@ -169,11 +180,23 @@ func upload(ctx context.Context, c *api.Client, name string, r io.Reader) (strin
 	return c.UploadMedia(ctx, name, r)
 }
 
-func cacheMedia(ctx context.Context, c *api.Client, dir, name, local string) (string, error) {
-	localPath := filepath.Join(dir, local)
-	if info, err := os.Stat(localPath); err == nil && info.Mode().IsRegular() {
+func cacheMedia(ctx context.Context, c *api.Client, dir, name string) (string, error) {
+	localPath := filepath.Join(dir, name)
+	if isFile(localPath) {
 		return localPath, nil
 	}
+	tmp, err := downloadTemp(ctx, c, dir, name)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, localPath); err != nil {
+		_ = os.Remove(tmp)
+		return "", wrap("write media cache", err)
+	}
+	return localPath, nil
+}
+
+func downloadTemp(ctx context.Context, c *api.Client, dir, name string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", wrap("create media cache", err)
 	}
@@ -187,17 +210,19 @@ func cacheMedia(ctx context.Context, c *api.Client, dir, name, local string) (st
 	if closeErr := wrap("write media cache", tmp.Close()); err == nil {
 		err = closeErr
 	}
-	if err == nil {
-		if tagErr := markDownloaded(tmp.Name()); tagErr != nil {
-			log.Printf("store: mark %s as downloaded: %v", name, tagErr)
-		}
-		err = wrap("write media cache", os.Rename(tmp.Name(), localPath))
-	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
 		return "", err
 	}
-	return localPath, nil
+	if err := markDownloaded(tmp.Name()); err != nil {
+		log.Printf("store: mark %s as downloaded: %v", name, err)
+	}
+	return tmp.Name(), nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func mediaName(mediaPath string) (string, error) {
