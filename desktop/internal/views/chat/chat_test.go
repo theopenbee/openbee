@@ -16,6 +16,7 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
 	"github.com/theopenbee/openbee/desktop/internal/kit"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/chat"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
@@ -52,9 +53,9 @@ func newFixture(t *testing.T, w, h int, param string, seed func(st *fakeapi.Stat
 	return openFixture(t, w, h, param, seed, nil)
 }
 
-func openFixture(t *testing.T, w, h int, param string, seed func(st *fakeapi.State), before func(fake *fakeapi.Server)) *fixture {
+func openFixture(t *testing.T, w, h int, param string, seed func(st *fakeapi.State), before func(fake *fakeapi.Server), opts ...func(o *store.Options)) *fixture {
 	t.Helper()
-	hs := testkit.SignedIn(t, w, h, seed)
+	hs := testkit.SignedInWith(t, w, h, seed, opts...)
 	if before != nil {
 		before(hs.Fake)
 	}

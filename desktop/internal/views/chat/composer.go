@@ -293,7 +293,6 @@ func (v *View) send(p pane, text string) bool {
 	cm.failed.Set(0)
 	cm.mention.matches.Set(nil)
 	cm.sending.Update(func(n int) int { return n + 1 })
-	p.cs.scrollToEnd()
 	p.ch.Send(content, files, func(err error) {
 		cm.sending.Update(func(n int) int { return n - 1 })
 		if err == nil {
@@ -304,6 +303,7 @@ func (v *View) send(p pane, text string) bool {
 			v.s.Toast(kit.Toast{Tone: kit.ToneDanger, Title: locales.ChatSendFailed(), Description: l10n.ErrorText(err)})
 		}
 	})
+	v.s.Post(p.cs.scrollToEnd)
 	return true
 }
 

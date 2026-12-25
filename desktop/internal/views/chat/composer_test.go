@@ -11,10 +11,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
+	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
+	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/views/chat"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
@@ -118,6 +121,52 @@ func TestEnterSends(t *testing.T) {
 		t.Fatalf("sent %q, want the typed text", got)
 	}
 	f.wantShown("hello there")
+}
+
+func windowPostedFixture(t *testing.T, seed func(st *fakeapi.State)) *fixture {
+	t.Helper()
+	var win atomic.Pointer[ui.Context]
+	f := openFixture(t, wideW, wideH, "w1", seed, nil, func(o *store.Options) {
+		queue := o.Post
+		o.Post = func(fn func()) {
+			if c := win.Load(); c != nil {
+				c.Post(fn)
+				return
+			}
+			queue(fn)
+		}
+	})
+	win.Store(f.ctx)
+	return f
+}
+
+func TestEnterShowsSentMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		scrolled bool
+	}{{"at end", false}, {"scrolled up", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := windowPostedFixture(t, seedChat(team(), workerCID, replies(followHistory, time.Now().Add(-2*time.Hour))...))
+			list := f.view.List(workerCID)
+			if tc.scrolled {
+				f.T.Wheel(ui.Point{X: wideW / 2, Y: wideH / 2}, 0, -600, true, 0)
+				f.settleMotion()
+				if list.AtEnd() {
+					t.Fatal("the log is still at its end after scrolling up")
+				}
+			}
+			f.startTyping("fresh question")
+			f.stroke(0, ui.KeyEnter)
+			if !list.AtEnd() {
+				t.Fatal("the log is not at its end after sending")
+			}
+			sent, ok := f.T.Find("fresh question")
+			composer, _ := f.T.Find(composerLabel())
+			if !ok || sent.Y+sent.H > composer.Y {
+				t.Fatalf("sent message %v (shown %v) is not above the composer %v", sent, ok, composer)
+			}
+		})
+	}
 }
 
 func TestShiftEnterNewline(t *testing.T) {
