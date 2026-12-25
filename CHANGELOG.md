@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Pick each engine's thinking level for workers and Bee.
+- Bee panel edits the Bee's engine, model and thinking.
+
+### Changed
+- Settings drop the global model and engine args.
+
 ## [1.0.23] - 2026-12-24
 
 ### Added
