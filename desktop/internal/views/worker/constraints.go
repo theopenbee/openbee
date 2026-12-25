@@ -118,11 +118,8 @@ func constraintsCard(tk theme.Tokens, cs *constraintsState, text *ui.Memo[string
 	card(tk).Children(func() {
 		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(barGap), style.Padding(barPadY, barPadX), style.BorderColor(tk.BorderSubtle), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(func() string { return locales.WorkerDetailConstraintsPanelCharCount(charCount(text.Get())) }).Style(style.TextColor(tk.TextSecondary), style.FontFeatures("tnum"))
-			ui.Row().Style(style.MarginStart(style.AutoMargin), style.Align(style.Center), style.Gap(buttonsGap)).Children(func() {
-				kit.CopyIconButton(tk, text, locales.CommonCopy())
-				kit.Button(tk, locales.WorkerDetailEditConstraints(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil"}).
-					OnClick(func() { cs.start(text.Peek()) })
-			})
+			kit.IconButton(tk, "pencil", locales.WorkerDetailEditConstraints(), kit.ButtonOpts{Variant: kit.Ghost, Size: kit.SizeSM}).
+				Style(style.MarginStart(style.AutoMargin)).OnClick(func() { cs.start(text.Peek()) })
 		})
 		ui.Text(text).Style(style.LineHeight(bodyLineHeight), style.Padding(bodyPadY, bodyPadX))
 	})

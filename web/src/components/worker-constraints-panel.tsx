@@ -13,8 +13,8 @@ import {
 import { Alert } from "@/components/arc/alert/alert"
 import { Button } from "@/components/arc/button/button"
 import { Textarea } from "@/components/arc/textarea/textarea"
+import { Tooltip } from "@/components/arc/tooltip/tooltip"
 import { DetailSection } from "@/components/detail-primitives"
-import { CopyButton } from "@/components/copy-button"
 import { EmptyState } from "@/components/empty-state"
 import { useUpdateWorker } from "@/hooks/use-workers"
 import { getErrorMessage } from "@/lib/utils"
@@ -109,13 +109,18 @@ export function WorkerConstraintsPanel({ worker }: { worker: Worker }) {
           <p className="text-sm text-secondary tabular">
             {t("workerDetail.constraintsPanel.charCount", { count: constraints.length })}
           </p>
-          <div className="ml-auto flex items-center gap-2">
-            <CopyButton value={constraints} />
-            <Button size="sm" variant="secondary" onClick={() => startEditing(constraints)}>
+          <Tooltip content={t("workerDetail.editConstraints")}>
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              className="ml-auto"
+              aria-label={t("workerDetail.editConstraints")}
+              onClick={() => startEditing(constraints)}
+            >
               <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
-              {t("workerDetail.editConstraints")}
             </Button>
-          </div>
+          </Tooltip>
         </div>
         <p className="max-w-prose whitespace-pre-wrap break-words px-6 py-5 text-sm leading-7 text-foreground">
           {constraints}
