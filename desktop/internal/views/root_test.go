@@ -2,6 +2,7 @@ package views_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -82,5 +83,30 @@ func TestStartingScreenWhileLocalServerStarts(t *testing.T) {
 	}
 	if tt.HasText(locales.StartingTitle()) {
 		t.Fatal("starting screen still shown after the server started")
+	}
+}
+
+func TestToastsLeaveTheComposerClear(t *testing.T) {
+	for _, w := range []int{wideW, narrowW} {
+		t.Run(fmt.Sprint(w), func(t *testing.T) {
+			h := testkit.SignedIn(t, w, wideH, staffed)
+			h.Root.Nav().Push(route.Chat("ada"))
+			h.Settle()
+			h.Store.Toast(kit.Toast{Tone: kit.ToneSuccess, Title: locales.FileSavedToDownloads(), Description: "photo (1).png"})
+			h.Settle()
+			card, ok := h.T.Find(locales.FileSavedToDownloads())
+			if !ok {
+				t.Fatalf("toast missing; texts %q", h.T.Texts())
+			}
+			for _, name := range []string{locales.ChatMessageLabel(), locales.ChatSend()} {
+				r, ok := h.T.Find(name)
+				if !ok {
+					t.Fatalf("%s missing; texts %q", name, h.T.Texts())
+				}
+				if !card.Intersect(r).Empty() {
+					t.Fatalf("toast %+v covers %s at %+v", card, name, r)
+				}
+			}
+		})
 	}
 }

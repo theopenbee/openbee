@@ -670,6 +670,34 @@ func TestShowToastsDrains(t *testing.T) {
 	}
 }
 
+func TestToastsPauseOnlyOverTheCard(t *testing.T) {
+	const w, h = 800, 600
+	q := newToastQueue(kit.Toast{Tone: kit.ToneSuccess, Title: "Saved to Downloads", Description: "photo (1).png"})
+	tt := newTester(w, h, func(tk theme.Tokens) {
+		kit.ShowToasts(tk, q.track, &q.queue)
+	})
+	tt.Frame()
+	card, ok := tt.Find("Saved to Downloads")
+	if !ok {
+		t.Fatalf("toast missing; texts %q", tt.Texts())
+	}
+	if card.X+card.W >= w || card.Y < theme.HeaderHeight || card.Y+card.H > h/2 {
+		t.Fatalf("toast at %+v, want it in the top right corner below the header", card)
+	}
+	tt.MoveTo(ui.Point{X: card.X + card.W/2, Y: card.Y + card.H/2})
+	tt.Advance(2 * kit.ToastTimeout)
+	tt.Frame()
+	if !tt.HasText("Saved to Downloads") {
+		t.Fatal("the toast closed under the pointer")
+	}
+	tt.MoveTo(ui.Point{X: (card.X + card.W + w) / 2, Y: card.Y + card.H/2})
+	tt.Advance(kit.ToastTimeout)
+	settle(tt)
+	if tt.HasText("Saved to Downloads") {
+		t.Fatal("the toast stayed with the pointer beside it, want only the card to pause it")
+	}
+}
+
 type overlayShot struct {
 	name    string
 	w, h    float32
