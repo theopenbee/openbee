@@ -39,6 +39,10 @@
 - **WeChat:**
   - Each QR code lives about 2 minutes, with at most 3 per login, so confirm the user is ready first.
   - The bot sends at most 10 replies per user message; after that, sends fail with `ret=-2 errmsg=prepare failed`.
+- **GitHub:**
+  - Only labels and comments from `allowed_users` count. With your own token, put your own login there; replies are posted as you too, and only the hidden `<!-- openbee -->` marker tells them apart.
+  - Checking that accounts outside `allowed_users` are ignored needs a second account; the plugin's offline tests cover it otherwise.
+  - The API cannot delete issues; close them instead.
 - **Linear:**
   - A test key often belongs to a real workspace whose issues already carry the `openbee` label. Never point a test instance at that label.
   - Call GraphQL from node; Python urllib may fail TLS verification on macOS.

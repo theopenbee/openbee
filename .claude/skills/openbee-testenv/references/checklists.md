@@ -34,3 +34,13 @@ Drive it through the GraphQL API with node:
 2. Create a test issue in an allowed project and state with that label. Expect an `eyes` reaction and a reply comment.
 3. Comment on the issue. Expect a reply.
 4. On teardown, `issueDelete` every test issue and `issueLabelDelete` the label, then verify with a query.
+
+## GitHub (agent-driven, no user steps)
+
+Drive it with `gh` in the test repository from `github.json`; `allowed_users` must list the token's login:
+
+1. Create the label `openbee-e2e` if it's missing.
+2. Open an issue with the label. Expect an `eyes` reaction on the issue and a reply comment starting with `<!-- openbee -->`.
+3. Comment on it without a mention. Expect the comment to arrive and an `eyes` reaction on it.
+4. Comment `@<token login> ...` on an unlabelled issue. Expect nothing in `bee_platform_messages`; with `--set observe_activity=true` it lands in `bee_observations`.
+5. On teardown, close every test issue and delete the label.
