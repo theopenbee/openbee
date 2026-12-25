@@ -1,13 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.24] - 2026-12-24
 
 ### Added
 - Pick each engine's thinking level for workers and Bee.
 - Bee panel edits the Bee's engine, model and thinking.
+- Chat previews render HTML attachments.
 
 ### Changed
 - Settings drop the global model and engine args.
+- Worker constraints open from an icon button.
+
+### Fixed
+- Desktop shows a message sent with Enter.
 
 ## [1.0.23] - 2026-12-24
 
