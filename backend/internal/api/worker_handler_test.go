@@ -264,13 +264,54 @@ func TestWorkerEngineModelsFields(t *testing.T) {
 	}
 }
 
+func TestWorkerEngineEffortsFields(t *testing.T) {
+	e := newEngineModelsEnv(t)
+
+	code, body := e.do(t, http.MethodPost, "/workers", `{"name":"plain"}`)
+	require.Equal(t, http.StatusCreated, code, body)
+	assert.Equal(t, map[string]any{}, body["engine_efforts"])
+
+	code, body = e.do(t, http.MethodPost, "/workers", `{"name":"coder","engine_models":{"pi":"openai/gpt-5"},"engine_efforts":{"opencode":" high ","pi":""}}`)
+	require.Equal(t, http.StatusCreated, code, body)
+	assert.Equal(t, map[string]any{"opencode": "high"}, body["engine_efforts"])
+	id := body["id"].(string)
+
+	code, body = e.do(t, http.MethodGet, "/workers/"+id, "")
+	require.Equal(t, http.StatusOK, code, body)
+	assert.Equal(t, map[string]any{"opencode": "high"}, body["engine_efforts"])
+
+	code, body = e.do(t, http.MethodPut, "/workers/"+id, `{"engine_models":{"pi":"openai/gpt-5-mini"}}`)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.Equal(t, map[string]any{"opencode": "high"}, body["engine_efforts"])
+
+	code, body = e.do(t, http.MethodPut, "/workers/"+id, `{"engine_efforts":{"pi":"xhigh","opencode":""}}`)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.Equal(t, map[string]any{"pi": "xhigh"}, body["engine_efforts"])
+	assert.Equal(t, map[string]any{"pi": "openai/gpt-5-mini"}, body["engine_models"])
+
+	code, body = e.do(t, http.MethodPut, "/workers/"+id, `{"engine_efforts":{}}`)
+	require.Equal(t, http.StatusOK, code, body)
+	assert.Equal(t, map[string]any{}, body["engine_efforts"])
+
+	for _, req := range []struct{ method, path, body string }{
+		{http.MethodPost, "/workers", `{"name":"bad","engine_efforts":{"pi":"--high"}}`},
+		{http.MethodPost, "/workers", `{"name":"bad","engine_efforts":{"codex":"high"}}`},
+		{http.MethodPut, "/workers/" + id, `{"engine_efforts":{"pi":"very high"}}`},
+		{http.MethodPut, "/workers/" + id, `{"engine_efforts":{"claude":"high"}}`},
+	} {
+		code, body = e.do(t, req.method, req.path, req.body)
+		assert.Equal(t, http.StatusBadRequest, code, req.body)
+		assert.Equal(t, "worker_validation", body["code"], req.body)
+	}
+}
+
 func TestEngineModelsEndpoint(t *testing.T) {
 	t.Run("ListsWithGlobalEnv", func(t *testing.T) {
 		e := newEngineModelsEnv(t)
 		_, err := e.envs.Create(env.ScopeGlobal, "", "DEEPSEEK_API_KEY", "sk-global")
 		require.NoError(t, err)
-		e.lister.ModelsFunc = func(context.Context, []string) ([]ai.ModelInfo, error) {
-			return []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}, {ID: "opencode/big-pickle"}}, nil
+		e.lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{Models: []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}, {ID: "opencode/big-pickle"}}}, nil
 		}
 
 		rec := httptest.NewRecorder()
@@ -279,6 +320,38 @@ func TestEngineModelsEndpoint(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, `{"models":[{"id":"deepseek/deepseek-flash","name":"DeepSeek Flash"},{"id":"opencode/big-pickle"}]}`, rec.Body.String())
 		assert.Equal(t, [][]string{{"DEEPSEEK_API_KEY=sk-global"}}, e.lister.ModelCalls())
+	})
+
+	t.Run("ListsEfforts", func(t *testing.T) {
+		e := newEngineModelsEnv(t)
+		e.lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{
+				Models: []ai.ModelInfo{
+					{ID: "x", Name: "X", Efforts: []string{"low", "high"}, DefaultEffort: "low"},
+					{ID: "y"},
+				},
+				Efforts: []string{"low", "medium", "high"},
+			}, nil
+		}
+
+		rec := httptest.NewRecorder()
+		e.router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/engines/opencode/models", nil))
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.JSONEq(t, `{"models":[{"id":"x","name":"X","efforts":["low","high"],"default_effort":"low"},{"id":"y"}],"efforts":["low","medium","high"]}`, rec.Body.String())
+	})
+
+	t.Run("EmptyEffortsStayEmpty", func(t *testing.T) {
+		e := newEngineModelsEnv(t)
+		e.lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{Models: []ai.ModelInfo{{ID: "x"}}, Efforts: []string{}}, nil
+		}
+
+		rec := httptest.NewRecorder()
+		e.router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/engines/opencode/models", nil))
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.JSONEq(t, `{"models":[{"id":"x"}],"efforts":[]}`, rec.Body.String())
 	})
 
 	t.Run("UsesWorkerEnv", func(t *testing.T) {
@@ -294,6 +367,7 @@ func TestEngineModelsEndpoint(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, code, body)
 		assert.Equal(t, []any{}, body["models"])
+		assert.NotContains(t, body, "efforts")
 		assert.Equal(t, [][]string{{"DEEPSEEK_API_KEY=sk-worker"}}, e.lister.ModelCalls())
 	})
 
@@ -301,7 +375,7 @@ func TestEngineModelsEndpoint(t *testing.T) {
 		e := newEngineModelsEnv(t)
 		code, body := e.do(t, http.MethodGet, "/engines/pi/models", "")
 		require.Equal(t, http.StatusOK, code, body)
-		assert.Equal(t, []any{}, body["models"])
+		assert.Equal(t, map[string]any{"models": []any{}}, body)
 	})
 
 	t.Run("UnknownEngine", func(t *testing.T) {
@@ -323,8 +397,8 @@ func TestEngineModelsEndpoint(t *testing.T) {
 
 	t.Run("PluginErrorIsBadGateway", func(t *testing.T) {
 		e := newEngineModelsEnv(t)
-		e.lister.ModelsFunc = func(context.Context, []string) ([]ai.ModelInfo, error) {
-			return nil, errors.New(`unknown method "models"`)
+		e.lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{}, errors.New(`unknown method "models"`)
 		}
 		code, body := e.do(t, http.MethodGet, "/engines/opencode/models", "")
 		assert.Equal(t, http.StatusBadGateway, code)

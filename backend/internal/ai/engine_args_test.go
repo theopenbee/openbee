@@ -47,19 +47,3 @@ func TestParseEngineArgs_UnterminatedQuote(t *testing.T) {
 	})
 	require.Error(t, err)
 }
-
-func TestMergeEngineArgs_AppendsOverrideArgs(t *testing.T) {
-	base := ai.EngineArgsMap{
-		"claude": {"--model", "sonnet", "--verbose"},
-	}
-	override := ai.EngineArgsMap{
-		"claude": {"--model", "opus"},
-		"codex":  {"--model", "o3"},
-	}
-	got := ai.MergeEngineArgs(base, override)
-
-	wantClaude := []string{"--model", "sonnet", "--verbose", "--model", "opus"}
-	require.Equal(t, wantClaude, got["claude"])
-	wantCodex := []string{"--model", "o3"}
-	require.Equal(t, wantCodex, got["codex"])
-}

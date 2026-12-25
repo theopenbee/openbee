@@ -29,7 +29,8 @@ return await openbee.create_worker({
   engine: "<engine>",
   permission_scopes: "read:workers,read:tasks",
   engine_models: { claude: "claude-sonnet-4-6" },
-  engine_args: { claude: "--effort high" },
+  engine_efforts: { claude: "high" },
+  engine_args: { claude: "--verbose" },
 });
 ```
 
@@ -45,6 +46,7 @@ return await openbee.delete_worker({ worker_id: "<id>", delete_work_dir: false }
 - `update_worker` changes only the fields you pass
 - `engine` is one of the enabled engines; leave it out for the server default
 - `engine_models` holds the model per engine, e.g. `{ opencode: "deepseek/deepseek-flash" }`. On update, an empty string removes that engine's model and `{}` clears all of them
+- `engine_efforts` holds the thinking level per engine, e.g. `{ claude: "high" }`, with the same update rules. Set it here, not as a flag in `engine_args`
 - `engine_args` holds extra CLI flags per engine. On update, an empty string removes that engine's flags and `{}` clears all of them
 - `work_dir` is the worker's working directory; on update, pass a new path to change it
 - `delete_work_dir: true` also deletes the working directory from disk
@@ -60,12 +62,14 @@ return await openbee.list_models({ engine: "opencode", worker_id: "<id>" });
 ```
 
 - `list_engines` returns the enabled engines; `default: true` marks the server default, which workers without an `engine` use
-- A worker runs on its own `engine_models` entry for its engine; without one it uses that engine's `default_model`; with neither, the engine's own default
-- You run on the default engine with its `bee_model`, or its `default_model` when `bee_model` is empty
-- `default_model` and `bee_model` are settings only the user can change, in Settings → Models of the web console or desktop app. When asked to change them, say where; do not save them as constraints or change every worker instead
-- `list_models` returns the model ids an engine offers. Take `engine_models` values from it instead of guessing names
+- A worker runs with its own `engine_args`, `engine_models` and `engine_efforts` entries for its engine; without a model or level, the engine's own default
+- You run on the default engine with its `bee_model` and `bee_effort`; empty means the engine's own default
+- Only the user can change `bee_model` and `bee_effort`, in the Bee panel of the web console or desktop app. When asked to change them, say where; do not save them as constraints or change workers instead
+- `list_models` returns `{ models, efforts }`. Take `engine_models` values from `models` instead of guessing names
 - Pass `worker_id` for an existing worker: its Env settings, such as a provider key, can change the list
-- An empty list means the engine does not list its models; use the name the user gave
+- An empty `models` list means the engine does not list its models; use the name the user gave
+- `efforts` lists the engine's levels, weakest first; a model's own `efforts` replace it for that model. Without `efforts` the engine takes no level, so leave `engine_efforts` out; `[]` means it takes one but lists none
+- Map the user's words, in any language, to a level from `list_models`: "think harder" means a higher listed level than the current one, "answer quickly" a lower one
 
 ### Worker Permission Scopes
 

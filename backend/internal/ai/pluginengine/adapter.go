@@ -66,6 +66,7 @@ func (a *Adapter) Run(ctx context.Context, workDir, prompt string, opts ai.RunOp
 		ExtraArgs: opts.ExtraArgs,
 		LogPath:   logPath,
 		Model:     opts.Model,
+		Effort:    opts.Effort,
 	}
 	if params.ExtraArgs == nil {
 		params.ExtraArgs = []string{}
@@ -162,19 +163,44 @@ func (a *Adapter) Check(ctx context.Context) (CheckResult, error) {
 	return res, nil
 }
 
-func (a *Adapter) Models(ctx context.Context, extraEnv []string) ([]ai.ModelInfo, error) {
+func (a *Adapter) Models(ctx context.Context, extraEnv []string) (ai.ModelList, error) {
 	var res modelsResult
 	if err := a.call(ctx, methodModels, struct{}{}, extraEnv, modelsTimeout, &res); err != nil {
-		return nil, err
+		return ai.ModelList{}, err
 	}
 	models := make([]ai.ModelInfo, 0, len(res.Models))
 	for _, m := range res.Models {
 		if m.ID == "" {
 			continue
 		}
-		models = append(models, ai.ModelInfo{ID: m.ID, Name: m.Name})
+		models = append(models, ai.ModelInfo{
+			ID:            m.ID,
+			Name:          m.Name,
+			Efforts:       validEfforts(m.Efforts),
+			DefaultEffort: validEffort(m.DefaultEffort),
+		})
 	}
-	return models, nil
+	return ai.ModelList{Models: models, Efforts: validEfforts(res.Efforts)}, nil
+}
+
+func validEfforts(levels []string) []string {
+	if levels == nil {
+		return nil
+	}
+	out := make([]string, 0, len(levels))
+	for _, level := range levels {
+		if level := validEffort(level); level != "" {
+			out = append(out, level)
+		}
+	}
+	return out
+}
+
+func validEffort(level string) string {
+	if ai.ValidateEffort(level) != nil {
+		return ""
+	}
+	return level
 }
 
 func (a *Adapter) Transcript(ctx context.Context, logPath string) (ai.Transcript, error) {

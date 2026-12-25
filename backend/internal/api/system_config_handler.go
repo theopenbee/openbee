@@ -21,6 +21,7 @@ type engineValidatorForSys interface {
 	ValidateEngine(name string) error
 	ValidateEngineArgs(raw map[string]string) error
 	ValidateEngineModels(raw map[string]string) error
+	ValidateEngineEfforts(raw map[string]string) error
 }
 
 // SystemConfigHandler serves GET /system-configs and PUT /system-configs/:key.
@@ -42,10 +43,9 @@ func NewSystemConfigHandler(store sysConfigStore, validator engineValidatorForSy
 func (h *SystemConfigHandler) Get(c *gin.Context) {
 	ctx := c.Request.Context()
 	keys := []string{
-		model.SystemConfigKeyEngineArgsGlobal,
 		model.SystemConfigKeyEngineArgsBee,
-		model.SystemConfigKeyEngineModelsGlobal,
 		model.SystemConfigKeyEngineModelsBee,
+		model.SystemConfigKeyEngineEffortsBee,
 	}
 	result := make(map[string]string, len(keys)+1)
 	result[model.SystemConfigKeyDefaultEngine] = h.engineCfg.Get()
@@ -89,7 +89,7 @@ func (h *SystemConfigHandler) Set(c *gin.Context) {
 		}
 		h.engineCfg.Set(req.Value)
 
-	case model.SystemConfigKeyEngineArgsGlobal, model.SystemConfigKeyEngineArgsBee:
+	case model.SystemConfigKeyEngineArgsBee:
 		if req.Value != "" && req.Value != "{}" {
 			var raw map[string]string
 			if err := json.Unmarshal([]byte(req.Value), &raw); err != nil {
@@ -115,27 +115,13 @@ func (h *SystemConfigHandler) Set(c *gin.Context) {
 			return
 		}
 
-	case model.SystemConfigKeyEngineModelsGlobal, model.SystemConfigKeyEngineModelsBee:
-		var raw map[string]string
-		if req.Value != "" {
-			if err := json.Unmarshal([]byte(req.Value), &raw); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "value must be a JSON object mapping engine to model"})
-				return
-			}
-		}
-		stored, _, err := h.store.Get(c.Request.Context(), key)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	case model.SystemConfigKeyEngineModelsBee:
+		if !h.setEngineValues(c, key, req.Value, "model", h.validator.ValidateEngineModels) {
 			return
 		}
-		next := ai.CleanEngineModels(raw)
-		changed := changedModels(ai.ParseEngineModelsJSON(stored.Value), next)
-		if err := h.validator.ValidateEngineModels(changed); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		if err := h.store.Set(c.Request.Context(), key, modelsJSON(next)); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+	case model.SystemConfigKeyEngineEffortsBee:
+		if !h.setEngineValues(c, key, req.Value, "effort", h.validator.ValidateEngineEfforts) {
 			return
 		}
 
@@ -147,17 +133,42 @@ func (h *SystemConfigHandler) Set(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func changedModels(stored, next map[string]string) map[string]string {
+func (h *SystemConfigHandler) setEngineValues(c *gin.Context, key, value, kind string, validate func(map[string]string) error) bool {
+	var raw map[string]string
+	if value != "" {
+		if err := json.Unmarshal([]byte(value), &raw); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "value must be a JSON object mapping engine to " + kind})
+			return false
+		}
+	}
+	stored, _, err := h.store.Get(c.Request.Context(), key)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return false
+	}
+	next := ai.CleanEngineValues(raw)
+	if err := validate(changedValues(ai.ParseEngineValuesJSON(stored.Value), next)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return false
+	}
+	if err := h.store.Set(c.Request.Context(), key, valuesJSON(next)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return false
+	}
+	return true
+}
+
+func changedValues(stored, next map[string]string) map[string]string {
 	changed := make(map[string]string)
-	for engine, name := range next {
-		if stored[engine] != name {
-			changed[engine] = name
+	for engine, value := range next {
+		if stored[engine] != value {
+			changed[engine] = value
 		}
 	}
 	return changed
 }
 
-func modelsJSON(models map[string]string) string {
-	b, _ := json.Marshal(models)
+func valuesJSON(values map[string]string) string {
+	b, _ := json.Marshal(values)
 	return string(b)
 }

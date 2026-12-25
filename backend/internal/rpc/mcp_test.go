@@ -117,6 +117,11 @@ func TestMCPBeeSeesFullAPI(t *testing.T) {
 	}
 	assert.Equal(t, 2, strings.Count(desc, "engine_models?: Record<string, string>"))
 	assert.Contains(t, desc, "engine_models: string;")
+	assert.Equal(t, 2, strings.Count(desc, "engine_efforts?: Record<string, string>"))
+	assert.Contains(t, desc, "engine_efforts: string;")
+	assert.Contains(t, desc, "list_engines(): Promise<{ id: string; name: string; default: boolean; bee_model: string; bee_effort: string }[]>")
+	assert.NotContains(t, desc, "default_model")
+	assert.Contains(t, desc, "Promise<{ models: { id: string; name?: string; efforts?: string[]; default_effort?: string }[]; efforts?: string[] }>")
 }
 
 func TestMCPWorkerSeesReadOnlyAPI(t *testing.T) {

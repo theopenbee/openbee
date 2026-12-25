@@ -279,6 +279,42 @@ func TestCallTool_WorkerEngineModels(t *testing.T) {
 	require.ErrorIs(t, err, worker.ErrValidation)
 }
 
+func TestCallTool_WorkerEngineEfforts(t *testing.T) {
+	s := setupServerWithMessaging(t)
+	w := mustCreateWorker(t, s, map[string]any{"name": "Coder", "engine_efforts": map[string]any{"claude": " high "}})
+	assert.JSONEq(t, `{"claude":"high"}`, w.EngineEfforts)
+	assert.Contains(t, decodeResult(t, w), "engine_efforts")
+
+	result, err := s.CallTool(context.Background(), "update_worker", mustMarshal(t, map[string]any{
+		"worker_id":      w.ID,
+		"engine_efforts": map[string]any{"claude": "max"},
+	}))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"claude":"max"}`, result.(model.Worker).EngineEfforts)
+
+	result, err = s.CallTool(context.Background(), "update_worker", mustMarshal(t, map[string]any{
+		"worker_id":   w.ID,
+		"description": "edited",
+	}))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"claude":"max"}`, result.(model.Worker).EngineEfforts)
+
+	result, err = s.CallTool(context.Background(), "update_worker", mustMarshal(t, map[string]any{
+		"worker_id":      w.ID,
+		"engine_efforts": map[string]any{"claude": ""},
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "{}", result.(model.Worker).EngineEfforts)
+
+	_, err = s.CallTool(context.Background(), "create_worker", mustMarshal(t, map[string]any{"name": "Bad", "engine_efforts": map[string]any{"claude": "--high"}}))
+	require.ErrorIs(t, err, worker.ErrValidation)
+	_, err = s.CallTool(context.Background(), "update_worker", mustMarshal(t, map[string]any{
+		"worker_id":      w.ID,
+		"engine_efforts": map[string]any{"codex": "high"},
+	}))
+	require.ErrorIs(t, err, worker.ErrValidation)
+}
+
 func TestCallTool_DeleteWorker(t *testing.T) {
 	s := setupServerWithMessaging(t)
 	w := mustCreateWorker(t, s, map[string]any{"name": "Bot"})

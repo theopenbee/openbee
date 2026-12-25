@@ -228,6 +228,7 @@ func (s *Server) toolCreateWorker(args json.RawMessage) (any, error) {
 		PermissionScopes string            `json:"permission_scopes"`
 		EngineArgs       map[string]string `json:"engine_args"`
 		EngineModels     map[string]string `json:"engine_models"`
+		EngineEfforts    map[string]string `json:"engine_efforts"`
 	}
 	if err := json.Unmarshal(args, &params); err != nil {
 		return nil, fmt.Errorf("invalid args: %w", err)
@@ -261,6 +262,7 @@ func (s *Server) toolCreateWorker(args json.RawMessage) (any, error) {
 		PermissionScopes: params.PermissionScopes,
 		EngineArgs:       engineArgs,
 		EngineModels:     params.EngineModels,
+		EngineEfforts:    params.EngineEfforts,
 	})
 	if err != nil {
 		return nil, err
@@ -287,25 +289,26 @@ func (s *Server) toolUpdateWorker(args json.RawMessage) (any, error) {
 }
 
 type engineSummary struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Default      bool   `json:"default"`
-	DefaultModel string `json:"default_model"`
-	BeeModel     string `json:"bee_model"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Default   bool   `json:"default"`
+	BeeModel  string `json:"bee_model"`
+	BeeEffort string `json:"bee_effort"`
 }
 
 func (s *Server) toolListEngines(ctx context.Context) []engineSummary {
 	defaultEngine := s.manager.DefaultEngine()
-	defaultModels, beeModels := s.manager.ModelSettings(ctx)
+	beeModels := s.manager.BeeModels(ctx)
+	beeEfforts := s.manager.BeeEfforts(ctx)
 	engines := s.manager.Engines()
 	out := make([]engineSummary, 0, len(engines))
 	for _, e := range engines {
 		out = append(out, engineSummary{
-			ID:           e.ID,
-			Name:         engineName(e),
-			Default:      e.ID == defaultEngine,
-			DefaultModel: defaultModels[e.ID],
-			BeeModel:     beeModels[e.ID],
+			ID:        e.ID,
+			Name:      engineName(e),
+			Default:   e.ID == defaultEngine,
+			BeeModel:  beeModels[e.ID],
+			BeeEffort: beeEfforts[e.ID],
 		})
 	}
 	return out
@@ -334,14 +337,14 @@ func (s *Server) toolListModels(ctx context.Context, args json.RawMessage) (any,
 	if params.Engine == "" {
 		return nil, fmt.Errorf("engine is required")
 	}
-	models, err := s.manager.EngineModels(ctx, params.Engine, params.WorkerID)
+	list, err := s.manager.EngineModels(ctx, params.Engine, params.WorkerID)
 	if errors.Is(err, worker.ErrNotFound) {
 		return nil, fmt.Errorf("worker %s not found", params.WorkerID)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list %s models: %w", params.Engine, err)
 	}
-	return models, nil
+	return list, nil
 }
 
 func (s *Server) toolDeleteWorker(ctx context.Context, args json.RawMessage) (any, error) {

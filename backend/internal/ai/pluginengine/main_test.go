@@ -107,6 +107,17 @@ func runFakeEngine(mode string) int {
 			{"id": "opencode/big-pickle"},
 			{"id": "", "name": "Nameless"},
 		}}})
+	case "models-efforts":
+		respond(map[string]any{"result": map[string]any{
+			"models": []map[string]any{
+				{"id": "opus", "name": "Opus", "efforts": []string{"low", "high", "max"}, "default_effort": "high"},
+				{"id": "haiku", "efforts": []string{}, "default_effort": "-bad"},
+				{"id": "sonnet"},
+			},
+			"efforts": []string{"low", "", "medium", "very high", "high"},
+		}})
+	case "models-empty-efforts":
+		respond(map[string]any{"result": map[string]any{"models": []map[string]any{{"id": "opus"}}, "efforts": []string{}}})
 	case "transcript":
 		writeRecord(rec)
 		respond(map[string]any{"result": map[string]any{"steps": []map[string]any{

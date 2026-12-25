@@ -24,6 +24,7 @@ type CreateWorkerParams struct {
 	Engine           string
 	EngineArgs       string // JSON: map[engine]rawCLIString
 	EngineModels     map[string]string
+	EngineEfforts    map[string]string
 	Avatar           string
 }
 
@@ -36,15 +37,16 @@ type UpdateWorkerParams struct {
 	PermissionScopes *string `json:"permission_scopes"`
 	Engine           *string `json:"engine"`
 	// nil = no change; empty map clears all; per-engine empty string deletes that entry.
-	EngineArgs   map[string]string `json:"engine_args"`
-	EngineModels map[string]string `json:"engine_models"`
-	Avatar       *string           `json:"avatar"`
+	EngineArgs    map[string]string `json:"engine_args"`
+	EngineModels  map[string]string `json:"engine_models"`
+	EngineEfforts map[string]string `json:"engine_efforts"`
+	Avatar        *string           `json:"avatar"`
 }
 
 func (p UpdateWorkerParams) HasChanges() bool {
 	return p.Name != nil || p.Description != nil || p.Constraints != nil ||
 		p.WorkDir != nil || p.PermissionScopes != nil || p.Engine != nil || p.EngineArgs != nil ||
-		p.EngineModels != nil || p.Avatar != nil
+		p.EngineModels != nil || p.EngineEfforts != nil || p.Avatar != nil
 }
 
 func (p UpdateWorkerParams) Validate() error {
@@ -76,16 +78,21 @@ func (p UpdateWorkerParams) validateEngineChanges(m *Manager, current model.Work
 			return fmt.Errorf("%w: %w", err, ErrValidation)
 		}
 	}
-	if len(p.EngineModels) > 0 {
-		changed, err := changedEngineEntries(current.EngineModels, p.EngineModels, "engine_models")
-		if err != nil {
-			return err
-		}
-		if err := m.ValidateEngineModels(changed); err != nil {
-			return err
-		}
+	if err := validateChangedEngineEntries(current.EngineModels, p.EngineModels, "engine_models", m.ValidateEngineModels); err != nil {
+		return err
 	}
-	return nil
+	return validateChangedEngineEntries(current.EngineEfforts, p.EngineEfforts, "engine_efforts", m.ValidateEngineEfforts)
+}
+
+func validateChangedEngineEntries(stored string, submitted map[string]string, field string, validate func(map[string]string) error) error {
+	if len(submitted) == 0 {
+		return nil
+	}
+	changed, err := changedEngineEntries(stored, submitted, field)
+	if err != nil {
+		return err
+	}
+	return validate(changed)
 }
 
 func ChangedEngineArgs(stored string, submitted map[string]string) (map[string]string, error) {
@@ -140,7 +147,7 @@ func mergeEngineEntries(stored string, submitted map[string]string, field string
 	return string(b), nil
 }
 
-func trimEngineModels(raw map[string]string) map[string]string {
+func trimEngineValues(raw map[string]string) map[string]string {
 	if raw == nil {
 		return nil
 	}
@@ -184,23 +191,30 @@ func (p UpdateWorkerParams) ApplyTo(w *model.Worker) error {
 		}
 		w.EngineModels = merged
 	}
+	if p.EngineEfforts != nil {
+		merged, err := mergeEngineEntries(w.EngineEfforts, p.EngineEfforts, "engine_efforts")
+		if err != nil {
+			return err
+		}
+		w.EngineEfforts = merged
+	}
 	if p.Avatar != nil {
 		w.Avatar = *p.Avatar
 	}
 	return nil
 }
 
-func (m *Manager) engineModelsJSON(raw map[string]string) (string, error) {
-	models := make(map[string]string, len(raw))
-	for engine, value := range trimEngineModels(raw) {
+func engineValuesJSON(raw map[string]string, validate func(map[string]string) error) (string, error) {
+	values := make(map[string]string, len(raw))
+	for engine, value := range trimEngineValues(raw) {
 		if value != "" {
-			models[engine] = value
+			values[engine] = value
 		}
 	}
-	if err := m.ValidateEngineModels(models); err != nil {
+	if err := validate(values); err != nil {
 		return "", err
 	}
-	b, _ := json.Marshal(models)
+	b, _ := json.Marshal(values)
 	return string(b), nil
 }
 
@@ -232,7 +246,8 @@ func (m *Manager) UpdateWorker(id string, p UpdateWorkerParams) (model.Worker, e
 		}
 		return model.Worker{}, fmt.Errorf("get worker: %w", err)
 	}
-	p.EngineModels = trimEngineModels(p.EngineModels)
+	p.EngineModels = trimEngineValues(p.EngineModels)
+	p.EngineEfforts = trimEngineValues(p.EngineEfforts)
 	if err := p.validateEngineChanges(m, w); err != nil {
 		return model.Worker{}, err
 	}
@@ -273,7 +288,11 @@ func (m *Manager) CreateWorker(p CreateWorkerParams) (model.Worker, error) {
 	if err := m.validateWorkerName(p.Name, ""); err != nil {
 		return model.Worker{}, err
 	}
-	engineModels, err := m.engineModelsJSON(p.EngineModels)
+	engineModels, err := engineValuesJSON(p.EngineModels, m.ValidateEngineModels)
+	if err != nil {
+		return model.Worker{}, err
+	}
+	engineEfforts, err := engineValuesJSON(p.EngineEfforts, m.ValidateEngineEfforts)
 	if err != nil {
 		return model.Worker{}, err
 	}
@@ -303,6 +322,7 @@ func (m *Manager) CreateWorker(p CreateWorkerParams) (model.Worker, error) {
 		Engine:           p.Engine,
 		EngineArgs:       engineArgs,
 		EngineModels:     engineModels,
+		EngineEfforts:    engineEfforts,
 		PermissionScopes: p.PermissionScopes,
 		Avatar:           p.Avatar,
 	}

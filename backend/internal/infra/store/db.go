@@ -655,6 +655,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_observations_platform_msg_id ON bee_observ
 CREATE INDEX IF NOT EXISTS idx_observations_observed_at ON bee_observations(observed_at);
 CREATE INDEX IF NOT EXISTS idx_observations_chat_observed_at ON bee_observations(platform, chat_id, observed_at);`,
 	},
+	{
+		version: 69,
+		name:    "add_engine_efforts_to_workers",
+		sql:     `ALTER TABLE bee_workers ADD COLUMN engine_efforts TEXT NOT NULL DEFAULT '{}'`,
+	},
+	{
+		version: 70,
+		name:    "move_effort_args_to_engine_efforts",
+		run:     moveEffortArgs,
+	},
+	{
+		version: 71,
+		name:    "fold_global_engine_settings_into_workers_and_bee",
+		run:     foldGlobalEngineSettings,
+	},
 }
 
 type whereBuilder struct {

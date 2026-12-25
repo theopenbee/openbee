@@ -23,6 +23,7 @@ type RunOptions struct {
 	ExtraEnv    []string // additional KEY=VALUE env vars to inject
 	ExtraArgs   []string // additional CLI args to pass to the engine
 	Model       string
+	Effort      string
 	ExecutionID string
 }
 
@@ -77,12 +78,19 @@ type EngineAdapter interface {
 }
 
 type ModelInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name,omitempty"`
+	Efforts       []string `json:"efforts,omitempty"`
+	DefaultEffort string   `json:"default_effort,omitempty"`
+}
+
+type ModelList struct {
+	Models  []ModelInfo `json:"models"`
+	Efforts []string    `json:"efforts,omitzero"`
 }
 
 type ModelLister interface {
-	Models(ctx context.Context, extraEnv []string) ([]ModelInfo, error)
+	Models(ctx context.Context, extraEnv []string) (ModelList, error)
 }
 
 type TranscriptStep struct {

@@ -32,11 +32,14 @@ func (s *WorkerStore) Create(w model.Worker) (model.Worker, error) {
 	if w.EngineModels == "" {
 		w.EngineModels = "{}"
 	}
+	if w.EngineEfforts == "" {
+		w.EngineEfforts = "{}"
+	}
 	_, err := s.db.Exec(
-		`INSERT INTO bee_workers (id, name, description, constraints, work_dir, engine, engine_args, engine_models, status, permission_scopes, avatar, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO bee_workers (id, name, description, constraints, work_dir, engine, engine_args, engine_models, engine_efforts, status, permission_scopes, avatar, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		w.ID, w.Name, w.Description, w.Constraints, w.WorkDir, w.Engine,
-		w.EngineArgs, w.EngineModels, w.Status, w.PermissionScopes, w.Avatar, w.CreatedAt, w.UpdatedAt,
+		w.EngineArgs, w.EngineModels, w.EngineEfforts, w.Status, w.PermissionScopes, w.Avatar, w.CreatedAt, w.UpdatedAt,
 	)
 	if err != nil {
 		return model.Worker{}, fmt.Errorf("insert worker: %w", err)
@@ -44,13 +47,13 @@ func (s *WorkerStore) Create(w model.Worker) (model.Worker, error) {
 	return w, nil
 }
 
-const workerColumns = `id, name, description, constraints, work_dir, engine, engine_args, engine_models, status, permission_scopes, avatar, created_at, updated_at`
+const workerColumns = `id, name, description, constraints, work_dir, engine, engine_args, engine_models, engine_efforts, status, permission_scopes, avatar, created_at, updated_at`
 
 func scanWorker(scanner interface{ Scan(...any) error }) (model.Worker, error) {
 	var w model.Worker
 	err := scanner.Scan(
 		&w.ID, &w.Name, &w.Description, &w.Constraints,
-		&w.WorkDir, &w.Engine, &w.EngineArgs, &w.EngineModels, &w.Status, &w.PermissionScopes, &w.Avatar, &w.CreatedAt, &w.UpdatedAt,
+		&w.WorkDir, &w.Engine, &w.EngineArgs, &w.EngineModels, &w.EngineEfforts, &w.Status, &w.PermissionScopes, &w.Avatar, &w.CreatedAt, &w.UpdatedAt,
 	)
 	if err != nil {
 		return model.Worker{}, err
@@ -213,10 +216,10 @@ func (s *WorkerStore) ListFiltered(ctx context.Context, filter WorkerFilter, lim
 func (s *WorkerStore) Update(w model.Worker) (model.Worker, error) {
 	w.UpdatedAt = time.Now().UnixMilli()
 	_, err := s.db.Exec(
-		`UPDATE bee_workers SET name=?, description=?, constraints=?, work_dir=?, engine=?, engine_args=?, engine_models=?, status=?, permission_scopes=?, avatar=?, updated_at=?
+		`UPDATE bee_workers SET name=?, description=?, constraints=?, work_dir=?, engine=?, engine_args=?, engine_models=?, engine_efforts=?, status=?, permission_scopes=?, avatar=?, updated_at=?
 		 WHERE id=?`,
 		w.Name, w.Description, w.Constraints, w.WorkDir, w.Engine,
-		w.EngineArgs, w.EngineModels, w.Status, w.PermissionScopes, w.Avatar, w.UpdatedAt, w.ID,
+		w.EngineArgs, w.EngineModels, w.EngineEfforts, w.Status, w.PermissionScopes, w.Avatar, w.UpdatedAt, w.ID,
 	)
 	if err != nil {
 		return model.Worker{}, fmt.Errorf("update worker: %w", err)

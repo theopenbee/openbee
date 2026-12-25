@@ -880,7 +880,7 @@ func TestCreateWorker_EngineModels(t *testing.T) {
 		long := strings.Repeat("模", 200)
 		w, err := mgr.CreateWorker(CreateWorkerParams{Name: "long", EngineModels: map[string]string{"pi": long}})
 		require.NoError(t, err)
-		assert.Equal(t, long, mgr.resolveModel(context.Background(), w, "pi"))
+		assert.Equal(t, long, ai.ParseEngineValuesJSON(w.EngineModels)["pi"])
 	})
 }
 
@@ -995,37 +995,232 @@ func (m mapSystemConfigs) Get(_ context.Context, key string) (model.SystemConfig
 	return model.SystemConfig{Key: key, Value: value}, ok, nil
 }
 
-func TestExecuteWorker_FallsBackToGlobalModel(t *testing.T) {
+func TestExecuteWorker_UsesOnlyOwnEngineSettings(t *testing.T) {
 	pi := &aitest.Engine{RunFunc: (&mockEngine{}).Run}
 	opencode := &aitest.Engine{RunFunc: (&mockEngine{}).Run}
 	src := aitest.NewSource(map[string]ai.EngineAdapter{"pi": pi, "opencode": opencode})
 	mgr := newTestManagerWithSource(t, src, "pi", nil)
-	mgr.sysConfigStore = mapSystemConfigs{model.SystemConfigKeyEngineModelsGlobal: `{"pi":"deepseek/deepseek-flash"}`}
+	mgr.sysConfigStore = mapSystemConfigs{
+		"engine_args_global":                  `{"pi":"--no-tools"}`,
+		"engine_models_global":                `{"pi":"deepseek/deepseek-flash"}`,
+		"engine_efforts_global":               `{"pi":"high"}`,
+		model.SystemConfigKeyEngineArgsBee:    `{"pi":"--bee"}`,
+		model.SystemConfigKeyEngineModelsBee:  `{"pi":"bee/model"}`,
+		model.SystemConfigKeyEngineEffortsBee: `{"pi":"low"}`,
+	}
 
-	own, err := mgr.CreateWorker(CreateWorkerParams{Name: "own", EngineModels: map[string]string{"pi": "openai/gpt-5"}})
+	own, err := mgr.CreateWorker(CreateWorkerParams{
+		Name:          "own",
+		EngineArgs:    `{"pi":"--verbose 'a b'"}`,
+		EngineModels:  map[string]string{"pi": "openai/gpt-5"},
+		EngineEfforts: map[string]string{"pi": "xhigh"},
+	})
 	require.NoError(t, err)
-	inherits, err := mgr.CreateWorker(CreateWorkerParams{Name: "inherits"})
+	bare, err := mgr.CreateWorker(CreateWorkerParams{Name: "bare"})
 	require.NoError(t, err)
 	other, err := mgr.CreateWorker(CreateWorkerParams{Name: "other", Engine: "opencode"})
 	require.NoError(t, err)
 
-	for i, w := range []model.Worker{own, inherits, other} {
+	for i, w := range []model.Worker{own, bare, other} {
 		_, err := mgr.ExecuteWorker(context.Background(), ExecuteRequest{WorkerID: w.ID, TriggerInput: "hi", SessionID: "s" + strconv.Itoa(i)})
 		require.NoError(t, err)
 	}
 
 	require.Len(t, pi.Runs(), 2)
-	assert.Equal(t, "openai/gpt-5", pi.Runs()[0].Model)
-	assert.Equal(t, "deepseek/deepseek-flash", pi.Runs()[1].Model)
 	require.Len(t, opencode.Runs(), 1)
-	assert.Equal(t, "", opencode.Runs()[0].Model)
+	assert.Equal(t, []string{"--verbose", "a b"}, pi.Runs()[0].ExtraArgs)
+	assert.Equal(t, "openai/gpt-5", pi.Runs()[0].Model)
+	assert.Equal(t, "xhigh", pi.Runs()[0].Effort)
+	for _, run := range []ai.RunOptions{pi.Runs()[1], opencode.Runs()[0]} {
+		assert.Empty(t, run.ExtraArgs)
+		assert.Equal(t, "", run.Model)
+		assert.Equal(t, "", run.Effort)
+	}
+}
+
+func TestCreateWorker_EngineEfforts(t *testing.T) {
+	src := aitest.NewSource(map[string]ai.EngineAdapter{"pi": &aitest.Engine{}, "claude": &aitest.Engine{}})
+
+	t.Run("TrimsAndDropsEmpty", func(t *testing.T) {
+		mgr := newTestManagerWithSource(t, src, "pi", nil)
+		w, err := mgr.CreateWorker(CreateWorkerParams{
+			Name:          "coder",
+			EngineEfforts: map[string]string{"claude": "  high  ", "pi": "   "},
+		})
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"claude":"high"}`, w.EngineEfforts)
+		stored, err := mgr.workerStore.GetByID(w.ID)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"claude":"high"}`, stored.EngineEfforts)
+	})
+
+	t.Run("NilStoresEmptyObject", func(t *testing.T) {
+		mgr := newTestManagerWithSource(t, src, "pi", nil)
+		w, err := mgr.CreateWorker(CreateWorkerParams{Name: "plain"})
+		require.NoError(t, err)
+		assert.Equal(t, "{}", w.EngineEfforts)
+	})
+
+	cases := []struct {
+		name    string
+		efforts map[string]string
+		want    string
+	}{
+		{name: "UnknownEngine", efforts: map[string]string{"codex": "high"}, want: `engine_efforts["codex"]: engine "codex" is not installed or enabled`},
+		{name: "EmptyEngineName", efforts: map[string]string{"": "high"}, want: "engine_efforts contains an empty engine name"},
+		{name: "InnerWhitespace", efforts: map[string]string{"pi": "very high"}, want: "effort must not contain whitespace or control characters"},
+		{name: "LeadingDash", efforts: map[string]string{"pi": "--high"}, want: `effort must not start with "-"`},
+		{name: "TooLong", efforts: map[string]string{"pi": strings.Repeat("e", 65)}, want: "effort is longer than 64 characters"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mgr := newTestManagerWithSource(t, src, "pi", nil)
+			workDir := filepath.Join(t.TempDir(), "never-created")
+			_, err := mgr.CreateWorker(CreateWorkerParams{Name: "bad", WorkDir: workDir, EngineEfforts: tc.efforts})
+			require.ErrorIs(t, err, ErrValidation)
+			assert.Contains(t, err.Error(), tc.want)
+			_, statErr := os.Stat(workDir)
+			assert.True(t, os.IsNotExist(statErr))
+			exists, err := mgr.workerStore.ExistsByName("bad", "")
+			require.NoError(t, err)
+			assert.False(t, exists)
+		})
+	}
+
+	t.Run("MaxLengthAccepted", func(t *testing.T) {
+		mgr := newTestManagerWithSource(t, src, "pi", nil)
+		long := strings.Repeat("思", 64)
+		w, err := mgr.CreateWorker(CreateWorkerParams{Name: "long", EngineEfforts: map[string]string{"pi": long}})
+		require.NoError(t, err)
+		assert.Equal(t, long, ai.ParseEngineValuesJSON(w.EngineEfforts)["pi"])
+	})
+}
+
+func TestUpdateWorker_EngineEfforts(t *testing.T) {
+	newWorker := func(t *testing.T) (*Manager, *aitest.Source, model.Worker) {
+		t.Helper()
+		src := aitest.NewSource(map[string]ai.EngineAdapter{"pi": &aitest.Engine{}, "claude": &aitest.Engine{}, "codex": &aitest.Engine{}})
+		mgr := newTestManagerWithSource(t, src, "pi", nil)
+		w, err := mgr.CreateWorker(CreateWorkerParams{
+			Name:          "coder",
+			EngineModels:  map[string]string{"claude": "opus"},
+			EngineEfforts: map[string]string{"claude": "high", "codex": "low"},
+		})
+		require.NoError(t, err)
+		return mgr, src, w
+	}
+
+	t.Run("NilLeavesEfforts", func(t *testing.T) {
+		mgr, _, w := newWorker(t)
+		updated, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{EngineModels: map[string]string{"claude": "sonnet"}})
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"claude":"high","codex":"low"}`, updated.EngineEfforts)
+		assert.JSONEq(t, `{"claude":"sonnet"}`, updated.EngineModels)
+	})
+
+	t.Run("SetTrimmedAndRemove", func(t *testing.T) {
+		mgr, _, w := newWorker(t)
+		updated, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{
+			EngineEfforts: map[string]string{"pi": " xhigh ", "codex": "", "claude": "  "},
+		})
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"pi":"xhigh"}`, updated.EngineEfforts)
+		assert.JSONEq(t, `{"claude":"opus"}`, updated.EngineModels)
+		stored, err := mgr.workerStore.GetByID(w.ID)
+		require.NoError(t, err)
+		assert.Equal(t, updated.EngineEfforts, stored.EngineEfforts)
+	})
+
+	t.Run("EmptyMapClearsAll", func(t *testing.T) {
+		mgr, _, w := newWorker(t)
+		updated, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{EngineEfforts: map[string]string{}})
+		require.NoError(t, err)
+		assert.Equal(t, "{}", updated.EngineEfforts)
+	})
+
+	t.Run("UnchangedEffortForUninstalledEngineSucceeds", func(t *testing.T) {
+		mgr, src, w := newWorker(t)
+		src.Remove("codex")
+		updated, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{
+			EngineEfforts: map[string]string{"codex": "low", "claude": "max"},
+		})
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"claude":"max","codex":"low"}`, updated.EngineEfforts)
+	})
+
+	t.Run("ChangedEffortForUninstalledEngineFails", func(t *testing.T) {
+		mgr, src, w := newWorker(t)
+		src.Remove("codex")
+		_, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{EngineEfforts: map[string]string{"codex": "high"}})
+		require.ErrorIs(t, err, ErrValidation)
+		assert.True(t, ai.IsEngineMissing(err))
+	})
+
+	t.Run("InvalidEffortFails", func(t *testing.T) {
+		mgr, _, w := newWorker(t)
+		for _, bad := range []string{"-e", "a b", "a\tb", strings.Repeat("x", 65)} {
+			_, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{EngineEfforts: map[string]string{"pi": bad}})
+			require.ErrorIs(t, err, ErrValidation, bad)
+		}
+		_, err := mgr.UpdateWorker(w.ID, UpdateWorkerParams{EngineEfforts: map[string]string{"": "x"}})
+		require.ErrorIs(t, err, ErrValidation)
+		stored, err := mgr.workerStore.GetByID(w.ID)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"claude":"high","codex":"low"}`, stored.EngineEfforts)
+	})
+}
+
+func TestExecuteWorker_PassesOwnEffortForItsEngine(t *testing.T) {
+	pi := &aitest.Engine{RunFunc: (&mockEngine{}).Run}
+	claude := &aitest.Engine{RunFunc: (&mockEngine{}).Run}
+	src := aitest.NewSource(map[string]ai.EngineAdapter{"pi": pi, "claude": claude})
+	mgr := newTestManagerWithSource(t, src, "pi", nil)
+
+	own, err := mgr.CreateWorker(CreateWorkerParams{Name: "own", EngineEfforts: map[string]string{"pi": "xhigh", "claude": "max"}})
+	require.NoError(t, err)
+	empty, err := mgr.CreateWorker(CreateWorkerParams{Name: "empty"})
+	require.NoError(t, err)
+	pinned, err := mgr.CreateWorker(CreateWorkerParams{Name: "pinned", Engine: "claude", EngineEfforts: map[string]string{"claude": "max"}})
+	require.NoError(t, err)
+	bare, err := mgr.CreateWorker(CreateWorkerParams{Name: "bare", Engine: "claude", EngineEfforts: map[string]string{"pi": "xhigh"}})
+	require.NoError(t, err)
+
+	for i, w := range []model.Worker{own, empty, pinned, bare} {
+		_, err := mgr.ExecuteWorker(context.Background(), ExecuteRequest{WorkerID: w.ID, TriggerInput: "hi", SessionID: "s" + strconv.Itoa(i)})
+		require.NoError(t, err)
+	}
+
+	require.Len(t, pi.Runs(), 2)
+	assert.Equal(t, "xhigh", pi.Runs()[0].Effort)
+	assert.Equal(t, "", pi.Runs()[1].Effort)
+	require.Len(t, claude.Runs(), 2)
+	assert.Equal(t, "max", claude.Runs()[0].Effort)
+	assert.Equal(t, "", claude.Runs()[1].Effort)
+}
+
+func TestManager_BeeSettings(t *testing.T) {
+	mgr := newTestManagerWithSource(t, aitest.NewSource(map[string]ai.EngineAdapter{"pi": &aitest.Engine{}}), "pi", nil)
+	assert.Nil(t, mgr.BeeModels(context.Background()))
+	assert.Nil(t, mgr.BeeEfforts(context.Background()))
+
+	mgr.sysConfigStore = mapSystemConfigs{
+		"engine_models_global":                `{"claude":"sonnet"}`,
+		model.SystemConfigKeyEngineModelsBee:  `{"pi":" deepseek/deepseek-flash ","claude":""}`,
+		"engine_efforts_global":               `{"claude":"high"}`,
+		model.SystemConfigKeyEngineEffortsBee: `{`,
+	}
+	assert.Equal(t, map[string]string{"pi": "deepseek/deepseek-flash"}, mgr.BeeModels(context.Background()))
+	assert.Nil(t, mgr.BeeEfforts(context.Background()))
 }
 
 func TestManager_EngineModels(t *testing.T) {
 	newModelsManager := func(t *testing.T) (*Manager, *aitest.ModelEngine, *aitest.Source) {
 		t.Helper()
-		lister := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) ([]ai.ModelInfo, error) {
-			return []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}}, nil
+		lister := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{
+				Models:  []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Efforts: []string{"high"}}},
+				Efforts: []string{"low", "high"},
+			}, nil
 		}}
 		src := aitest.NewSource(map[string]ai.EngineAdapter{"opencode": lister, "pi": &aitest.Engine{}})
 		mgr := newTestManagerWithSource(t, src, "pi", nil)
@@ -1040,7 +1235,10 @@ func TestManager_EngineModels(t *testing.T) {
 		mgr, lister, _ := newModelsManager(t)
 		got, err := mgr.EngineModels(context.Background(), "opencode", "")
 		require.NoError(t, err)
-		assert.Equal(t, []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}}, got)
+		assert.Equal(t, ai.ModelList{
+			Models:  []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Efforts: []string{"high"}}},
+			Efforts: []string{"low", "high"},
+		}, got)
 		assert.Equal(t, [][]string{{"FAKE_GLOBAL=g", "FAKE_SHARED=global"}}, lister.ModelCalls())
 	})
 
@@ -1076,8 +1274,9 @@ func TestManager_EngineModels(t *testing.T) {
 		mgr, _, _ := newModelsManager(t)
 		got, err := mgr.EngineModels(context.Background(), "pi", "")
 		require.NoError(t, err)
-		assert.NotNil(t, got)
-		assert.Empty(t, got)
+		assert.NotNil(t, got.Models)
+		assert.Empty(t, got.Models)
+		assert.Nil(t, got.Efforts)
 	})
 
 	t.Run("NilListBecomesEmpty", func(t *testing.T) {
@@ -1085,14 +1284,27 @@ func TestManager_EngineModels(t *testing.T) {
 		lister.ModelsFunc = nil
 		got, err := mgr.EngineModels(context.Background(), "opencode", "")
 		require.NoError(t, err)
-		assert.NotNil(t, got)
-		assert.Empty(t, got)
+		assert.NotNil(t, got.Models)
+		assert.Empty(t, got.Models)
+		assert.Nil(t, got.Efforts)
+	})
+
+	t.Run("EmptyEffortsKept", func(t *testing.T) {
+		mgr, lister, _ := newModelsManager(t)
+		lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{Efforts: []string{}}, nil
+		}
+		got, err := mgr.EngineModels(context.Background(), "opencode", "")
+		require.NoError(t, err)
+		assert.NotNil(t, got.Models)
+		assert.NotNil(t, got.Efforts)
+		assert.Empty(t, got.Efforts)
 	})
 
 	t.Run("PluginError", func(t *testing.T) {
 		mgr, lister, _ := newModelsManager(t)
-		lister.ModelsFunc = func(context.Context, []string) ([]ai.ModelInfo, error) {
-			return nil, errors.New(`unknown method "models"`)
+		lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+			return ai.ModelList{}, errors.New(`unknown method "models"`)
 		}
 		_, err := mgr.EngineModels(context.Background(), "opencode", "")
 		var modelsErr *EngineModelsError

@@ -40,6 +40,7 @@ type runParams struct {
 	ExtraArgs []string   `json:"extra_args"`
 	LogPath   string     `json:"log_path"`
 	Model     string     `json:"model,omitempty"`
+	Effort    string     `json:"effort,omitempty"`
 	MCP       *mcpParams `json:"mcp,omitempty"`
 }
 
@@ -85,12 +86,15 @@ type usageEntry struct {
 }
 
 type modelsResult struct {
-	Models []modelEntry `json:"models"`
+	Models  []modelEntry `json:"models"`
+	Efforts []string     `json:"efforts"`
 }
 
 type modelEntry struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Efforts       []string `json:"efforts"`
+	DefaultEffort string   `json:"default_effort"`
 }
 
 type response struct {

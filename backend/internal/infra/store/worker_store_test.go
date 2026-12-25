@@ -156,6 +156,35 @@ func TestWorkerStore_EngineModels(t *testing.T) {
 	assert.Equal(t, map[string]string{"plain": "{}", "coder": `{"pi":"openai/gpt-5"}`}, models)
 }
 
+func TestWorkerStore_EngineEfforts(t *testing.T) {
+	ws := setupTestDB(t)
+
+	plain, err := ws.Create(model.Worker{Name: "plain", WorkDir: "/tmp/plain"})
+	require.NoError(t, err)
+	assert.Equal(t, "{}", plain.EngineEfforts)
+	got, err := ws.GetByID(plain.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "{}", got.EngineEfforts)
+
+	w, err := ws.Create(model.Worker{Name: "coder", WorkDir: "/tmp/coder", EngineModels: `{"claude":"opus"}`, EngineEfforts: `{"claude":"high"}`})
+	require.NoError(t, err)
+	got, err = ws.GetByID(w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, `{"claude":"high"}`, got.EngineEfforts)
+	assert.Equal(t, `{"claude":"opus"}`, got.EngineModels)
+
+	got.EngineEfforts = `{"pi":"xhigh"}`
+	_, err = ws.Update(got)
+	require.NoError(t, err)
+	list, err := ws.List()
+	require.NoError(t, err)
+	efforts := map[string]string{}
+	for _, item := range list {
+		efforts[item.Name] = item.EngineEfforts
+	}
+	assert.Equal(t, map[string]string{"plain": "{}", "coder": `{"pi":"xhigh"}`}, efforts)
+}
+
 func TestWorkerStore_CountByStatus(t *testing.T) {
 	db := newTestDB(t,
 		`INSERT INTO bee_workers (id,name,work_dir,status,created_at,updated_at) VALUES ('w1','a','/tmp','idle',0,0)`,

@@ -126,8 +126,9 @@ func TestRun_SendsRequestFields(t *testing.T) {
 			Role:      ai.RoleWorker,
 			APIKey:    "secret-key-123",
 			ExtraEnv:  []string{"FAKE_EXTRA=from-worker"},
-			ExtraArgs: []string{"--effort", "high"},
+			ExtraArgs: []string{"--verbose"},
 			Model:     "deepseek/deepseek-flash",
+			Effort:    "high",
 		}, logPath)
 		require.NoError(t, err)
 		require.NotNil(t, res.Process)
@@ -150,9 +151,10 @@ func TestRun_SendsRequestFields(t *testing.T) {
 			"prompt":     "hello there",
 			"session_id": "sess-1",
 			"resume":     true,
-			"extra_args": []any{"--effort", "high"},
+			"extra_args": []any{"--verbose"},
 			"log_path":   logPath,
 			"model":      "deepseek/deepseek-flash",
+			"effort":     "high",
 			"mcp": map[string]any{
 				"name":        "openbee",
 				"url":         "http://127.0.0.1:9999/mcp",
@@ -184,6 +186,7 @@ func TestRun_SendsRequestFields(t *testing.T) {
 		assert.Equal(t, map[string]any{}, req.Config)
 		assert.NotContains(t, params, "mcp")
 		assert.NotContains(t, params, "model")
+		assert.NotContains(t, params, "effort")
 		assert.Equal(t, []any{}, params["extra_args"])
 		assert.Equal(t, "bee", params["role"])
 		assert.Equal(t, false, params["resume"])
@@ -379,10 +382,11 @@ func TestModels(t *testing.T) {
 			ai.APIKeyEnv + "=leaked",
 		})
 		require.NoError(t, err)
-		assert.Equal(t, []ai.ModelInfo{
+		assert.Equal(t, ai.ModelList{Models: []ai.ModelInfo{
 			{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"},
 			{ID: "opencode/big-pickle"},
-		}, got)
+		}}, got)
+		assert.Nil(t, got.Efforts)
 
 		recs := readRecords(t, recordDir)
 		require.Len(t, recs, 1)
@@ -397,19 +401,42 @@ func TestModels(t *testing.T) {
 		sameDir(t, spec.Dir, recs[0].Cwd)
 	})
 
+	t.Run("efforts", func(t *testing.T) {
+		spec, _ := fakeSpec(t, "models-efforts")
+		got, err := New(spec).Models(context.Background(), nil)
+		require.NoError(t, err)
+		assert.Equal(t, ai.ModelList{
+			Models: []ai.ModelInfo{
+				{ID: "opus", Name: "Opus", Efforts: []string{"low", "high", "max"}, DefaultEffort: "high"},
+				{ID: "haiku", Efforts: []string{}},
+				{ID: "sonnet"},
+			},
+			Efforts: []string{"low", "medium", "high"},
+		}, got)
+	})
+
+	t.Run("empty efforts", func(t *testing.T) {
+		spec, _ := fakeSpec(t, "models-empty-efforts")
+		got, err := New(spec).Models(context.Background(), nil)
+		require.NoError(t, err)
+		assert.NotNil(t, got.Efforts)
+		assert.Empty(t, got.Efforts)
+	})
+
 	t.Run("no models field", func(t *testing.T) {
 		spec, _ := fakeSpec(t, "echo")
 		got, err := New(spec).Models(context.Background(), nil)
 		require.NoError(t, err)
-		assert.NotNil(t, got)
-		assert.Empty(t, got)
+		assert.NotNil(t, got.Models)
+		assert.Empty(t, got.Models)
+		assert.Nil(t, got.Efforts)
 	})
 
 	t.Run("error", func(t *testing.T) {
 		spec, _ := fakeSpec(t, "check-fail")
 		got, err := New(spec).Models(context.Background(), nil)
 		require.EqualError(t, err, "fakecli not found on PATH")
-		assert.Nil(t, got)
+		assert.Nil(t, got.Models)
 	})
 
 	t.Run("no response", func(t *testing.T) {

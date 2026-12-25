@@ -3,7 +3,6 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode"
 )
@@ -98,20 +97,6 @@ func splitCLIArgs(s string) ([]string, error) {
 	}
 	flush()
 	return args, nil
-}
-
-// MergeEngineArgs merges base and override by appending override args
-// after base args, so later flags can override earlier ones while preserving
-// the original CLI ordering.
-func MergeEngineArgs(base, override EngineArgsMap) EngineArgsMap {
-	result := make(EngineArgsMap, len(base)+len(override))
-	for engine, args := range base {
-		result[engine] = slices.Clone(args)
-	}
-	for engine, overrideArgs := range override {
-		result[engine] = append(result[engine], overrideArgs...)
-	}
-	return result
 }
 
 // ParseEngineArgsJSON returns nil for empty/unset values.

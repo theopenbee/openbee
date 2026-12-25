@@ -54,6 +54,7 @@ func (p *BeeProcess) Run(ctx context.Context, workDir, prompt string, opts ai.Ru
 	opts.APIKey = token
 	opts.ExtraArgs = p.resolveEngineArgs(ctx)
 	opts.Model = p.resolveModel(ctx)
+	opts.Effort = p.resolveEffort(ctx)
 	return p.engine.Run(ctx, workDir, prompt, opts, logPath)
 }
 
@@ -62,38 +63,24 @@ func (b *BeeProcess) CollectTokenUsage(ctx context.Context, sessionIDs []string)
 }
 
 func (p *BeeProcess) resolveEngineArgs(ctx context.Context) []string {
-	engineName := p.engineCfg.Get()
-	globalMap := p.loadEngineArgs(ctx, model.SystemConfigKeyEngineArgsGlobal)
-	beeMap := p.loadEngineArgs(ctx, model.SystemConfigKeyEngineArgsBee)
-	merged := ai.MergeEngineArgs(globalMap, beeMap)
-	return merged[engineName]
+	return ai.ParseEngineArgsJSON(p.loadConfig(ctx, model.SystemConfigKeyEngineArgsBee))[p.engineCfg.Get()]
 }
 
 func (p *BeeProcess) resolveModel(ctx context.Context) string {
-	return ai.ResolveEngineModel(p.engineCfg.Get(),
-		p.loadEngineModels(ctx, model.SystemConfigKeyEngineModelsBee),
-		p.loadEngineModels(ctx, model.SystemConfigKeyEngineModelsGlobal),
-	)
+	return ai.ParseEngineValuesJSON(p.loadConfig(ctx, model.SystemConfigKeyEngineModelsBee))[p.engineCfg.Get()]
 }
 
-func (p *BeeProcess) loadEngineModels(ctx context.Context, key string) map[string]string {
+func (p *BeeProcess) resolveEffort(ctx context.Context) string {
+	return ai.ParseEngineValuesJSON(p.loadConfig(ctx, model.SystemConfigKeyEngineEffortsBee))[p.engineCfg.Get()]
+}
+
+func (p *BeeProcess) loadConfig(ctx context.Context, key string) string {
 	if p.sysConfigStore == nil {
-		return nil
+		return ""
 	}
 	cfg, found, err := p.sysConfigStore.Get(ctx, key)
 	if err != nil || !found {
-		return nil
+		return ""
 	}
-	return ai.ParseEngineModelsJSON(cfg.Value)
-}
-
-func (p *BeeProcess) loadEngineArgs(ctx context.Context, key string) ai.EngineArgsMap {
-	if p.sysConfigStore == nil {
-		return nil
-	}
-	cfg, found, err := p.sysConfigStore.Get(ctx, key)
-	if err != nil || !found {
-		return nil
-	}
-	return ai.ParseEngineArgsJSON(cfg.Value)
+	return cfg.Value
 }

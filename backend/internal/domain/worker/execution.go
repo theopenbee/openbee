@@ -99,16 +99,15 @@ func (m *Manager) launchRuntime(ctx context.Context, exec model.WorkerExecution,
 		return fmt.Errorf("resolve worker env: %w", err)
 	}
 
-	extraArgs := m.resolveEngineArgs(ctx, worker, engineName)
-
 	runRes, err := engine.Run(execCtx, worker.WorkDir, prompt, ai.RunOptions{
 		SessionID: exec.SessionID,
 		Resume:    resume,
 		Role:      ai.RoleWorker,
 		APIKey:    token,
 		ExtraEnv:  extraEnv,
-		ExtraArgs: extraArgs,
-		Model:     m.resolveModel(ctx, worker, engineName),
+		ExtraArgs: ai.ParseEngineArgsJSON(worker.EngineArgs)[engineName],
+		Model:     ai.ParseEngineValuesJSON(worker.EngineModels)[engineName],
+		Effort:    ai.ParseEngineValuesJSON(worker.EngineEfforts)[engineName],
 	}, logPath)
 	if err != nil {
 		cancel()

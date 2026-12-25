@@ -52,20 +52,20 @@ func (e *Engine) UsageCalls() [][]string {
 
 type ModelEngine struct {
 	Engine
-	ModelsFunc func(ctx context.Context, extraEnv []string) ([]ai.ModelInfo, error)
+	ModelsFunc func(ctx context.Context, extraEnv []string) (ai.ModelList, error)
 
 	modelsMu   sync.Mutex
 	modelCalls [][]string
 }
 
-func (e *ModelEngine) Models(ctx context.Context, extraEnv []string) ([]ai.ModelInfo, error) {
+func (e *ModelEngine) Models(ctx context.Context, extraEnv []string) (ai.ModelList, error) {
 	e.modelsMu.Lock()
 	e.modelCalls = append(e.modelCalls, slices.Clone(extraEnv))
 	e.modelsMu.Unlock()
 	if e.ModelsFunc != nil {
 		return e.ModelsFunc(ctx, extraEnv)
 	}
-	return nil, nil
+	return ai.ModelList{}, nil
 }
 
 func (e *ModelEngine) ModelCalls() [][]string {

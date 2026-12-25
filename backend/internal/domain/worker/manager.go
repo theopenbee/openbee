@@ -96,27 +96,12 @@ func (m *Manager) DefaultEngine() string {
 	return m.engineCfg.Get()
 }
 
-func (m *Manager) ModelSettings(ctx context.Context) (defaults, bee map[string]string) {
-	return m.loadEngineModels(ctx, model.SystemConfigKeyEngineModelsGlobal),
-		m.loadEngineModels(ctx, model.SystemConfigKeyEngineModelsBee)
+func (m *Manager) BeeModels(ctx context.Context) map[string]string {
+	return m.loadEngineValues(ctx, model.SystemConfigKeyEngineModelsBee)
 }
 
-func (m *Manager) loadEngineArgs(ctx context.Context, key string) ai.EngineArgsMap {
-	if m.sysConfigStore == nil {
-		return nil
-	}
-	cfg, found, err := m.sysConfigStore.Get(ctx, key)
-	if err != nil || !found {
-		return nil
-	}
-	return ai.ParseEngineArgsJSON(cfg.Value)
-}
-
-func (m *Manager) resolveEngineArgs(ctx context.Context, worker model.Worker, engineName string) []string {
-	globalMap := m.loadEngineArgs(ctx, model.SystemConfigKeyEngineArgsGlobal)
-	workerMap := ai.ParseEngineArgsJSON(worker.EngineArgs)
-	merged := ai.MergeEngineArgs(globalMap, workerMap)
-	return merged[engineName]
+func (m *Manager) BeeEfforts(ctx context.Context) map[string]string {
+	return m.loadEngineValues(ctx, model.SystemConfigKeyEngineEffortsBee)
 }
 
 func (m *Manager) ValidateEngineArgs(raw map[string]string) error {
@@ -138,28 +123,29 @@ func (m *Manager) ValidateEngineArgs(raw map[string]string) error {
 }
 
 func (m *Manager) ValidateEngineModels(raw map[string]string) error {
+	return m.validateEngineValues("engine_models", raw, ai.ValidateModel)
+}
+
+func (m *Manager) ValidateEngineEfforts(raw map[string]string) error {
+	return m.validateEngineValues("engine_efforts", raw, ai.ValidateEffort)
+}
+
+func (m *Manager) validateEngineValues(field string, raw map[string]string, validate func(string) error) error {
 	for _, engine := range slices.Sorted(maps.Keys(raw)) {
 		if engine == "" {
-			return fmt.Errorf("engine_models contains an empty engine name: %w", ErrValidation)
+			return fmt.Errorf("%s contains an empty engine name: %w", field, ErrValidation)
 		}
 		if err := m.ValidateEngine(engine); err != nil {
-			return fmt.Errorf("engine_models[%q]: %w: %w", engine, err, ErrValidation)
+			return fmt.Errorf("%s[%q]: %w: %w", field, engine, err, ErrValidation)
 		}
-		if err := ai.ValidateModel(raw[engine]); err != nil {
-			return fmt.Errorf("engine_models[%q]: %w: %w", engine, err, ErrValidation)
+		if err := validate(raw[engine]); err != nil {
+			return fmt.Errorf("%s[%q]: %w: %w", field, engine, err, ErrValidation)
 		}
 	}
 	return nil
 }
 
-func (m *Manager) resolveModel(ctx context.Context, worker model.Worker, engineName string) string {
-	return ai.ResolveEngineModel(engineName,
-		ai.ParseEngineModelsJSON(worker.EngineModels),
-		m.loadEngineModels(ctx, model.SystemConfigKeyEngineModelsGlobal),
-	)
-}
-
-func (m *Manager) loadEngineModels(ctx context.Context, key string) map[string]string {
+func (m *Manager) loadEngineValues(ctx context.Context, key string) map[string]string {
 	if m.sysConfigStore == nil {
 		return nil
 	}
@@ -167,30 +153,30 @@ func (m *Manager) loadEngineModels(ctx context.Context, key string) map[string]s
 	if err != nil || !found {
 		return nil
 	}
-	return ai.ParseEngineModelsJSON(cfg.Value)
+	return ai.ParseEngineValuesJSON(cfg.Value)
 }
 
-func (m *Manager) EngineModels(ctx context.Context, engineID, workerID string) ([]ai.ModelInfo, error) {
+func (m *Manager) EngineModels(ctx context.Context, engineID, workerID string) (ai.ModelList, error) {
 	engine, ok := m.engines.Engine(engineID)
 	if !ok {
-		return nil, ai.ErrEngineUnavailable(engineID)
+		return ai.ModelList{}, ai.ErrEngineUnavailable(engineID)
 	}
 	extraEnv, err := m.modelsEnv(workerID)
 	if err != nil {
-		return nil, err
+		return ai.ModelList{}, err
 	}
 	lister, ok := engine.(ai.ModelLister)
 	if !ok {
-		return []ai.ModelInfo{}, nil
+		return ai.ModelList{Models: []ai.ModelInfo{}}, nil
 	}
-	models, err := lister.Models(ctx, extraEnv)
+	list, err := lister.Models(ctx, extraEnv)
 	if err != nil {
-		return nil, &EngineModelsError{Err: err}
+		return ai.ModelList{}, &EngineModelsError{Err: err}
 	}
-	if models == nil {
-		models = []ai.ModelInfo{}
+	if list.Models == nil {
+		list.Models = []ai.ModelInfo{}
 	}
-	return models, nil
+	return list, nil
 }
 
 func (m *Manager) modelsEnv(workerID string) ([]string, error) {

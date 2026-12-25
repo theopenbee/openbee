@@ -630,6 +630,24 @@ func TestMigrationAddsEngineModelsToWorkers(t *testing.T) {
 	assert.Equal(t, "{}", w.EngineModels)
 }
 
+func TestMigrationAddsEngineEffortsToWorkers(t *testing.T) {
+	db := openPreMigrationDB(t, 69)
+	_, err := db.Exec(`INSERT INTO bee_workers (id,name,work_dir,status,engine_args,engine_models,created_at,updated_at) VALUES ('w1','a','/','idle','{"pi":"--x"}','{"pi":"m"}',1,1)`)
+	require.NoError(t, err)
+
+	require.NoError(t, migrate(db))
+
+	var efforts, models, args string
+	require.NoError(t, db.QueryRow(`SELECT engine_efforts, engine_models, engine_args FROM bee_workers WHERE id = 'w1'`).Scan(&efforts, &models, &args))
+	assert.Equal(t, "{}", efforts)
+	assert.Equal(t, `{"pi":"m"}`, models)
+	assert.Equal(t, `{"pi":"--x"}`, args)
+
+	w, err := NewWorkerStore(db).GetByID("w1")
+	require.NoError(t, err)
+	assert.Equal(t, "{}", w.EngineEfforts)
+}
+
 func TestMigrationAddsExecutionIDToOutboundMessages(t *testing.T) {
 	db := openPreMigrationDB(t, 63)
 	_, err := db.Exec(`INSERT INTO bee_outbound_messages (id, session_key, platform, sent_at, created_at) VALUES ('o1','local:u1','local',1,1)`)

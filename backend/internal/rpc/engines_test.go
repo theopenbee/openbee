@@ -23,6 +23,15 @@ func engineSource(models *aitest.ModelEngine) *aitest.Source {
 	return src
 }
 
+func decodeMap(t *testing.T, result any) map[string]any {
+	t.Helper()
+	b, err := json.Marshal(result)
+	require.NoError(t, err)
+	var out map[string]any
+	require.NoError(t, json.Unmarshal(b, &out))
+	return out
+}
+
 func decodeList(t *testing.T, result any) []map[string]any {
 	t.Helper()
 	b, err := json.Marshal(result)
@@ -39,42 +48,50 @@ func TestListEngines(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []map[string]any{
-		{"id": "claude", "name": "Claude Code", "default": false, "default_model": "", "bee_model": ""},
-		{"id": "opencode", "name": "OpenCode 中文", "default": true, "default_model": "", "bee_model": ""},
-		{"id": "plain", "name": "plain", "default": false, "default_model": "", "bee_model": ""},
+		{"id": "claude", "name": "Claude Code", "default": false, "bee_model": "", "bee_effort": ""},
+		{"id": "opencode", "name": "OpenCode 中文", "default": true, "bee_model": "", "bee_effort": ""},
+		{"id": "plain", "name": "plain", "default": false, "bee_model": "", "bee_effort": ""},
 	}, decodeList(t, res))
 }
 
-func TestListEnginesShowsDefaultAndBeeModels(t *testing.T) {
+func TestListEnginesShowsBeeModelsAndEfforts(t *testing.T) {
 	s, db := newTestServerWithEngines(t, engineSource(&aitest.ModelEngine{}), "opencode")
 	configs := store.NewSystemConfigStore(db)
 	ctx := context.Background()
 	require.NoError(t, configs.Set(ctx, "engine_models_global", `{"opencode":"deepseek/deepseek-flash","claude":"sonnet"}`))
 	require.NoError(t, configs.Set(ctx, "engine_models_bee", `{"opencode":" deepseek/deepseek-v4-pro "}`))
+	require.NoError(t, configs.Set(ctx, "engine_efforts_global", `{"claude":"high","opencode":"low"}`))
+	require.NoError(t, configs.Set(ctx, "engine_efforts_bee", `{"claude":" max "}`))
 
 	res, err := s.CallTool(ctx, "list_engines", json.RawMessage(`{}`))
 	require.NoError(t, err)
 
 	assert.Equal(t, []map[string]any{
-		{"id": "claude", "name": "Claude Code", "default": false, "default_model": "sonnet", "bee_model": ""},
-		{"id": "opencode", "name": "OpenCode 中文", "default": true, "default_model": "deepseek/deepseek-flash", "bee_model": "deepseek/deepseek-v4-pro"},
-		{"id": "plain", "name": "plain", "default": false, "default_model": "", "bee_model": ""},
+		{"id": "claude", "name": "Claude Code", "default": false, "bee_model": "", "bee_effort": "max"},
+		{"id": "opencode", "name": "OpenCode 中文", "default": true, "bee_model": "deepseek/deepseek-v4-pro", "bee_effort": ""},
+		{"id": "plain", "name": "plain", "default": false, "bee_model": "", "bee_effort": ""},
 	}, decodeList(t, res))
 }
 
 func TestListModels(t *testing.T) {
-	models := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) ([]ai.ModelInfo, error) {
-		return []ai.ModelInfo{{ID: "deepseek/deepseek-flash"}, {ID: "opencode/big-pickle", Name: "Big Pickle"}}, nil
+	models := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) (ai.ModelList, error) {
+		return ai.ModelList{
+			Models:  []ai.ModelInfo{{ID: "deepseek/deepseek-flash"}, {ID: "opencode/big-pickle", Name: "Big Pickle", Efforts: []string{"high"}, DefaultEffort: "high"}},
+			Efforts: []string{"low", "high"},
+		}, nil
 	}}
 	s, _ := newTestServerWithEngines(t, engineSource(models), "claude")
 	ctx := context.Background()
 
 	res, err := s.CallTool(ctx, "list_models", mustMarshal(t, map[string]any{"engine": "opencode"}))
 	require.NoError(t, err)
-	assert.Equal(t, []map[string]any{
-		{"id": "deepseek/deepseek-flash"},
-		{"id": "opencode/big-pickle", "name": "Big Pickle"},
-	}, decodeList(t, res))
+	assert.Equal(t, map[string]any{
+		"models": []any{
+			map[string]any{"id": "deepseek/deepseek-flash"},
+			map[string]any{"id": "opencode/big-pickle", "name": "Big Pickle", "efforts": []any{"high"}, "default_effort": "high"},
+		},
+		"efforts": []any{"low", "high"},
+	}, decodeMap(t, res))
 
 	w := mustCreateWorker(t, s, map[string]any{"name": "Coder", "engine": "opencode"})
 	_, err = s.CallTool(ctx, "list_models", mustMarshal(t, map[string]any{"engine": "opencode", "worker_id": w.ID}))
@@ -83,12 +100,19 @@ func TestListModels(t *testing.T) {
 
 	res, err = s.CallTool(ctx, "list_models", mustMarshal(t, map[string]any{"engine": "claude"}))
 	require.NoError(t, err)
-	assert.Empty(t, decodeList(t, res))
+	assert.Equal(t, map[string]any{"models": []any{}}, decodeMap(t, res))
+
+	models.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
+		return ai.ModelList{Efforts: []string{}}, nil
+	}
+	res, err = s.CallTool(ctx, "list_models", mustMarshal(t, map[string]any{"engine": "opencode"}))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"models": []any{}, "efforts": []any{}}, decodeMap(t, res))
 }
 
 func TestListModelsErrors(t *testing.T) {
-	models := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) ([]ai.ModelInfo, error) {
-		return nil, errors.New("opencode models timed out after 20s")
+	models := &aitest.ModelEngine{ModelsFunc: func(context.Context, []string) (ai.ModelList, error) {
+		return ai.ModelList{}, errors.New("opencode models timed out after 20s")
 	}}
 	s, _ := newTestServerWithEngines(t, engineSource(models), "claude")
 	ctx := context.Background()

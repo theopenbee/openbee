@@ -29,6 +29,7 @@ type createWorkerRequest struct {
 	PermissionScopes string            `json:"permission_scopes"`
 	EngineArgs       map[string]string `json:"engine_args"`
 	EngineModels     map[string]string `json:"engine_models"`
+	EngineEfforts    map[string]string `json:"engine_efforts"`
 	Avatar           string            `json:"avatar"`
 }
 
@@ -41,6 +42,7 @@ type workerResponse struct {
 	Engine           string             `json:"engine"`
 	EngineArgs       map[string]string  `json:"engine_args"`
 	EngineModels     map[string]string  `json:"engine_models"`
+	EngineEfforts    map[string]string  `json:"engine_efforts"`
 	Status           model.WorkerStatus `json:"status"`
 	PermissionScopes string             `json:"permission_scopes"`
 	Avatar           string             `json:"avatar"`
@@ -68,6 +70,10 @@ func toWorkerResponse(w model.Worker) (workerResponse, error) {
 	if err != nil {
 		return workerResponse{}, fmt.Errorf("parse worker %s engine_models: %w", w.ID, err)
 	}
+	engineEfforts, err := parseWorkerEngineMap(w.EngineEfforts)
+	if err != nil {
+		return workerResponse{}, fmt.Errorf("parse worker %s engine_efforts: %w", w.ID, err)
+	}
 	return workerResponse{
 		ID:               w.ID,
 		Name:             w.Name,
@@ -77,6 +83,7 @@ func toWorkerResponse(w model.Worker) (workerResponse, error) {
 		Engine:           w.Engine,
 		EngineArgs:       engineArgs,
 		EngineModels:     engineModels,
+		EngineEfforts:    engineEfforts,
 		Status:           w.Status,
 		PermissionScopes: w.PermissionScopes,
 		Avatar:           w.Avatar,
@@ -149,6 +156,7 @@ func (h *WorkerHandler) Create(c *gin.Context) {
 		PermissionScopes: req.PermissionScopes,
 		EngineArgs:       engineArgsJSON,
 		EngineModels:     req.EngineModels,
+		EngineEfforts:    req.EngineEfforts,
 		Avatar:           req.Avatar,
 	})
 	if err != nil {
@@ -253,16 +261,12 @@ func (h *WorkerHandler) RandomName(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"name": name})
 }
 
-type engineModelsResponse struct {
-	Models []ai.ModelInfo `json:"models"`
-}
-
 func (h *WorkerHandler) EngineModels(c *gin.Context) {
-	models, err := h.manager.EngineModels(c.Request.Context(), c.Param("id"), c.Query("worker_id"))
+	list, err := h.manager.EngineModels(c.Request.Context(), c.Param("id"), c.Query("worker_id"))
 	var modelsErr *worker.EngineModelsError
 	switch {
 	case err == nil:
-		c.JSON(http.StatusOK, engineModelsResponse{Models: models})
+		c.JSON(http.StatusOK, list)
 	case ai.IsEngineMissing(err):
 		respondError(c, http.StatusNotFound, apperr.New("engine_not_found", err.Error()))
 	case errors.Is(err, worker.ErrNotFound):

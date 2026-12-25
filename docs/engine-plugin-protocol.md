@@ -184,8 +184,9 @@ Runs one task. The call lasts as long as the task.
   "prompt": "...",
   "session_id": "6f1c5a52-0000-4000-8000-000000000000",
   "resume": true,
-  "extra_args": ["--effort", "high"],
+  "extra_args": ["--verbose"],
   "model": "opus",
+  "effort": "high",
   "log_path": "/home/u/.openbee/logs/2026-10-29/exec-123.log",
   "mcp": { "name": "openbee", "url": "http://127.0.0.1:12350/mcp", "api_key_env": "OPENBEE_API_KEY" }
 }
@@ -198,8 +199,9 @@ Runs one task. The call lasts as long as the task.
 | `prompt` | The full prompt, passed through byte for byte. It can be several MB and contain newlines, quotes and emoji. |
 | `session_id` | openbee's session id. The plugin keeps the mapping to its CLI's own session (for example a thread id) in `state_dir`. |
 | `resume` | `true` when the session has run before and the plugin should continue the CLI conversation instead of starting one. |
-| `extra_args` | The merged global and worker engine arguments; always an array, possibly empty. Append them after the plugin's own arguments. |
-| `model` | The model for this engine: for a worker its Model field, otherwise the default model in Settings; for Bee the Bee model, otherwise the default model. Omitted when empty. Pass it to the CLI's model option before `extra_args`; when `extra_args` already choose a model, keep theirs. Older plugins ignore it. |
+| `extra_args` | The worker's own engine arguments for this engine (for Bee, the Bee's); always an array, possibly empty. Append them after the plugin's own arguments. |
+| `model` | The model for this engine: for a worker its own setting, for Bee the Bee setting. Omitted when empty. Pass it to the CLI's model option before `extra_args`; when `extra_args` already choose a model, keep theirs. Older plugins ignore it. |
+| `effort` | The thinking level for this engine: for a worker its own setting, for Bee the Bee setting. Omitted when empty. Pass it to the CLI's own effort option; when `extra_args` already set one, keep theirs. Older plugins ignore it. |
 | `log_path` | A file in an existing directory. The plugin writes the CLI's output to it; the format is up to the plugin. |
 | `mcp` | Omitted when openbee has no external address. Otherwise the plugin registers an MCP server called `name` at `url` with the CLI, in whatever way that CLI supports. `api_key_env` is the name of the environment variable that holds the API key; refer to the key by that name and never write its value into arguments or files. |
 
@@ -252,13 +254,29 @@ Reads token usage for a batch of sessions. openbee starts one `usage` process pe
 
 ### `models`
 
-Lists the models a worker, the default model or Bee can use with this engine. openbee calls it when the user opens a Model field, and when Bee calls `list_models`. `params` is `{}`.
+Lists the models and thinking levels a worker or Bee can use with this engine. openbee calls it when the user opens a Model or thinking level field, and when Bee calls `list_models`. `params` is `{}`.
 
 ```json
-{ "result": { "models": [ { "id": "deepseek/deepseek-flash", "name": "DeepSeek Flash" }, { "id": "opus" } ] } }
+{
+  "result": {
+    "models": [
+      { "id": "opus", "name": "Opus", "efforts": ["low", "medium", "high", "max"], "default_effort": "high" },
+      { "id": "deepseek/deepseek-flash", "name": "DeepSeek Flash" }
+    ],
+    "efforts": ["low", "medium", "high"]
+  }
+}
 ```
 
 `id` is the value openbee sends back as `run`'s `model`; `name` is optional display text. An empty list is valid. The user can always type a model that is not listed, so list what the CLI reports and do not guess. A plugin without `models` (for example one built on engine SDK 0.1) answers with an error; openbee then shows the field without suggestions. The call times out after 30 seconds.
+
+| Field | Rules |
+|---|---|
+| `efforts` | Optional. The levels openbee may send as `run`'s `effort`, in the CLI's own ids, weakest first. Present, even as `[]`, means the plugin passes `effort` on to the CLI; absent means it does not. `[]` means the CLI takes a level but the plugin cannot list them, so the user types one. |
+| `models[].efforts` | Optional. This model's levels; they replace the top-level `efforts` for it. |
+| `models[].default_effort` | Optional. The level the CLI uses for this model when `run` has no `effort`. |
+
+List the levels the CLI reports, and do not guess. openbee drops levels that contain whitespace, start with `-` or are longer than 64 characters.
 
 ### `transcript`
 

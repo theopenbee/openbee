@@ -17,6 +17,7 @@ type Worker struct {
 	Engine           string       `json:"engine" db:"engine"`
 	EngineArgs       string       `json:"engine_args" db:"engine_args"`
 	EngineModels     string       `json:"engine_models" db:"engine_models"`
+	EngineEfforts    string       `json:"engine_efforts" db:"engine_efforts"`
 	Status           WorkerStatus `json:"status" db:"status"`
 	PermissionScopes string       `json:"permission_scopes" db:"permission_scopes"`
 	Avatar           string       `json:"avatar" db:"avatar"`
