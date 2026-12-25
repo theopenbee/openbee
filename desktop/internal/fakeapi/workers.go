@@ -13,7 +13,10 @@ import (
 
 var permissionScopes = []string{"read:workers", "read:tasks", "read:messages"}
 
-const maxModelLength = 200
+const (
+	maxModelLength  = 200
+	maxEffortLength = 64
+)
 
 func (s *Server) workerRoutes() {
 	s.route("GET /api/workers", authUser, s.listWorkers)
@@ -49,6 +52,10 @@ func (s *Server) outWorker(w api.Worker) api.Worker {
 	w.EngineModels = maps.Clone(w.EngineModels)
 	if w.EngineModels == nil {
 		w.EngineModels = map[string]string{}
+	}
+	w.EngineEfforts = maps.Clone(w.EngineEfforts)
+	if w.EngineEfforts == nil {
+		w.EngineEfforts = map[string]string{}
 	}
 	return w
 }
@@ -86,7 +93,7 @@ func changedEngineArgs(stored, submitted map[string]string) map[string]string {
 	return changed
 }
 
-func trimmedModels(models map[string]string) map[string]string {
+func trimmedValues(models map[string]string) map[string]string {
 	out := make(map[string]string, len(models))
 	for engine, name := range models {
 		out[engine] = strings.TrimSpace(name)
@@ -95,38 +102,46 @@ func trimmedModels(models map[string]string) map[string]string {
 }
 
 func (s *Server) validateEngineModels(stored, submitted map[string]string) error {
+	return s.validateEngineValues("engine_models", "model", maxModelLength, stored, submitted)
+}
+
+func (s *Server) validateEngineEfforts(stored, submitted map[string]string) error {
+	return s.validateEngineValues("engine_efforts", "effort", maxEffortLength, stored, submitted)
+}
+
+func (s *Server) validateEngineValues(field, noun string, limit int, stored, submitted map[string]string) error {
 	for _, engine := range slices.Sorted(maps.Keys(submitted)) {
-		name := submitted[engine]
-		if name == "" || name == stored[engine] {
+		value := submitted[engine]
+		if value == "" || value == stored[engine] {
 			continue
 		}
 		if engine == "" {
-			return fmt.Errorf("invalid engine_models: empty engine name")
+			return fmt.Errorf("invalid %s: empty engine name", field)
 		}
 		if err := s.validateEngine(engine); err != nil {
-			return fmt.Errorf("engine_models[%q]: %w", engine, err)
+			return fmt.Errorf("%s[%q]: %w", field, engine, err)
 		}
-		if err := validateModel(name); err != nil {
-			return fmt.Errorf("engine_models[%q]: %w", engine, err)
+		if err := validateEngineValue(noun, limit, value); err != nil {
+			return fmt.Errorf("%s[%q]: %w", field, engine, err)
 		}
 	}
 	return nil
 }
 
-func validateModel(name string) error {
-	if len(name) > maxModelLength {
-		return fmt.Errorf("model is longer than %d characters", maxModelLength)
+func validateEngineValue(noun string, limit int, value string) error {
+	if len(value) > limit {
+		return fmt.Errorf("%s is longer than %d characters", noun, limit)
 	}
-	if strings.HasPrefix(name, "-") {
-		return fmt.Errorf("model must not start with -")
+	if strings.HasPrefix(value, "-") {
+		return fmt.Errorf("%s must not start with -", noun)
 	}
-	if strings.IndexFunc(name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return fmt.Errorf("model must not contain whitespace or control characters")
+	if strings.IndexFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return fmt.Errorf("%s must not contain whitespace or control characters", noun)
 	}
 	return nil
 }
 
-func mergeEngineModels(current, update map[string]string) map[string]string {
+func mergeEngineValues(current, update map[string]string) map[string]string {
 	if len(update) == 0 {
 		return map[string]string{}
 	}
@@ -212,8 +227,12 @@ func (s *Server) createWorker(q *request) reply {
 	if err := s.validateEngineArgs(req.EngineArgs); err != nil {
 		return errReply(http.StatusBadRequest, err.Error())
 	}
-	models := trimmedModels(req.EngineModels)
+	models := trimmedValues(req.EngineModels)
 	if err := s.validateEngineModels(nil, models); err != nil {
+		return workerInvalid("%s", err)
+	}
+	efforts := trimmedValues(req.EngineEfforts)
+	if err := s.validateEngineEfforts(nil, efforts); err != nil {
 		return workerInvalid("%s", err)
 	}
 	name := strings.TrimSpace(req.Name)
@@ -241,7 +260,8 @@ func (s *Server) createWorker(q *request) reply {
 		WorkDir:          workDir,
 		Engine:           req.Engine,
 		EngineArgs:       maps.Clone(req.EngineArgs),
-		EngineModels:     mergeEngineModels(nil, models),
+		EngineModels:     mergeEngineValues(nil, models),
+		EngineEfforts:    mergeEngineValues(nil, efforts),
 		Status:           "idle",
 		PermissionScopes: req.PermissionScopes,
 		Avatar:           avatar,
@@ -290,8 +310,15 @@ func (s *Server) updateWorker(q *request) reply {
 	}
 	var models map[string]string
 	if req.EngineModels != nil {
-		models = trimmedModels(*req.EngineModels)
+		models = trimmedValues(*req.EngineModels)
 		if err := s.validateEngineModels(s.st.Workers[i].EngineModels, models); err != nil {
+			return workerInvalid("%s", err)
+		}
+	}
+	var efforts map[string]string
+	if req.EngineEfforts != nil {
+		efforts = trimmedValues(*req.EngineEfforts)
+		if err := s.validateEngineEfforts(s.st.Workers[i].EngineEfforts, efforts); err != nil {
 			return workerInvalid("%s", err)
 		}
 	}
@@ -332,7 +359,11 @@ func (s *Server) updateWorker(q *request) reply {
 		changed = true
 	}
 	if models != nil {
-		w.EngineModels = mergeEngineModels(w.EngineModels, models)
+		w.EngineModels = mergeEngineValues(w.EngineModels, models)
+		changed = true
+	}
+	if efforts != nil {
+		w.EngineEfforts = mergeEngineValues(w.EngineEfforts, efforts)
 		changed = true
 	}
 	if req.Avatar != nil {
@@ -391,7 +422,7 @@ func (s *Server) engineModels(q *request) reply {
 	if models == nil {
 		models = []api.EngineModel{}
 	}
-	return ok(map[string]any{"models": models})
+	return ok(api.EngineCatalog{Models: models, Efforts: slices.Clone(s.st.Efforts[engine])})
 }
 
 func (s *Server) randomName(*request) reply {

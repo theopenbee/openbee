@@ -13,6 +13,7 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/l10n"
 	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/store"
+	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
@@ -320,21 +321,6 @@ func TestLiveEnvCrud(t *testing.T) {
 	f.shot("env-deleted")
 }
 
-func (f *flow) openSystem() {
-	f.t.Helper()
-	if !f.shows(locales.NavBackToChat()) {
-		f.click(locales.NavSettings())
-	}
-	if !f.shows(locales.SystemSettingsEngineSectionTitle()) {
-		plugins := f.rect(locales.PluginsTitle())
-		f.T.ClickAt(ui.Point{X: plugins.X + plugins.W/2, Y: plugins.Y + plugins.H/2 - navStep})
-		f.Motion()
-	}
-	f.await("the system settings form", quickWait, func() bool {
-		return f.Store.SystemConfigs.Loaded && f.shows(locales.SystemSettingsEngineSectionTitle()) && f.shows(locales.SystemSettingsSave())
-	})
-}
-
 func (f *flow) fieldText(field string) string {
 	f.t.Helper()
 	f.Click(field)
@@ -344,56 +330,69 @@ func (f *flow) fieldText(field string) string {
 	return f.T.Clipboard()
 }
 
-func beeArgsField(engines []api.EngineInfo, engine string) string {
-	label := l10n.EngineName(model.FindEngine(engines, engine))
-	if len(engines) == 1 {
-		label = locales.WorkersFormEngineArgs()
-	}
-	return locales.SystemSettingsBeeArgsSectionTitle() + ": " + label
-}
-
 func (f *flow) beeArgs(engine string) string {
 	return model.ParseEngineArgsConfig(f.admin.systemConfigs()[keyArgsBee])[engine]
 }
 
-func TestLiveSystemSettings(t *testing.T) {
+func (f *flow) openBeePanel() {
+	f.t.Helper()
+	if f.path() != route.Chat(api.BeeConversation) {
+		f.Root.Nav().Push(route.Chat(api.BeeConversation))
+		f.Motion()
+	}
+	for _, a := range f.T.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == locales.ChatBeeLabel() && a.Bounds.X > theme.SidebarWidth && a.Bounds.Y < theme.HeaderHeight {
+			f.T.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+			f.Motion()
+			f.await("the Bee panel", quickWait, func() bool {
+				return f.Store.SystemConfigs.Loaded && f.shows(locales.BeePanelDescription()) && f.shows(locales.WorkerDetailEditInfo())
+			})
+			return
+		}
+	}
+	f.t.Fatalf("no Bee title in the chat header; texts %q", f.T.Texts())
+}
+
+func (f *flow) beeFormClosed() bool {
+	return !f.shows(locales.BeePanelEngineHelper()) && !f.shows(locales.BeePanelSaveError())
+}
+
+func TestLiveBeeSettings(t *testing.T) {
 	var saved map[string]string
 	f := start(t, func(a *admin) {
 		saved = a.systemConfigs()
 		a.restoreSystemConfigs(saved)
 	})
-	f.openSystem()
+	f.openBeePanel()
 	engines := f.Store.EnabledEngines()
 	if len(engines) == 0 {
 		t.Fatal("the server has no enabled engine")
 	}
 	engine := model.DefaultEngine(saved[keyEngine], model.EngineIDs(engines))
-	field := beeArgsField(engines, engine)
-	f.reveal(field, settingsPane)
+	field := locales.WorkersFormEngineArgs()
+	f.click(locales.WorkerDetailEditInfo())
+	f.reveal(field, panelPane)
 	f.Fill(field, badArgs)
 	f.enter()
-	f.await("the rejected engine args", quickWait, func() bool { return f.shows(locales.SystemSettingsSaveError()) })
-	f.shot("system-error")
+	f.await("the rejected engine args", quickWait, func() bool { return f.shows(locales.BeePanelSaveError()) })
+	f.shot("bee-error")
 
 	f.Fill(field, goodArgs)
 	f.enter()
-	f.await("the saved engine args", quickWait, func() bool { return f.shows(locales.SystemSettingsSaved()) })
+	f.await("the saved engine args", quickWait, func() bool { return f.beeFormClosed() && f.shows(goodArgs) })
 	if got := f.beeArgs(engine); got != goodArgs {
 		t.Fatalf("server bee args for %s = %q, want %q", engine, got, goodArgs)
 	}
-	f.shot("system-saved")
+	f.shot("bee-saved")
 
-	f.T.Key(0, ui.KeyEscape)
-	f.Motion()
-	f.wantHidden(locales.SystemSettingsEngineSectionTitle())
-	f.openSystem()
-	f.reveal(field, settingsPane)
+	f.click(locales.WorkerDetailEditInfo())
+	f.reveal(field, panelPane)
 	if got := f.fieldText(field); got != goodArgs {
 		t.Fatalf("bee args after reopening = %q, want %q", got, goodArgs)
 	}
 	f.Fill(field, "")
 	f.enter()
-	f.await("the cleared engine args", quickWait, func() bool { return f.shows(locales.SystemSettingsSaved()) && f.beeArgs(engine) == "" })
+	f.await("the cleared engine args", quickWait, func() bool { return f.beeFormClosed() && f.beeArgs(engine) == "" })
 }
 
 func TestLivePluginsCatalogLoads(t *testing.T) {

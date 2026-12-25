@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -401,10 +403,10 @@ func TestEngineModelsList(t *testing.T) {
 		st.Models = map[string][]api.EngineModel{"claude": {{ID: "opus", Name: "Opus"}, {ID: "sonnet"}}}
 	})
 	got, err := s.client.EngineModels(c, "claude", w.ID)
-	if want := []api.EngineModel{{ID: "opus", Name: "Opus"}, {ID: "sonnet"}}; err != nil || !reflect.DeepEqual(got, want) {
+	if want := (api.EngineCatalog{Models: []api.EngineModel{{ID: "opus", Name: "Opus"}, {ID: "sonnet"}}}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("claude models = %v, %v; want %v", got, err, want)
 	}
-	if got, err := s.client.EngineModels(c, "pi", ""); err != nil || got == nil || len(got) != 0 {
+	if got, err := s.client.EngineModels(c, "pi", ""); err != nil || got.Models == nil || len(got.Models) != 0 || got.Efforts != nil {
 		t.Fatalf("pi models = %#v, %v; want an empty list", got, err)
 	}
 	if _, err := s.client.EngineModels(c, "gemini", ""); apiError(t, err).Status != 404 {
@@ -416,6 +418,94 @@ func TestEngineModelsList(t *testing.T) {
 	calls := s.fake.Calls(http.MethodGet, "/api/engines/claude/models")
 	if len(calls) != 2 || calls[0].Query != "worker_id="+w.ID || calls[1].Query != "worker_id=missing" {
 		t.Fatalf("calls = %+v, want the worker id in the query", calls)
+	}
+}
+
+func rawModels(t *testing.T, s *session, engine string) map[string]json.RawMessage {
+	t.Helper()
+	var raw map[string]json.RawMessage
+	if err := s.client.Do(ctx(t), http.MethodGet, "/engines/"+engine+"/models", nil, &raw); err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestEngineModelsServeEfforts(t *testing.T) {
+	s := signedIn(t)
+	c := ctx(t)
+	s.fake.Update(func(st *fakeapi.State) {
+		st.Models = map[string][]api.EngineModel{
+			"codex": {{ID: "gpt-x", Name: "GPT X", Efforts: []string{"low", "medium", "high"}, DefaultEffort: "medium"}, {ID: "gpt-y"}},
+			"pi":    {{ID: "m"}},
+		}
+		st.Efforts = map[string][]string{"codex": {"low", "medium", "high", "xhigh"}, "pi": {}}
+	})
+	got, err := s.client.EngineModels(c, "codex", "")
+	want := api.EngineCatalog{
+		Models:  []api.EngineModel{{ID: "gpt-x", Name: "GPT X", Efforts: []string{"low", "medium", "high"}, DefaultEffort: "medium"}, {ID: "gpt-y"}},
+		Efforts: []string{"low", "medium", "high", "xhigh"},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("codex catalog = %#v, %v; want %#v", got, err, want)
+	}
+	if got, err := s.client.EngineModels(c, "pi", ""); err != nil || got.Efforts == nil || len(got.Efforts) != 0 {
+		t.Fatalf("pi efforts = %#v, %v; want an empty list for free input", got.Efforts, err)
+	}
+	if got, err := s.client.EngineModels(c, "claude", ""); err != nil || got.Efforts != nil {
+		t.Fatalf("claude efforts = %#v, %v; want none for an engine without effort support", got.Efforts, err)
+	}
+	if raw := rawModels(t, s, "pi"); string(raw["efforts"]) != "[]" {
+		t.Fatalf("pi efforts JSON = %s, want []", raw["efforts"])
+	}
+	raw := rawModels(t, s, "claude")
+	if _, present := raw["efforts"]; present {
+		t.Fatalf("claude JSON = %v, want efforts left out", raw)
+	}
+	var models []map[string]json.RawMessage
+	if err := json.Unmarshal(rawModels(t, s, "codex")["models"], &models); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := models[1]["efforts"]; present || string(models[0]["default_effort"]) != `"medium"` {
+		t.Fatalf("codex models JSON = %v, want efforts only on the model listing them", models)
+	}
+}
+
+func TestUpdateWorkerEngineEffortsMerge(t *testing.T) {
+	s := signedIn(t)
+	c := ctx(t)
+	w, err := s.client.CreateWorker(c, api.CreateWorkerRequest{
+		Name: "sam", EngineEfforts: map[string]string{"claude": " high ", "codex": "low", "pi": ""},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"claude": "high", "codex": "low"}; !reflect.DeepEqual(w.EngineEfforts, want) {
+		t.Fatalf("created efforts = %v, want %v", w.EngineEfforts, want)
+	}
+	efforts := map[string]string{"claude": "", "pi": "max"}
+	got, err := s.client.UpdateWorker(c, w.ID, api.UpdateWorkerRequest{EngineEfforts: &efforts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"codex": "low", "pi": "max"}; !reflect.DeepEqual(got.EngineEfforts, want) {
+		t.Fatalf("merged efforts = %v, want %v", got.EngineEfforts, want)
+	}
+	untouched, err := s.client.UpdateWorker(c, w.ID, api.UpdateWorkerRequest{EngineModels: &map[string]string{"claude": "opus"}})
+	if err != nil || !reflect.DeepEqual(untouched.EngineEfforts, got.EngineEfforts) {
+		t.Fatalf("efforts after an update without them = %v (%v), want %v", untouched.EngineEfforts, err, got.EngineEfforts)
+	}
+	if bare := mustWorker(t, s, "bare"); bare.EngineEfforts == nil || len(bare.EngineEfforts) != 0 {
+		t.Fatalf("efforts of a worker without them = %#v, want an empty object", bare.EngineEfforts)
+	}
+	for _, level := range []string{"-x", "two words", strings.Repeat("e", 65)} {
+		bad := map[string]string{"codex": level}
+		if _, err := s.client.UpdateWorker(c, w.ID, api.UpdateWorkerRequest{EngineEfforts: &bad}); apiError(t, err).Code != "worker_validation" {
+			t.Fatalf("update with effort %q: %v", level, err)
+		}
+	}
+	_, err = s.client.CreateWorker(c, api.CreateWorkerRequest{Name: "x", EngineEfforts: map[string]string{"gemini": "high"}})
+	if e := apiError(t, err); e.Status != 400 || !strings.Contains(e.Message, `engine_efforts["gemini"]`) {
+		t.Fatalf("create with a disabled engine: %v", err)
 	}
 }
 
@@ -1355,38 +1445,52 @@ func TestSystemConfigs(t *testing.T) {
 	s := signedIn(t)
 	c := ctx(t)
 	got, err := s.client.SystemConfigs(c)
-	want := map[string]string{"default_engine": "", "engine_args_global": "", "engine_args_bee": "", "engine_models_global": "", "engine_models_bee": ""}
+	want := map[string]string{"default_engine": "", "engine_args_bee": "", "engine_models_bee": "", "engine_efforts_bee": ""}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("SystemConfigs = %v, %v", got, err)
 	}
 	if err := s.client.SetSystemConfig(c, "default_engine", "codex"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.client.SetSystemConfig(c, "engine_args_global", `{"claude":"--x"}`); err != nil {
+	if err := s.client.SetSystemConfig(c, "engine_args_bee", `{"claude":"--x"}`); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.client.SystemConfigs(c)
-	if got["default_engine"] != "codex" || got["engine_args_global"] != `{"claude":"--x"}` {
+	if got["default_engine"] != "codex" || got["engine_args_bee"] != `{"claude":"--x"}` {
 		t.Fatalf("after set = %v", got)
 	}
-	if err := s.client.SetSystemConfig(c, "engine_args_global", "{}"); err != nil {
+	if err := s.client.SetSystemConfig(c, "engine_args_bee", "{}"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = s.client.SystemConfigs(c); got["engine_args_global"] != "" {
-		t.Fatalf("cleared args = %q", got["engine_args_global"])
+	if got, _ = s.client.SystemConfigs(c); got["engine_args_bee"] != "" {
+		t.Fatalf("cleared args = %q", got["engine_args_bee"])
 	}
 	for _, tc := range []struct{ key, value string }{
 		{"default_engine", "gemini"},
 		{"engine_args_bee", "not json"},
 		{"engine_args_bee", `{"gemini":"--x"}`},
+		{"engine_efforts_bee", "not json"},
+		{"engine_models_bee", `{"gemini":"x"}`},
+		{"engine_args_global", `{"claude":"--x"}`},
+		{"engine_models_global", `{"claude":"opus"}`},
+		{"engine_efforts_global", `{"claude":"high"}`},
 		{"mystery", "x"},
 	} {
 		if err := s.client.SetSystemConfig(c, tc.key, tc.value); apiError(t, err).Status != 400 {
 			t.Errorf("%s=%q: %v, want 400", tc.key, tc.value, err)
 		}
 	}
+	if got, _ = s.client.SystemConfigs(c); !reflect.DeepEqual(slices.Sorted(maps.Keys(got)), []string{"default_engine", "engine_args_bee", "engine_efforts_bee", "engine_models_bee"}) {
+		t.Fatalf("keys after rejected writes = %v, want only the Bee keys", got)
+	}
 	if err := s.client.SetSystemConfig(c, "default_engine", ""); err != nil {
 		t.Fatalf("clearing default engine: %v", err)
+	}
+	if err := s.client.SetSystemConfig(c, "engine_efforts_bee", `{"claude":"max"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.client.SystemConfigs(c); got["engine_efforts_bee"] != `{"claude":"max"}` {
+		t.Fatalf("bee efforts = %q", got["engine_efforts_bee"])
 	}
 }
 

@@ -782,6 +782,19 @@ func TestTitleTogglesPanel(t *testing.T) {
 	}
 }
 
+func TestBeeTitleTogglesPanel(t *testing.T) {
+	f := newFixture(t, narrowW, wideH, api.BeeConversation, seedChat(team(), api.BeeConversation))
+	title, ok := f.T.AccessByRole(ui.RoleButton, locales.ChatBeeLabel())
+	if !ok {
+		t.Fatalf("the Bee title is not a button; texts %q", f.T.Texts())
+	}
+	f.T.ClickAt(ui.Point{X: title.Bounds.X + title.Bounds.W/2, Y: title.Bounds.Y + title.Bounds.H/2})
+	f.Settle()
+	if !slices.Equal(f.toggled, []string{api.BeeConversation}) {
+		t.Fatalf("toggled %q, want [bee]", f.toggled)
+	}
+}
+
 func TestLongWorkerNameStaysBesideActions(t *testing.T) {
 	long := strings.Repeat("Extraordinarily long worker name ", 6)
 	f := newFixture(t, narrowW, wideH, "w1", seedChat([]api.Worker{worker("w1", long, "")}, workerCID,

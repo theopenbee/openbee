@@ -696,11 +696,51 @@ var avatarScreens = []screen{
 	{name: "avatars-list", seed: avatarCrew, signedIn: true, prepare: listOnly, shots: narrowOnly, want: func() string { return "Ada Lovelace" }},
 }
 
+func effortWorkerSeed(st *fakeapi.State) {
+	newWorkerSeed(st)
+	st.Models["codex"][1].Efforts = []string{"medium", "high"}
+	st.Efforts = map[string][]string{"codex": {"minimal", "low", "medium", "high", "xhigh"}, "pi": {}}
+}
+
+func newWorkerEffort(t *testing.T, h *testkit.Harness) {
+	openPanel(api.BeeConversation, route.PanelNew)(t, h)
+	typeInto(t, h, locales.WorkersFormName(), "Nova")
+	clickAndSettle(t, h, locales.WorkersFormEffort(), 0)
+	h.T.Advance(time.Second)
+	h.Settle()
+}
+
+func effortEditSeed(st *fakeapi.State) {
+	panelCrew(st)
+	st.Models = map[string][]api.EngineModel{"claude": {
+		{ID: "opus", Name: "Claude Opus", Efforts: []string{"low", "medium", "high", "max"}, DefaultEffort: "high"},
+		{ID: "sonnet", Name: "Claude Sonnet"},
+	}}
+	st.Efforts = map[string][]string{"claude": {"low", "medium", "high"}}
+	for i := range st.Workers {
+		if st.Workers[i].ID == "ada" {
+			st.Workers[i].EngineArgs = map[string]string{"claude": "--add-dir ~/shared"}
+			st.Workers[i].EngineModels = map[string]string{"claude": "sonnet"}
+			st.Workers[i].EngineEfforts = map[string]string{"claude": "max"}
+		}
+	}
+}
+
+func editEffort(t *testing.T, h *testkit.Harness) {
+	editPanel(t, h)
+	h.T.Scroll(ui.Point{X: panelScrollX, Y: panelScrollY}, 0, panelScrollDy)
+	h.Settle()
+}
+
 var createScreens = []screen{
 	{name: "panel-new", seed: newWorkerSeed, signedIn: true, prepare: openPanel(api.BeeConversation, route.PanelNew), shots: wideOnly,
 		want: locales.WorkersFormSectionBasic},
 	{name: "panel-new-models", seed: newWorkerSeed, signedIn: true, prepare: newWorkerModels, shots: wideOnly,
 		want: func() string { return "GPT-5.1 Codex Mini" }},
+	{name: "panel-new-effort", seed: effortWorkerSeed, signedIn: true, prepare: newWorkerEffort, shots: wideOnly,
+		want: func() string { return locales.WorkersFormEffortLevelsXhigh() }},
+	{name: "panel-edit-effort", seed: effortEditSeed, signedIn: true, prepare: editEffort, shots: wideOnly,
+		want: func() string { return locales.WorkersFormEffortUnsupported(locales.WorkersFormEffortLevelsMax()) }},
 	{name: "panel-new-advanced", seed: newWorkerSeed, signedIn: true, prepare: newWorkerAdvanced, shots: wideOnly,
 		want: locales.WorkersFormSectionPermissions},
 	{name: "panel-new-badge", seed: newWorkerSeed, signedIn: true, prepare: newWorkerBadge, shots: wideOnly,
@@ -787,10 +827,33 @@ func settingsSeed(st *fakeapi.State) {
 		scopedEnv("b2", "bee", api.DefaultBeeID, "ROUTING_HINT", "****", 4*24*time.Hour),
 	)
 	st.SystemConfigs = map[string]string{
-		"default_engine":     "claude",
-		"engine_args_global": `{"claude":"--model opus","codex":"--sandbox workspace-write"}`,
-		"engine_args_bee":    `{"claude":"--effort high"}`,
+		"default_engine":  "claude",
+		"engine_args_bee": `{"claude":"--effort high"}`,
 	}
+}
+
+func beePanelSeed(st *fakeapi.State) {
+	panelCrew(st)
+	st.SystemConfigs = map[string]string{
+		"default_engine":     "claude",
+		"engine_models_bee":  `{"claude":"opus","codex":"gpt-5.1-codex"}`,
+		"engine_efforts_bee": `{"claude":"high"}`,
+		"engine_args_bee":    `{"claude":"--add-dir ~/shared","codex":"--sandbox workspace-write"}`,
+	}
+	st.Models = map[string][]api.EngineModel{"claude": {
+		{ID: "opus", Name: "Claude Opus", Efforts: []string{"low", "medium", "high", "max"}, DefaultEffort: "high"},
+		{ID: "sonnet", Name: "Claude Sonnet"},
+	}}
+	st.Efforts = map[string][]string{"claude": {"low", "medium", "high"}}
+}
+
+func beePanel(t *testing.T, h *testkit.Harness) {
+	openPanel(api.BeeConversation, route.PanelBee)(t, h)
+}
+
+func beePanelEdit(t *testing.T, h *testkit.Harness) {
+	beePanel(t, h)
+	clickAndSettle(t, h, locales.WorkerDetailEditInfo(), 0)
 }
 
 func openSettings(section string) func(t *testing.T, h *testkit.Harness) {
@@ -811,16 +874,12 @@ func scrollSettings(h *testkit.Harness, dy float32) {
 }
 
 func systemSaveFailed(t *testing.T, h *testkit.Harness) {
-	h.Fake.FailNext(http.MethodPut, "/api/system-configs/engine_args_bee", http.StatusBadRequest,
-		map[string]any{"error": "engine_args_bee: --bogus is not a known flag"})
+	h.Fake.FailNext(http.MethodPut, "/api/system-configs/default_engine", http.StatusBadRequest,
+		map[string]any{"error": "default_engine: codex is not ready"})
 	openSettings("system")(t, h)
-	scrollSettings(h, settingsScrollDy)
-	typeInto(t, h, locales.SystemSettingsBeeArgsSectionTitle()+": "+codexName, "--bogus")
-	if err := h.T.Click(locales.SystemSettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	h.Settle()
-	scrollSettings(h, settingsScrollDy)
+	clickAndSettle(t, h, "Claude Code", 0)
+	clickAndSettle(t, h, codexName, 0)
+	clickAndSettle(t, h, locales.SystemSettingsSave(), 0)
 }
 
 func systemLoading(t *testing.T, h *testkit.Harness) {
@@ -838,6 +897,8 @@ var settingsScreens = []screen{
 		want: locales.SystemSettingsSaveError},
 	{name: "settings-system-loading", seed: settingsSeed, signedIn: true, prepare: systemLoading, shots: wideOnly,
 		want: locales.SystemSettingsTitle},
+	{name: "bee-panel", seed: beePanelSeed, signedIn: true, prepare: beePanel, shots: wideOnly, want: locales.BeePanelDescription},
+	{name: "bee-panel-edit", seed: beePanelSeed, signedIn: true, prepare: beePanelEdit, shots: wideOnly, want: locales.BeePanelEngineHelper},
 	{name: "settings-storage", seed: storageSeed, signedIn: true, prepare: openSettings("storage"), want: locales.StorageSettingsUsageTitle},
 	{name: "settings-storage-confirm", seed: storageSeed, signedIn: true, prepare: storageConfirm, shots: wideOnly,
 		want: locales.StorageSettingsRunConfirm},
@@ -1202,6 +1263,41 @@ func TestChatTitleTogglesPanel(t *testing.T) {
 			t.Fatalf("panel = %q, want %q", got, want)
 		}
 	}
+}
+
+func TestBeeTitleTogglesBeePanel(t *testing.T) {
+	h := testkit.SignedIn(t, wideW, wideH, staffed)
+	nav := h.Root.Nav()
+	nav.Push(route.Chat(api.BeeConversation))
+	h.Settle()
+	for _, want := range []string{route.PanelBee, ""} {
+		title, ok := beeTitle(h)
+		if !ok {
+			t.Fatalf("no Bee title button in the header; texts %q", h.T.Texts())
+		}
+		h.T.ClickAt(ui.Point{X: title.X + title.W/2, Y: title.Y + title.H/2})
+		h.Settle()
+		h.T.Advance(time.Second)
+		h.Settle()
+		if got := nav.Query(route.PanelQuery); got != want {
+			t.Fatalf("panel = %q, want %q", got, want)
+		}
+		if got := nav.Path(); got != route.Chat(api.BeeConversation) {
+			t.Fatalf("path = %q, want the Bee chat", got)
+		}
+		if shown := h.T.HasText(locales.BeePanelDescription()); shown != (want != "") {
+			t.Fatalf("Bee panel shown = %v with panel %q; texts %q", shown, want, h.T.Texts())
+		}
+	}
+}
+
+func beeTitle(h *testkit.Harness) (ui.Rect, bool) {
+	for _, a := range h.T.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == locales.ChatBeeLabel() && a.Bounds.X > theme.SidebarWidth && a.Bounds.Y < theme.HeaderHeight {
+			return a.Bounds, true
+		}
+	}
+	return ui.Rect{}, false
 }
 
 func TestOpenConversationPushesChat(t *testing.T) {

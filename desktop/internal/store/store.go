@@ -103,7 +103,7 @@ type Store struct {
 	details     map[string]*Resource[api.Worker]
 	routines    map[string]*Resource[[]api.WorkerTask]
 	envs        map[envScope]*Resource[[]api.EnvConfig]
-	models      map[modelsKey]*Resource[[]api.EngineModel]
+	models      map[modelsKey]*Resource[api.EngineCatalog]
 	plugins     *PluginsState
 	executions  map[string]*Resource[api.ExecutionDetail]
 	runOrder    []string

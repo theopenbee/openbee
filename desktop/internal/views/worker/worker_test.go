@@ -177,6 +177,7 @@ func (f *fixture) fieldText(field string) string {
 	if !f.T.Focused(field) {
 		f.clickControl(field)
 	}
+	f.T.SetClipboard("")
 	f.T.Command("selectAll")
 	f.T.Command("copy")
 	return f.T.Clipboard()

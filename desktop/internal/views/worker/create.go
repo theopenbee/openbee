@@ -43,7 +43,7 @@ var chevronTurn = ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true})
 
 type createState struct {
 	name, engine, description, constraints, workDir *ui.Signal[string]
-	engineArgs, engineModels                        *ui.Signal[map[string]string]
+	engineArgs, engineModels, engineEfforts         *ui.Signal[map[string]string]
 	scopes                                          *ui.Signal[[]string]
 	naming                                          *nameState
 	advanced                                        *ui.Signal[bool]
@@ -59,32 +59,34 @@ type createSeed struct {
 
 func newCreate() *createState {
 	return &createState{
-		name:         ui.NewSignal(""),
-		engine:       ui.NewSignal(""),
-		description:  ui.NewSignal(""),
-		constraints:  ui.NewSignal(""),
-		workDir:      ui.NewSignal(""),
-		engineArgs:   draftMap(map[string]string{}),
-		engineModels: draftMap(map[string]string{}),
-		scopes:       ui.NewSignalFunc[[]string](nil, slices.Equal),
-		naming:       newNameState(),
-		advanced:     ui.NewSignal(false),
-		creating:     ui.NewSignal(false),
-		err:          newError(),
-		reveal:       ui.NewSignal(0),
+		name:          ui.NewSignal(""),
+		engine:        ui.NewSignal(""),
+		description:   ui.NewSignal(""),
+		constraints:   ui.NewSignal(""),
+		workDir:       ui.NewSignal(""),
+		engineArgs:    draftMap(map[string]string{}),
+		engineModels:  draftMap(map[string]string{}),
+		engineEfforts: draftMap(map[string]string{}),
+		scopes:        ui.NewSignalFunc[[]string](nil, slices.Equal),
+		naming:        newNameState(),
+		advanced:      ui.NewSignal(false),
+		creating:      ui.NewSignal(false),
+		err:           newError(),
+		reveal:        ui.NewSignal(0),
 	}
 }
 
 func (cs *createState) form() model.CreateForm {
 	return model.CreateForm{
-		Name:         cs.name.Get(),
-		Engine:       cs.engine.Get(),
-		Description:  cs.description.Get(),
-		Constraints:  cs.constraints.Get(),
-		WorkDir:      cs.workDir.Get(),
-		EngineArgs:   cs.engineArgs.Get(),
-		EngineModels: cs.engineModels.Get(),
-		Scopes:       cs.scopes.Get(),
+		Name:          cs.name.Get(),
+		Engine:        cs.engine.Get(),
+		Description:   cs.description.Get(),
+		Constraints:   cs.constraints.Get(),
+		WorkDir:       cs.workDir.Get(),
+		EngineArgs:    cs.engineArgs.Get(),
+		EngineModels:  cs.engineModels.Get(),
+		EngineEfforts: cs.engineEfforts.Get(),
+		Scopes:        cs.scopes.Get(),
 	}
 }
 
@@ -157,7 +159,7 @@ func (p *Panel) basicSection(tk theme.Tokens, cs *createState, submit func()) {
 		})
 		ui.DynamicOn(chosen, func(spec engineSpec) {
 			if spec.id != "" {
-				p.modelField(tk, spec, "", cs.engineModels, submit)
+				p.engineFields(tk, spec, "", engineDrafts{models: cs.engineModels, efforts: cs.engineEfforts}, submit)
 			}
 		})
 		kit.Field(tk, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionCreateHelper(), "", func() {

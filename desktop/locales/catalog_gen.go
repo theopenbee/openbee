@@ -1750,6 +1750,78 @@ func (msgs Messages) AvatarStateWaiting() string {
 	return Catalog.Format(msgs.locale, "avatarStateWaiting", nil)
 }
 
+// BeePanelClose says "Hide Bee info"
+// in the language the app shows.
+func BeePanelClose() string {
+	return Catalog.Say("beePanelClose", nil)
+}
+
+// BeePanelClose says "Hide Bee info"
+// in the language of msgs.
+func (msgs Messages) BeePanelClose() string {
+	return Catalog.Format(msgs.locale, "beePanelClose", nil)
+}
+
+// BeePanelDescription says "Routes incoming messages to the right worker."
+// in the language the app shows.
+func BeePanelDescription() string {
+	return Catalog.Say("beePanelDescription", nil)
+}
+
+// BeePanelDescription says "Routes incoming messages to the right worker."
+// in the language of msgs.
+func (msgs Messages) BeePanelDescription() string {
+	return Catalog.Format(msgs.locale, "beePanelDescription", nil)
+}
+
+// BeePanelEngineHelper says "The AI engine the Bee runs on. New workers start with it selected."
+// in the language the app shows.
+func BeePanelEngineHelper() string {
+	return Catalog.Say("beePanelEngineHelper", nil)
+}
+
+// BeePanelEngineHelper says "The AI engine the Bee runs on. New workers start with it selected."
+// in the language of msgs.
+func (msgs Messages) BeePanelEngineHelper() string {
+	return Catalog.Format(msgs.locale, "beePanelEngineHelper", nil)
+}
+
+// BeePanelNotSet says "Not set"
+// in the language the app shows.
+func BeePanelNotSet() string {
+	return Catalog.Say("beePanelNotSet", nil)
+}
+
+// BeePanelNotSet says "Not set"
+// in the language of msgs.
+func (msgs Messages) BeePanelNotSet() string {
+	return Catalog.Format(msgs.locale, "beePanelNotSet", nil)
+}
+
+// BeePanelOpen says "Show Bee info"
+// in the language the app shows.
+func BeePanelOpen() string {
+	return Catalog.Say("beePanelOpen", nil)
+}
+
+// BeePanelOpen says "Show Bee info"
+// in the language of msgs.
+func (msgs Messages) BeePanelOpen() string {
+	return Catalog.Format(msgs.locale, "beePanelOpen", nil)
+}
+
+// BeePanelSaveError says "Couldn't save the Bee's settings"
+// in the language the app shows.
+func BeePanelSaveError() string {
+	return Catalog.Say("beePanelSaveError", nil)
+}
+
+// BeePanelSaveError says "Couldn't save the Bee's settings"
+// in the language of msgs.
+func (msgs Messages) BeePanelSaveError() string {
+	return Catalog.Format(msgs.locale, "beePanelSaveError", nil)
+}
+
 // ChatAttachments says "Attachments"
 // in the language the app shows.
 func ChatAttachments() string {
@@ -7702,78 +7774,6 @@ func (msgs Messages) StorageSettingsUsageTotal() string {
 	return Catalog.Format(msgs.locale, "storageSettingsUsageTotal", nil)
 }
 
-// SystemSettingsArgsSectionDescription says "Extra command-line flags passed when an engine starts. Leave a field empty to pass none."
-// in the language the app shows.
-func SystemSettingsArgsSectionDescription() string {
-	return Catalog.Say("systemSettingsArgsSectionDescription", nil)
-}
-
-// SystemSettingsArgsSectionDescription says "Extra command-line flags passed when an engine starts. Leave a field empty to pass none."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsArgsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsArgsSectionDescription", nil)
-}
-
-// SystemSettingsArgsSectionTitle says "Engine args"
-// in the language the app shows.
-func SystemSettingsArgsSectionTitle() string {
-	return Catalog.Say("systemSettingsArgsSectionTitle", nil)
-}
-
-// SystemSettingsArgsSectionTitle says "Engine args"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsArgsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsArgsSectionTitle", nil)
-}
-
-// SystemSettingsBeeArgsSectionDescription says "Applied to the Bee that routes messages to workers."
-// in the language the app shows.
-func SystemSettingsBeeArgsSectionDescription() string {
-	return Catalog.Say("systemSettingsBeeArgsSectionDescription", nil)
-}
-
-// SystemSettingsBeeArgsSectionDescription says "Applied to the Bee that routes messages to workers."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsBeeArgsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsBeeArgsSectionDescription", nil)
-}
-
-// SystemSettingsBeeArgsSectionTitle says "Bee coordinator"
-// in the language the app shows.
-func SystemSettingsBeeArgsSectionTitle() string {
-	return Catalog.Say("systemSettingsBeeArgsSectionTitle", nil)
-}
-
-// SystemSettingsBeeArgsSectionTitle says "Bee coordinator"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsBeeArgsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsBeeArgsSectionTitle", nil)
-}
-
-// SystemSettingsBeeModelsSectionDescription says "Used by the Bee. Empty uses the model for all workers."
-// in the language the app shows.
-func SystemSettingsBeeModelsSectionDescription() string {
-	return Catalog.Say("systemSettingsBeeModelsSectionDescription", nil)
-}
-
-// SystemSettingsBeeModelsSectionDescription says "Used by the Bee. Empty uses the model for all workers."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsBeeModelsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsBeeModelsSectionDescription", nil)
-}
-
-// SystemSettingsBeeModelsSectionTitle says "Bee coordinator"
-// in the language the app shows.
-func SystemSettingsBeeModelsSectionTitle() string {
-	return Catalog.Say("systemSettingsBeeModelsSectionTitle", nil)
-}
-
-// SystemSettingsBeeModelsSectionTitle says "Bee coordinator"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsBeeModelsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsBeeModelsSectionTitle", nil)
-}
-
 // SystemSettingsEngineSectionDescription says "The Bee runs on it, and new workers start with it selected."
 // in the language the app shows.
 func SystemSettingsEngineSectionDescription() string {
@@ -7822,54 +7822,6 @@ func (msgs Messages) SystemSettingsEngineSectionTitle() string {
 	return Catalog.Format(msgs.locale, "systemSettingsEngineSectionTitle", nil)
 }
 
-// SystemSettingsGlobalArgsSectionDescription says "Applied to every worker."
-// in the language the app shows.
-func SystemSettingsGlobalArgsSectionDescription() string {
-	return Catalog.Say("systemSettingsGlobalArgsSectionDescription", nil)
-}
-
-// SystemSettingsGlobalArgsSectionDescription says "Applied to every worker."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsGlobalArgsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsGlobalArgsSectionDescription", nil)
-}
-
-// SystemSettingsGlobalArgsSectionTitle says "All workers"
-// in the language the app shows.
-func SystemSettingsGlobalArgsSectionTitle() string {
-	return Catalog.Say("systemSettingsGlobalArgsSectionTitle", nil)
-}
-
-// SystemSettingsGlobalArgsSectionTitle says "All workers"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsGlobalArgsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsGlobalArgsSectionTitle", nil)
-}
-
-// SystemSettingsGlobalModelsSectionDescription says "Used by workers without a model of their own."
-// in the language the app shows.
-func SystemSettingsGlobalModelsSectionDescription() string {
-	return Catalog.Say("systemSettingsGlobalModelsSectionDescription", nil)
-}
-
-// SystemSettingsGlobalModelsSectionDescription says "Used by workers without a model of their own."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsGlobalModelsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsGlobalModelsSectionDescription", nil)
-}
-
-// SystemSettingsGlobalModelsSectionTitle says "All workers"
-// in the language the app shows.
-func SystemSettingsGlobalModelsSectionTitle() string {
-	return Catalog.Say("systemSettingsGlobalModelsSectionTitle", nil)
-}
-
-// SystemSettingsGlobalModelsSectionTitle says "All workers"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsGlobalModelsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsGlobalModelsSectionTitle", nil)
-}
-
 // SystemSettingsLoadError says "Couldn't load settings"
 // in the language the app shows.
 func SystemSettingsLoadError() string {
@@ -7880,30 +7832,6 @@ func SystemSettingsLoadError() string {
 // in the language of msgs.
 func (msgs Messages) SystemSettingsLoadError() string {
 	return Catalog.Format(msgs.locale, "systemSettingsLoadError", nil)
-}
-
-// SystemSettingsModelsSectionDescription says "The model each engine runs. Leave a field empty to use the engine's own default."
-// in the language the app shows.
-func SystemSettingsModelsSectionDescription() string {
-	return Catalog.Say("systemSettingsModelsSectionDescription", nil)
-}
-
-// SystemSettingsModelsSectionDescription says "The model each engine runs. Leave a field empty to use the engine's own default."
-// in the language of msgs.
-func (msgs Messages) SystemSettingsModelsSectionDescription() string {
-	return Catalog.Format(msgs.locale, "systemSettingsModelsSectionDescription", nil)
-}
-
-// SystemSettingsModelsSectionTitle says "Models"
-// in the language the app shows.
-func SystemSettingsModelsSectionTitle() string {
-	return Catalog.Say("systemSettingsModelsSectionTitle", nil)
-}
-
-// SystemSettingsModelsSectionTitle says "Models"
-// in the language of msgs.
-func (msgs Messages) SystemSettingsModelsSectionTitle() string {
-	return Catalog.Format(msgs.locale, "systemSettingsModelsSectionTitle", nil)
 }
 
 // SystemSettingsSave says "Save changes"
@@ -9298,6 +9226,174 @@ func (msgs Messages) WorkersFormDescriptionPlaceholder() string {
 	return Catalog.Format(msgs.locale, "workersFormDescriptionPlaceholder", nil)
 }
 
+// WorkersFormEffort says "Thinking"
+// in the language the app shows.
+func WorkersFormEffort() string {
+	return Catalog.Say("workersFormEffort", nil)
+}
+
+// WorkersFormEffort says "Thinking"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffort() string {
+	return Catalog.Format(msgs.locale, "workersFormEffort", nil)
+}
+
+// WorkersFormEffortDefault says "Default"
+// in the language the app shows.
+func WorkersFormEffortDefault() string {
+	return Catalog.Say("workersFormEffortDefault", nil)
+}
+
+// WorkersFormEffortDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortDefault() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortDefault", nil)
+}
+
+// WorkersFormEffortDefaultNamed says "Default ({level})"
+// in the language the app shows.
+func WorkersFormEffortDefaultNamed(level string) string {
+	return Catalog.Say("workersFormEffortDefaultNamed", map[string]any{"level": level})
+}
+
+// WorkersFormEffortDefaultNamed says "Default ({level})"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortDefaultNamed(level string) string {
+	return Catalog.Format(msgs.locale, "workersFormEffortDefaultNamed", map[string]any{"level": level})
+}
+
+// WorkersFormEffortHelper says "Deeper thinking is slower and uses more tokens."
+// in the language the app shows.
+func WorkersFormEffortHelper() string {
+	return Catalog.Say("workersFormEffortHelper", nil)
+}
+
+// WorkersFormEffortHelper says "Deeper thinking is slower and uses more tokens."
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortHelper() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortHelper", nil)
+}
+
+// WorkersFormEffortLevelsHigh says "High"
+// in the language the app shows.
+func WorkersFormEffortLevelsHigh() string {
+	return Catalog.Say("workersFormEffortLevelsHigh", nil)
+}
+
+// WorkersFormEffortLevelsHigh says "High"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsHigh() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsHigh", nil)
+}
+
+// WorkersFormEffortLevelsLow says "Low"
+// in the language the app shows.
+func WorkersFormEffortLevelsLow() string {
+	return Catalog.Say("workersFormEffortLevelsLow", nil)
+}
+
+// WorkersFormEffortLevelsLow says "Low"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsLow() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsLow", nil)
+}
+
+// WorkersFormEffortLevelsMax says "Max"
+// in the language the app shows.
+func WorkersFormEffortLevelsMax() string {
+	return Catalog.Say("workersFormEffortLevelsMax", nil)
+}
+
+// WorkersFormEffortLevelsMax says "Max"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsMax() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsMax", nil)
+}
+
+// WorkersFormEffortLevelsMedium says "Medium"
+// in the language the app shows.
+func WorkersFormEffortLevelsMedium() string {
+	return Catalog.Say("workersFormEffortLevelsMedium", nil)
+}
+
+// WorkersFormEffortLevelsMedium says "Medium"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsMedium() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsMedium", nil)
+}
+
+// WorkersFormEffortLevelsMinimal says "Minimal"
+// in the language the app shows.
+func WorkersFormEffortLevelsMinimal() string {
+	return Catalog.Say("workersFormEffortLevelsMinimal", nil)
+}
+
+// WorkersFormEffortLevelsMinimal says "Minimal"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsMinimal() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsMinimal", nil)
+}
+
+// WorkersFormEffortLevelsOff says "Off"
+// in the language the app shows.
+func WorkersFormEffortLevelsOff() string {
+	return Catalog.Say("workersFormEffortLevelsOff", nil)
+}
+
+// WorkersFormEffortLevelsOff says "Off"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsOff() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsOff", nil)
+}
+
+// WorkersFormEffortLevelsXhigh says "Extra high"
+// in the language the app shows.
+func WorkersFormEffortLevelsXhigh() string {
+	return Catalog.Say("workersFormEffortLevelsXhigh", nil)
+}
+
+// WorkersFormEffortLevelsXhigh says "Extra high"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortLevelsXhigh() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortLevelsXhigh", nil)
+}
+
+// WorkersFormEffortPlaceholder says "Engine default"
+// in the language the app shows.
+func WorkersFormEffortPlaceholder() string {
+	return Catalog.Say("workersFormEffortPlaceholder", nil)
+}
+
+// WorkersFormEffortPlaceholder says "Engine default"
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortPlaceholder() string {
+	return Catalog.Format(msgs.locale, "workersFormEffortPlaceholder", nil)
+}
+
+// WorkersFormEffortTextHelper says "Type a level {engine} supports."
+// in the language the app shows.
+func WorkersFormEffortTextHelper(engine string) string {
+	return Catalog.Say("workersFormEffortTextHelper", map[string]any{"engine": engine})
+}
+
+// WorkersFormEffortTextHelper says "Type a level {engine} supports."
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortTextHelper(engine string) string {
+	return Catalog.Format(msgs.locale, "workersFormEffortTextHelper", map[string]any{"engine": engine})
+}
+
+// WorkersFormEffortUnsupported says "The current model doesn't support “{level}”."
+// in the language the app shows.
+func WorkersFormEffortUnsupported(level string) string {
+	return Catalog.Say("workersFormEffortUnsupported", map[string]any{"level": level})
+}
+
+// WorkersFormEffortUnsupported says "The current model doesn't support “{level}”."
+// in the language of msgs.
+func (msgs Messages) WorkersFormEffortUnsupported(level string) string {
+	return Catalog.Format(msgs.locale, "workersFormEffortUnsupported", map[string]any{"level": level})
+}
+
 // WorkersFormEngine says "AI engine"
 // in the language the app shows.
 func WorkersFormEngine() string {
@@ -9334,13 +9430,13 @@ func (msgs Messages) WorkersFormEngineArgsHelper(engine string) string {
 	return Catalog.Format(msgs.locale, "workersFormEngineArgsHelper", map[string]any{"engine": engine})
 }
 
-// WorkersFormEngineArgsPlaceholder says "--effort high"
+// WorkersFormEngineArgsPlaceholder says "--add-dir ~/shared"
 // in the language the app shows.
 func WorkersFormEngineArgsPlaceholder() string {
 	return Catalog.Say("workersFormEngineArgsPlaceholder", nil)
 }
 
-// WorkersFormEngineArgsPlaceholder says "--effort high"
+// WorkersFormEngineArgsPlaceholder says "--add-dir ~/shared"
 // in the language of msgs.
 func (msgs Messages) WorkersFormEngineArgsPlaceholder() string {
 	return Catalog.Format(msgs.locale, "workersFormEngineArgsPlaceholder", nil)
@@ -9418,18 +9514,6 @@ func (msgs Messages) WorkersFormModel() string {
 	return Catalog.Format(msgs.locale, "workersFormModel", nil)
 }
 
-// WorkersFormModelDefault says "Default: {model}"
-// in the language the app shows.
-func WorkersFormModelDefault(model string) string {
-	return Catalog.Say("workersFormModelDefault", map[string]any{"model": model})
-}
-
-// WorkersFormModelDefault says "Default: {model}"
-// in the language of msgs.
-func (msgs Messages) WorkersFormModelDefault(model string) string {
-	return Catalog.Format(msgs.locale, "workersFormModelDefault", map[string]any{"model": model})
-}
-
 // WorkersFormModelHelper says "Leave blank to use {engine}'s default model."
 // in the language the app shows.
 func WorkersFormModelHelper(engine string) string {
@@ -9440,18 +9524,6 @@ func WorkersFormModelHelper(engine string) string {
 // in the language of msgs.
 func (msgs Messages) WorkersFormModelHelper(engine string) string {
 	return Catalog.Format(msgs.locale, "workersFormModelHelper", map[string]any{"engine": engine})
-}
-
-// WorkersFormModelHelperDefault says "Leave blank to use the default model."
-// in the language the app shows.
-func WorkersFormModelHelperDefault() string {
-	return Catalog.Say("workersFormModelHelperDefault", nil)
-}
-
-// WorkersFormModelHelperDefault says "Leave blank to use the default model."
-// in the language of msgs.
-func (msgs Messages) WorkersFormModelHelperDefault() string {
-	return Catalog.Format(msgs.locale, "workersFormModelHelperDefault", nil)
 }
 
 // WorkersFormModelListError says "Couldn't load the model list. You can still type a model."

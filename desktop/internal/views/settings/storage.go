@@ -143,7 +143,7 @@ func (d *Page) usageGroup(tk theme.Tokens, r *store.Resource[api.StorageUsage]) 
 				kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.StorageSettingsUsageLoadError(), Body: l.err,
 					ActionLabel: locales.CommonRetry(), ActionLoading: loading(d.s, r), OnAction: r.Invalidate})
 			case !l.loaded:
-				d.systemSkeleton(tk)
+				d.formSkeleton(tk, 1, 2, 2)
 			default:
 				ui.DynamicOn(store.Get(d.s, func() string { return usageKey(r.Data) }), func(string) {
 					d.usageCard(tk, r.Data)
@@ -250,7 +250,7 @@ func (d *Page) cleanupGroup(tk theme.Tokens, r *store.Resource[api.StorageCleanu
 				kit.Alert(tk, kit.AlertOpts{Tone: kit.ToneDanger, Title: locales.StorageSettingsCleanupLoadError(), Body: l.err,
 					ActionLabel: locales.CommonRetry(), ActionLoading: loading(d.s, r), OnAction: r.Invalidate})
 			case !l.loaded:
-				d.systemSkeleton(tk)
+				d.formSkeleton(tk, 1, 2, 2)
 			default:
 				d.cleanupForm(tk, r)
 			}

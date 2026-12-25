@@ -16,11 +16,16 @@ const (
 	maskedEdge     = 4
 )
 
+const (
+	keyDefaultEngine = "default_engine"
+	keyBeeArgs       = "engine_args_bee"
+	keyBeeModels     = "engine_models_bee"
+	keyBeeEfforts    = "engine_efforts_bee"
+)
+
 var (
-	envScopes     = []string{scopeGlobal, "bee", "worker"}
-	configKeys      = []string{"default_engine", "engine_args_global", "engine_args_bee", "engine_models_global", "engine_models_bee"}
-	engineArgKeys   = []string{"engine_args_global", "engine_args_bee"}
-	engineModelKeys = []string{"engine_models_global", "engine_models_bee"}
+	envScopes  = []string{scopeGlobal, "bee", "worker"}
+	configKeys = []string{keyDefaultEngine, keyBeeArgs, keyBeeModels, keyBeeEfforts}
 )
 
 func (s *Server) envRoutes() {
@@ -180,12 +185,12 @@ func (s *Server) setSystemConfig(q *request) reply {
 	if bad, good := q.decode(&req); !good {
 		return bad
 	}
-	switch {
-	case key == "default_engine":
+	switch key {
+	case keyDefaultEngine:
 		if err := s.validateEngine(req.Value); err != nil {
 			return errReply(http.StatusBadRequest, err.Error())
 		}
-	case slices.Contains(engineArgKeys, key):
+	case keyBeeArgs:
 		if req.Value == "{}" {
 			req.Value = ""
 		}
@@ -198,21 +203,32 @@ func (s *Server) setSystemConfig(q *request) reply {
 				return errReply(http.StatusBadRequest, err.Error())
 			}
 		}
-	case slices.Contains(engineModelKeys, key):
-		var models map[string]string
-		if req.Value != "" {
-			if err := json.Unmarshal([]byte(req.Value), &models); err != nil {
-				return errReply(http.StatusBadRequest, "value must be a JSON object mapping engine to model")
-			}
+	case keyBeeModels:
+		if bad, rejected := s.rejectEngineMap(req.Value, "model"); rejected {
+			return bad
 		}
-		for engine := range models {
-			if err := s.validateEngine(engine); err != nil {
-				return errReply(http.StatusBadRequest, err.Error())
-			}
+	case keyBeeEfforts:
+		if bad, rejected := s.rejectEngineMap(req.Value, "effort"); rejected {
+			return bad
 		}
 	default:
 		return errReply(http.StatusBadRequest, "unknown config key")
 	}
 	s.st.SystemConfigs[key] = req.Value
 	return ok(map[string]bool{"ok": true})
+}
+
+func (s *Server) rejectEngineMap(raw, noun string) (reply, bool) {
+	var values map[string]string
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &values); err != nil {
+			return errReply(http.StatusBadRequest, "value must be a JSON object mapping engine to "+noun), true
+		}
+	}
+	for engine := range values {
+		if err := s.validateEngine(engine); err != nil {
+			return errReply(http.StatusBadRequest, err.Error()), true
+		}
+	}
+	return reply{}, false
 }

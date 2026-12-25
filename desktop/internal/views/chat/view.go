@@ -275,7 +275,7 @@ func (v *View) pane(tk theme.Tokens, cid string, cs *convState, panel func() rou
 	shown := ui.Keyframes([]ui.Keyframe{{At: 0, Value: 0}, {At: mountDuration, Value: 1, Ease: easeEnter}})
 	rise := ui.Keyframes([]ui.Keyframe{{At: 0, Value: mountRise}, {At: mountDuration, Value: 0, Ease: easeEnter}})
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), ui.LiveOpacity(shown), ui.LivePose(ui.AnimatedPose{Y: rise})).Children(func() {
-		v.header(tk, p, func() bool { return panel().Mode == route.ModeWorker })
+		v.header(tk, p, func() bool { return route.IsProfile(panel()) })
 		v.notificationHint(tk)
 		v.log(tk, p)
 		v.connectionBanner(tk)

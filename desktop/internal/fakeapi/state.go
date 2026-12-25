@@ -16,6 +16,7 @@ type State struct {
 	Language     string
 	Engines      []api.EngineInfo
 	Models       map[string][]api.EngineModel
+	Efforts      map[string][]string
 	LegacyConfig bool
 	Version      api.ServerVersion
 
@@ -93,6 +94,9 @@ func (st *State) normalize() {
 	if st.Models == nil {
 		st.Models = map[string][]api.EngineModel{}
 	}
+	if st.Efforts == nil {
+		st.Efforts = map[string][]string{}
+	}
 	if st.Avatars == nil {
 		st.Avatars = map[string][]string{}
 	}
@@ -105,10 +109,15 @@ func cloneState(st State) State {
 	for engine, models := range st.Models {
 		out.Models[engine] = slices.Clone(models)
 	}
+	out.Efforts = make(map[string][]string, len(st.Efforts))
+	for engine, levels := range st.Efforts {
+		out.Efforts[engine] = slices.Clone(levels)
+	}
 	out.Workers = make([]api.Worker, len(st.Workers))
 	for i, w := range st.Workers {
 		w.EngineArgs = maps.Clone(w.EngineArgs)
 		w.EngineModels = maps.Clone(w.EngineModels)
+		w.EngineEfforts = maps.Clone(w.EngineEfforts)
 		out.Workers[i] = w
 	}
 	out.Conversations = slices.Clone(st.Conversations)

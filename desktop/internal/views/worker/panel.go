@@ -65,7 +65,6 @@ type runInfo struct {
 type engineSpec struct {
 	id, name string
 	listed   bool
-	fallback string
 }
 
 func New(s *store.Store, nav route.Nav) *Panel {
@@ -77,6 +76,8 @@ func (p *Panel) View(conversationID string, panel func() route.Panel) {
 	switch ui.Untrack(panel).Mode {
 	case route.ModeNew:
 		p.createView(tk)
+	case route.ModeBee:
+		p.beeView(tk)
 	case route.ModeWorker:
 		if id, ok := api.ConversationWorkerID(conversationID); ok {
 			p.workerView(tk, conversationID, id, func() string { return panel().Tab })
@@ -100,11 +101,7 @@ func (p *Panel) installed() []api.EngineInfo {
 }
 
 func (p *Panel) systemEngine() string {
-	return p.s.SystemConfigs.Data["default_engine"]
-}
-
-func (p *Panel) defaultModels() map[string]string {
-	return model.ParseEngineModelsConfig(p.s.SystemConfigs.Data["engine_models_global"])
+	return p.s.SystemConfigs.Data[model.KeyDefaultEngine]
 }
 
 func (p *Panel) engineSpec(id string) engineSpec {
@@ -113,10 +110,9 @@ func (p *Panel) engineSpec(id string) engineSpec {
 	}
 	installed := p.installed()
 	return engineSpec{
-		id:       id,
-		name:     l10n.EngineName(model.FindEngine(installed, id)),
-		listed:   slices.Contains(model.EngineIDs(installed), id),
-		fallback: p.defaultModels()[id],
+		id:     id,
+		name:   l10n.EngineName(model.FindEngine(installed, id)),
+		listed: slices.Contains(model.EngineIDs(installed), id),
 	}
 }
 

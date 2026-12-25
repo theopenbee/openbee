@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/model"
+	"github.com/theopenbee/openbee/desktop/internal/theme"
 	"github.com/theopenbee/openbee/desktop/internal/views/testkit"
 )
 
@@ -35,7 +36,6 @@ const (
 	paneX, paneY     = 900, 500
 	paneTop          = 64
 	paneBottom       = windowH
-	navStep          = 38
 	chatTop          = 80
 	chatBottom       = 180
 	scrollStep       = 300
@@ -125,8 +125,8 @@ type band struct {
 }
 
 var (
-	settingsPane = band{x: paneX, y: paneY, top: paneTop, bottom: paneBottom}
-	narrowChat   = band{x: narrowW / 2, y: windowH / 2, top: chatTop, bottom: windowH - chatBottom}
+	panelPane  = band{x: windowW - theme.PanelWidth/2, y: paneY, top: paneTop, bottom: paneBottom}
+	narrowChat = band{x: narrowW / 2, y: windowH / 2, top: chatTop, bottom: windowH - chatBottom}
 )
 
 func (f *flow) reveal(name string, b band) {

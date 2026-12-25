@@ -85,11 +85,12 @@ func (p panels) View(conversationID string, panel func() route.Panel) {
 
 func (r *Root) togglePanel(cid string) {
 	param := route.Param(cid)
-	if route.ParsePanel(param, r.router.Query(route.PanelQuery), r.router.Query(route.RunQuery)).Mode == route.ModeWorker {
+	mode, panel := route.ProfilePanel(cid)
+	if route.ParsePanel(param, r.router.Query(route.PanelQuery), r.router.Query(route.RunQuery)).Mode == mode {
 		r.router.Push(route.Chat(param))
 		return
 	}
-	r.router.Push(route.ChatPanel(param, route.PanelConstraints))
+	r.router.Push(route.ChatPanel(param, panel))
 }
 
 func (r *Root) Nav() route.Nav {

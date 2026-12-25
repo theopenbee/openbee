@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -41,10 +42,10 @@ func TestEngineModelsAreCachedPerEngineAndWorker(t *testing.T) {
 		pi.Ensure()
 		fix.Settle(t)
 	}
-	if got := modelIDs(global.Data); !slices.Equal(got, []string{"opus", "sonnet"}) {
+	if got := modelIDs(global.Data.Models); !slices.Equal(got, []string{"opus", "sonnet"}) {
 		t.Fatalf("claude models = %v, want opus, sonnet", got)
 	}
-	if !pi.Loaded || len(pi.Data) != 0 {
+	if !pi.Loaded || len(pi.Data.Models) != 0 || pi.Data.Efforts != nil {
 		t.Fatalf("pi models Loaded=%v Data=%v, want a loaded empty list", pi.Loaded, pi.Data)
 	}
 	var queries []string
@@ -82,7 +83,7 @@ func TestEngineModelsErrorKeepsTheMessage(t *testing.T) {
 	}
 	models.Invalidate()
 	fix.Settle(t)
-	if !models.Loaded || models.Err != nil || len(models.Data) != 2 {
+	if !models.Loaded || models.Err != nil || len(models.Data.Models) != 2 {
 		t.Fatalf("Loaded=%v Err=%v Data=%v after a retry, want the list", models.Loaded, models.Err, models.Data)
 	}
 }
@@ -95,7 +96,33 @@ func TestEngineModelsDropRepeatedIDs(t *testing.T) {
 	models := st.EngineModels("claude", "")
 	models.Ensure()
 	fix.Settle(t)
-	if want := []api.EngineModel{{ID: "opus", Name: "Opus"}, {ID: "sonnet"}}; !slices.Equal(models.Data, want) {
-		t.Fatalf("models = %v, want %v", models.Data, want)
+	if want := []api.EngineModel{{ID: "opus", Name: "Opus"}, {ID: "sonnet"}}; !reflect.DeepEqual(models.Data.Models, want) {
+		t.Fatalf("models = %v, want %v", models.Data.Models, want)
+	}
+}
+
+func TestEngineModelsKeepTheEffortLevels(t *testing.T) {
+	st, _, fix := loaded(t, func(st *fakeapi.State) {
+		team(st)
+		st.Models = map[string][]api.EngineModel{
+			"claude": {{ID: "opus", Efforts: []string{"low", "high", "low", ""}, DefaultEffort: "high"}, {ID: "sonnet", Efforts: []string{}}, {ID: "haiku"}},
+		}
+		st.Efforts = map[string][]string{"claude": {"low", "medium", "medium", "high"}, "pi": {}}
+	})
+	claude, pi := st.EngineModels("claude", ""), st.EngineModels("pi", "")
+	claude.Ensure()
+	pi.Ensure()
+	fix.Settle(t)
+	want := api.EngineCatalog{
+		Models: []api.EngineModel{
+			{ID: "opus", Efforts: []string{"low", "high"}, DefaultEffort: "high"}, {ID: "sonnet", Efforts: []string{}}, {ID: "haiku"},
+		},
+		Efforts: []string{"low", "medium", "high"},
+	}
+	if !reflect.DeepEqual(claude.Data, want) {
+		t.Fatalf("claude catalog = %#v, want %#v", claude.Data, want)
+	}
+	if pi.Data.Efforts == nil || len(pi.Data.Efforts) != 0 {
+		t.Fatalf("pi efforts = %#v, want an empty list kept apart from none", pi.Data.Efforts)
 	}
 }

@@ -119,12 +119,9 @@ func (v *View) header(tk theme.Tokens, p pane, panelOpen func() bool) {
 	v.headerBar(tk, func() {
 		v.workerAvatar(tk, p, kit.AvatarSM)
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Align(style.Start)).Children(func() {
-			switch {
-			case p.bee():
-				heading(locales.ChatBeeLabel())
-			case v.detached:
-				heading(func() string { return p.worker.Get().Name })
-			default:
+			if v.detached {
+				heading(p.title())
+			} else {
 				v.panelToggle(tk, p, panelOpen)
 			}
 			ui.Show(func() bool { return subtitle.Get() != "" }, func() {
@@ -151,18 +148,30 @@ func heading[T ui.StringValue](text T) {
 
 func (v *View) panelToggle(tk theme.Tokens, p pane, open func() bool) {
 	tip := func() string {
-		if open() {
+		switch {
+		case p.bee() && open():
+			return locales.BeePanelClose()
+		case p.bee():
+			return locales.BeePanelOpen()
+		case open():
 			return locales.ChatClosePanel()
 		}
 		return locales.ChatOpenPanel()
 	}
-	name := func() string { return p.worker.Get().Name }
+	name := p.title()
 	b := ui.ButtonBase().Label(name).Expanded(open).Style(style.MinWidth(0), style.MaxWidth(style.Percent(100)), style.Padding(0, titlePadX, 0, titlePadX), style.Margin(0, -titlePadX, 0, -titlePadX), style.Radius(theme.RadiusControl),
 		style.Background(tk.SurfaceMuted.Alpha(0)), style.Hover(style.Background(tk.SurfaceMuted)), style.Pressed(style.Background(tk.SurfaceMuted)), fadeColors,
 	).OnClick(func() { v.togglePanel(p.cid) }).Children(func() {
 		ui.Text(name).Style(style.FontSize(titleSize), style.LetterSpacing(titleTracking), style.FontWeight(style.Weight(mediumWeight)), style.TextColor(tk.Foreground), style.SingleLine(true), style.MinWidth(0))
 	})
 	kit.Tooltip(tk, b, tip)
+}
+
+func (p pane) title() func() string {
+	if p.bee() {
+		return locales.ChatBeeLabel
+	}
+	return func() string { return p.worker.Get().Name }
 }
 
 func (v *View) stop(p pane) {

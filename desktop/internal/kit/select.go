@@ -45,19 +45,26 @@ func Select[O ui.ListValue[SelectOption]](tk theme.Tokens, value *ui.Signal[stri
 		s.Hover(selectActive(tk)), s.Pressed(selectActive(tk)), s.FocusVisible(selectActive(tk)),
 		s.When(sel.Open, selectActive(tk)), fastColors,
 	)
+	chosen := func() (string, bool) {
+		v := value.Get()
+		for _, o := range list() {
+			if o.Value == v {
+				return o.Text, true
+			}
+		}
+		if v == "" {
+			return placeholder, false
+		}
+		return "", true
+	}
 	t.Children(func() {
 		ui.Text(func() string {
-			v := value.Get()
-			if v == "" {
-				return placeholder
-			}
-			for _, o := range list() {
-				if o.Value == v {
-					return o.Text
-				}
-			}
-			return ""
-		}).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.When(func() bool { return value.Get() == "" }, s.TextColor(tk.TextMuted)))
+			text, _ := chosen()
+			return text
+		}).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.When(func() bool {
+			_, picked := chosen()
+			return !picked
+		}, s.TextColor(tk.TextMuted)))
 		ui.Icon(icons.Get("chevron-down")).Style(
 			s.Width(selectChevron), s.Height(selectChevron), s.NoShrink(true), s.TextColor(tk.TextMuted),
 			s.When(sel.Open, s.Rotate(180)), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true}),

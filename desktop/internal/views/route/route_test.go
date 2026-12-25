@@ -3,6 +3,7 @@ package route_test
 import (
 	"testing"
 
+	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
 )
 
@@ -50,6 +51,7 @@ func TestChatPaths(t *testing.T) {
 		{route.Chat("a b"), "/chat/a%20b"},
 		{route.ChatPanel("w9", route.PanelConstraints), "/chat/w9?panel=constraints"},
 		{route.ChatPanel("bee", route.PanelNew), "/chat/bee?panel=new"},
+		{route.ChatPanel("bee", route.PanelBee), "/chat/bee?panel=bee"},
 		{route.ChatPanel("", route.PanelNew), "/chat?panel=new"},
 		{route.ChatPanel("w1", ""), "/chat/w1"},
 		{route.ChatRun("w1", "e1"), "/chat/w1?panel=run&run=e1"},
@@ -106,6 +108,42 @@ func TestParsePanelWorkerTabsOnlyInWorkerChats(t *testing.T) {
 	for _, param := range []string{"bee", ""} {
 		if got := route.ParsePanel(param, route.PanelConstraints, ""); got != (route.Panel{}) {
 			t.Errorf("ParsePanel(%q, constraints) = %+v, want closed", param, got)
+		}
+	}
+}
+
+func TestParsePanelBeeOnlyInTheBeeChat(t *testing.T) {
+	if got := route.ParsePanel("bee", route.PanelBee, ""); got != (route.Panel{Mode: route.ModeBee}) {
+		t.Errorf("ParsePanel(bee, bee) = %+v, want the Bee panel", got)
+	}
+	for _, param := range []string{"w1", ""} {
+		if got := route.ParsePanel(param, route.PanelBee, ""); got != (route.Panel{}) {
+			t.Errorf("ParsePanel(%q, bee) = %+v, want closed", param, got)
+		}
+	}
+}
+
+func TestProfilePanel(t *testing.T) {
+	for _, c := range []struct{ cid, mode, panel string }{
+		{api.BeeConversation, route.ModeBee, route.PanelBee},
+		{api.WorkerConversation("w1"), route.ModeWorker, route.PanelConstraints},
+	} {
+		if mode, panel := route.ProfilePanel(c.cid); mode != c.mode || panel != c.panel {
+			t.Errorf("ProfilePanel(%q) = %q, %q, want %q, %q", c.cid, mode, panel, c.mode, c.panel)
+		}
+	}
+	for _, c := range []struct {
+		panel route.Panel
+		want  bool
+	}{
+		{route.Panel{Mode: route.ModeBee}, true},
+		{route.Panel{Mode: route.ModeWorker, Tab: route.PanelEnv}, true},
+		{route.Panel{Mode: route.ModeNew}, false},
+		{route.Panel{Mode: route.ModeRun, Run: "e1"}, false},
+		{route.Panel{}, false},
+	} {
+		if got := route.IsProfile(c.panel); got != c.want {
+			t.Errorf("IsProfile(%+v) = %v, want %v", c.panel, got, c.want)
 		}
 	}
 }

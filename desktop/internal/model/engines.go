@@ -99,13 +99,8 @@ func ChangedEngineModels(stored, edited map[string]string) map[string]string {
 	return changed
 }
 
-func ProfileEngine(w api.Worker, systemDefault string, enabled []string, defaults map[string]string) (engine, modelName string) {
-	modelFor := func(engine string) string {
-		if name := strings.TrimSpace(w.EngineModels[engine]); name != "" {
-			return name
-		}
-		return strings.TrimSpace(defaults[engine])
-	}
+func ProfileEngine(w api.Worker, systemDefault string, enabled []string) (engine, modelName string) {
+	modelFor := func(engine string) string { return strings.TrimSpace(w.EngineModels[engine]) }
 	if w.Engine != "" {
 		return w.Engine, modelFor(w.Engine)
 	}

@@ -9,26 +9,42 @@ import (
 
 type modelsKey struct{ engine, workerID string }
 
-func (s *Store) EngineModels(engine, workerID string) *Resource[[]api.EngineModel] {
+func (s *Store) EngineModels(engine, workerID string) *Resource[api.EngineCatalog] {
 	key := modelsKey{engine, workerID}
 	if r, ok := s.models[key]; ok {
 		return r
 	}
-	r := NewResource(s, func(ctx context.Context, c *api.Client) ([]api.EngineModel, error) {
-		models, err := c.EngineModels(ctx, engine, workerID)
-		return uniqueModels(models), err
+	r := NewResource(s, func(ctx context.Context, c *api.Client) (api.EngineCatalog, error) {
+		catalog, err := c.EngineModels(ctx, engine, workerID)
+		return uniqueCatalog(catalog), err
 	})
 	s.models[key] = r
 	return r
 }
 
-func uniqueModels(models []api.EngineModel) []api.EngineModel {
-	seen := make(map[string]bool, len(models))
-	return slices.DeleteFunc(models, func(m api.EngineModel) bool {
+func uniqueCatalog(c api.EngineCatalog) api.EngineCatalog {
+	seen := make(map[string]bool, len(c.Models))
+	c.Models = slices.DeleteFunc(c.Models, func(m api.EngineModel) bool {
 		if seen[m.ID] {
 			return true
 		}
 		seen[m.ID] = true
+		return false
+	})
+	for i := range c.Models {
+		c.Models[i].Efforts = uniqueLevels(c.Models[i].Efforts)
+	}
+	c.Efforts = uniqueLevels(c.Efforts)
+	return c
+}
+
+func uniqueLevels(levels []string) []string {
+	seen := make(map[string]bool, len(levels))
+	return slices.DeleteFunc(levels, func(level string) bool {
+		if level == "" || seen[level] {
+			return true
+		}
+		seen[level] = true
 		return false
 	})
 }

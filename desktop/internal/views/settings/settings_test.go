@@ -18,22 +18,23 @@ import (
 )
 
 const (
-	claudeName     = "Claude Code"
-	codexName      = "Codex"
-	piName         = "Pi"
-	wideW, wideH   = 1440, 1000
-	systemPath     = "/api/system-configs"
-	engineArgsBee  = "engine_args_bee"
-	engineArgsAll  = "engine_args_global"
-	defaultEngine  = "default_engine"
-	navStep        = 38
-	paneX, paneY   = 900, 500
-	paneTop        = 64
-	paneBottom     = wideH
-	scrollStep     = 300
-	scrollTries    = 8
-	savedFlash     = 2400 * time.Millisecond
-	flashTolerance = 100 * time.Millisecond
+	claudeName       = "Claude Code"
+	codexName        = "Codex"
+	piName           = "Pi"
+	wideW, wideH     = 1440, 1000
+	systemPath       = "/api/system-configs"
+	engineArgsBee    = "engine_args_bee"
+	engineModelsBee  = "engine_models_bee"
+	engineEffortsBee = "engine_efforts_bee"
+	defaultEngine    = "default_engine"
+	navStep          = 38
+	paneX, paneY     = 900, 500
+	paneTop          = 64
+	paneBottom       = wideH
+	scrollStep       = 300
+	scrollTries      = 8
+	savedFlash       = 2400 * time.Millisecond
+	flashTolerance   = 100 * time.Millisecond
 )
 
 type fixture struct {
@@ -43,7 +44,7 @@ type fixture struct {
 
 func configured(st *fakeapi.State) {
 	st.Workers = []api.Worker{{ID: "w1", Name: "Alice", Status: "idle", Engine: "claude"}}
-	st.SystemConfigs = map[string]string{defaultEngine: "claude", engineArgsAll: `{"claude":"--model opus"}`}
+	st.SystemConfigs = map[string]string{defaultEngine: "claude", engineArgsBee: `{"claude":"--model opus"}`}
 	st.Envs = []api.EnvConfig{
 		{ID: "g1", Scope: "global", Key: "DATABASE_URL", Masked: "post****5432", UpdatedAt: time.Now().Add(-2 * time.Hour).UnixMilli()},
 		{ID: "b1", Scope: "bee", ScopeID: new("default"), Key: "BEE_TOKEN", Masked: "bee-****", UpdatedAt: time.Now().Add(-time.Hour).UnixMilli()},
@@ -102,6 +103,19 @@ func (f *fixture) chooseEngine(downs int) {
 	}
 	f.T.Key(0, ui.KeyEnter)
 	f.settle()
+}
+
+func (f *fixture) pickEngine(name string) {
+	f.t.Helper()
+	for _, a := range f.T.AccessAll() {
+		if a.Name == locales.SystemSettingsEngineSectionLabel() && a.Focusable {
+			f.T.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+			f.settle()
+			f.click(name)
+			return
+		}
+	}
+	f.t.Fatalf("no engine select; texts %q", f.T.Texts())
 }
 
 func (f *fixture) typeInto(field, text string) {
@@ -166,14 +180,6 @@ func (f *fixture) puts() map[string]string {
 	return out
 }
 
-func beeInput(engine string) string {
-	return locales.SystemSettingsBeeArgsSectionTitle() + ": " + engine
-}
-
-func globalInput(engine string) string {
-	return locales.SystemSettingsGlobalArgsSectionTitle() + ": " + engine
-}
-
 func TestSettingsOpensAtSection(t *testing.T) {
 	f := open(t, wideW, settings.SectionEnv, configured)
 	f.wantShown(locales.EnvConfigTitle(), locales.EnvConfigGlobalDescription(), locales.EnvConfigGlobalTitle(), locales.EnvConfigBeeTitle(),
@@ -183,7 +189,7 @@ func TestSettingsOpensAtSection(t *testing.T) {
 
 	f.Root.OpenSettings(settings.SectionSystem)
 	f.settle()
-	f.wantShown(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsArgsSectionTitle())
+	f.wantShown(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsSave())
 	f.wantHidden(locales.EnvConfigGlobalDescription(), "DATABASE_URL")
 	f.wantPath(route.Settings(settings.SectionSystem, ""))
 
@@ -340,19 +346,15 @@ func TestSettingsNavSwitchesSections(t *testing.T) {
 
 func TestSettingsSectionRemountsOnSwitch(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	field := beeInput(codexName)
-	f.typeInto(field, "--draft")
-	if got := f.fieldText(field); got != "--draft" {
-		t.Fatalf("bee codex args = %q before leaving, want the draft", got)
-	}
+	f.pickEngine(codexName)
+	f.wantHidden(claudeName)
 	f.click(locales.EnvConfigNavTitle())
 	f.wantShown(locales.EnvConfigGlobalDescription())
 	env := f.rect(locales.EnvConfigNavTitle())
 	f.T.ClickAt(ui.Point{X: env.X + env.W/2, Y: env.Y + env.H/2 + navStep})
 	f.settle()
-	if got := f.fieldText(field); got != "" {
-		t.Fatalf("bee codex args = %q after switching away and back, want the form reset", got)
-	}
+	f.wantShown(claudeName)
+	f.wantHidden(codexName)
 	f.clickIn(locales.SystemSettingsSave())
 	if n := len(f.puts()); n != 0 {
 		t.Fatalf("saving a reset form sent %d writes", n)
@@ -390,26 +392,36 @@ func TestSettingsClosesOnSignOut(t *testing.T) {
 
 func TestSystemShowsSavedValues(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	f.wantShown(locales.SystemSettingsEngineSectionRowTitle(), locales.SystemSettingsEngineSectionDescription(),
-		locales.SystemSettingsEngineSectionLabel(), claudeName,
-		locales.SystemSettingsArgsSectionDescription(),
-		locales.SystemSettingsGlobalArgsSectionTitle(), locales.SystemSettingsGlobalArgsSectionDescription(),
-		locales.SystemSettingsBeeArgsSectionTitle(), locales.SystemSettingsBeeArgsSectionDescription(),
-		globalInput(claudeName), globalInput(codexName), globalInput(piName),
-		beeInput(piName), locales.SystemSettingsSave())
-	if got := f.fieldText(globalInput(claudeName)); got != "--model opus" {
-		t.Fatalf("global claude args = %q, want the saved flags", got)
-	}
+	f.wantShown(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsEngineSectionRowTitle(), locales.SystemSettingsEngineSectionDescription(),
+		locales.SystemSettingsEngineSectionLabel(), claudeName, locales.SystemSettingsSave())
 }
 
-func TestSystemOnlyEnabledEnginesGetFields(t *testing.T) {
+func TestSystemShowsOnlyTheDefaultEngine(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, func(st *fakeapi.State) {
 		configured(st)
-		st.Engines = fakeapi.Engines("codex")
+		st.SystemConfigs[engineModelsBee] = `{"claude":"opus"}`
+		st.SystemConfigs[engineEffortsBee] = `{"claude":"high"}`
+		st.Models = map[string][]api.EngineModel{"claude": {{ID: "opus", Efforts: []string{"low", "high"}}}}
 	})
-	f.wantShown(globalInput(locales.WorkersFormEngineArgs()), beeInput(locales.WorkersFormEngineArgs()),
-		locales.WorkersFormEngineArgsHelper(codexName))
-	f.wantHidden(globalInput(claudeName), globalInput(piName))
+	headings := 0
+	for _, a := range f.T.AccessAll() {
+		switch a.Role {
+		case ui.RoleHeading:
+			if a.Level == 2 {
+				headings++
+			}
+		case ui.RoleTextField, ui.RoleComboBox:
+			t.Fatalf("text field %q shown; texts %q", a.Name, f.T.Texts())
+		}
+	}
+	if headings != 1 {
+		t.Fatalf("%d sections shown, want only the default engine; texts %q", headings, f.T.Texts())
+	}
+	f.wantHidden(locales.WorkersFormModel(), locales.WorkersFormEffort(), locales.WorkersFormEngineArgs(), "opus", "--model opus",
+		locales.WorkersFormModelHelper(claudeName), locales.WorkersFormEngineArgsHelper(claudeName))
+	if n := f.reads("/api/engines/"); n != 0 {
+		t.Fatalf("model lists read %d times, want none", n)
+	}
 }
 
 func TestSystemOffersPluginEngines(t *testing.T) {
@@ -421,8 +433,13 @@ func TestSystemOffersPluginEngines(t *testing.T) {
 			{ID: "gemini", Name: api.LocalizedText{"en": "Gemini CLI"}},
 		}
 	})
-	f.wantShown("Gemini CLI", beeInput("Gemini CLI"), beeInput(piName), globalInput("Gemini CLI"), globalInput(piName))
+	f.wantShown("Gemini CLI")
 	f.wantHidden(claudeName)
+	f.pickEngine(piName)
+	f.clickIn(locales.SystemSettingsSave())
+	if got := f.puts(); len(got) != 1 || got[systemPath+"/"+defaultEngine] != "pi" {
+		t.Fatalf("PUTs = %v, want the pi default engine", got)
+	}
 }
 
 func TestSystemShowsAnUninstalledDefaultEngine(t *testing.T) {
@@ -443,40 +460,22 @@ func TestSystemWithoutAnEngineExplainsWhy(t *testing.T) {
 		st.Engines = nil
 	})
 	f.wantShown(locales.WorkersFormNoEngine())
-	f.wantHidden(claudeName, codexName, piName, beeInput(claudeName), globalInput(claudeName))
+	f.wantHidden(claudeName, codexName, piName)
 }
 
 func TestSystemSaveOnlyChanged(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	f.typeInto(beeInput(codexName), "--x")
+	f.pickEngine(piName)
 	f.clickIn(locales.SystemSettingsSave())
-	want := map[string]string{systemPath + "/" + engineArgsBee: `{"codex":"--x"}`}
-	if got := f.puts(); len(got) != len(want) || got[systemPath+"/"+engineArgsBee] != want[systemPath+"/"+engineArgsBee] {
+	want := map[string]string{systemPath + "/" + defaultEngine: "pi"}
+	if got := f.puts(); len(got) != len(want) || got[systemPath+"/"+defaultEngine] != "pi" {
 		t.Fatalf("PUTs = %v, want %v", got, want)
 	}
-	if got := f.Store.SystemConfigs.Data[engineArgsBee]; got != `{"codex":"--x"}` {
-		t.Fatalf("store bee args = %q after save", got)
+	if got := f.Store.SystemConfigs.Data[defaultEngine]; got != "pi" {
+		t.Fatalf("store default engine = %q after save", got)
 	}
-}
-
-func TestSystemSaveSendsEveryChangedKey(t *testing.T) {
-	f := open(t, wideW, settings.SectionSystem, configured)
-	f.chooseEngine(2)
-	f.typeInto(globalInput(claudeName), "")
-	f.typeInto(globalInput(piName), "--think")
-	f.clickIn(locales.SystemSettingsSave())
-	got := f.puts()
-	want := map[string]string{
-		systemPath + "/" + defaultEngine: "pi",
-		systemPath + "/" + engineArgsAll: `{"pi":"--think"}`,
-	}
-	if len(got) != len(want) {
-		t.Fatalf("PUTs = %v, want %v", got, want)
-	}
-	for path, value := range want {
-		if got[path] != value {
-			t.Fatalf("PUT %s = %q, want %q (all: %v)", path, got[path], value, got)
-		}
+	if got := f.Store.SystemConfigs.Data[engineArgsBee]; got != `{"claude":"--model opus"}` {
+		t.Fatalf("store bee args = %q, want them untouched", got)
 	}
 	f.wantShown(locales.SystemSettingsSaved(), piName)
 }
@@ -487,18 +486,13 @@ func TestSystemSaveDisabledWhenClean(t *testing.T) {
 	if n := len(f.puts()); n != 0 {
 		t.Fatalf("saving a clean form sent %d writes", n)
 	}
-	f.typeInto(beeInput(codexName), "   ")
-	f.clickIn(locales.SystemSettingsSave())
-	if n := len(f.puts()); n != 0 {
-		t.Fatalf("a blank-only edit sent %d writes", n)
-	}
-	f.typeInto(beeInput(codexName), "--x")
-	f.typeInto(beeInput(codexName), "")
+	f.pickEngine(codexName)
+	f.pickEngine(claudeName)
 	f.clickIn(locales.SystemSettingsSave())
 	if n := len(f.puts()); n != 0 {
 		t.Fatalf("reverting an edit sent %d writes", n)
 	}
-	f.typeInto(beeInput(codexName), "--x")
+	f.pickEngine(codexName)
 	f.clickIn(locales.SystemSettingsSave())
 	if n := len(f.puts()); n != 1 {
 		t.Fatalf("saving a real change sent %d writes, want 1", n)
@@ -507,7 +501,7 @@ func TestSystemSaveDisabledWhenClean(t *testing.T) {
 
 func TestSystemSavedFlash(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	f.typeInto(beeInput(piName), "--x")
+	f.pickEngine(piName)
 	f.clickIn(locales.SystemSettingsSave())
 	f.wantShown(locales.SystemSettingsSaved())
 	f.wantHidden(locales.SystemSettingsSave())
@@ -524,37 +518,38 @@ func TestSystemSavedFlash(t *testing.T) {
 
 func TestSystemEditingEndsTheSavedFlash(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	f.typeInto(beeInput(piName), "--x")
+	f.pickEngine(piName)
 	f.clickIn(locales.SystemSettingsSave())
 	f.wantShown(locales.SystemSettingsSaved())
-	f.typeInto(beeInput(piName), "--y")
+	f.pickEngine(codexName)
 	f.wantShown(locales.SystemSettingsSave())
 	f.wantHidden(locales.SystemSettingsSaved())
 }
 
 func TestSystemSaveError(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
-	f.Fake.FailNext(http.MethodPut, systemPath+"/"+engineArgsBee, http.StatusBadRequest, map[string]string{"error": "flags rejected"})
-	f.typeInto(beeInput(piName), "--x")
+	path := systemPath + "/" + defaultEngine
+	f.Fake.FailNext(http.MethodPut, path, http.StatusBadRequest, map[string]string{"error": "engine rejected"})
+	f.pickEngine(piName)
 	f.clickIn(locales.SystemSettingsSave())
-	f.wantShown(locales.SystemSettingsSaveError(), "flags rejected", locales.SystemSettingsSave())
+	f.wantShown(locales.SystemSettingsSaveError(), "engine rejected", locales.SystemSettingsSave())
 	f.wantHidden(locales.SystemSettingsSaved())
-	if got := f.Store.SystemConfigs.Data[engineArgsBee]; got != "" {
-		t.Fatalf("store bee args = %q after a failed save", got)
+	if got := f.Store.SystemConfigs.Data[defaultEngine]; got != "claude" {
+		t.Fatalf("store default engine = %q after a failed save", got)
 	}
 
 	f.clickIn(locales.SystemSettingsSave())
 	f.wantHidden(locales.SystemSettingsSaveError())
 	f.wantShown(locales.SystemSettingsSaved())
-	if n := len(f.Fake.Calls(http.MethodPut, systemPath+"/"+engineArgsBee)); n != 2 {
-		t.Fatalf("bee writes = %d, want the failed one and the retry", n)
+	if n := len(f.Fake.Calls(http.MethodPut, path)); n != 2 {
+		t.Fatalf("engine writes = %d, want the failed one and the retry", n)
 	}
 
-	f.Fake.FailNext(http.MethodPut, systemPath+"/"+engineArgsAll, http.StatusInternalServerError, map[string]string{"error": "again"})
-	f.typeInto(globalInput(piName), "--z")
+	f.Fake.FailNext(http.MethodPut, path, http.StatusInternalServerError, map[string]string{"error": "again"})
+	f.pickEngine(codexName)
 	f.clickIn(locales.SystemSettingsSave())
 	f.wantShown(locales.SystemSettingsSaveError(), "again")
-	f.typeInto(globalInput(piName), "--w")
+	f.pickEngine(claudeName)
 	f.wantHidden(locales.SystemSettingsSaveError())
 }
 

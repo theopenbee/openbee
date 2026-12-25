@@ -413,3 +413,64 @@ func TestEditUpdateSetsAndClearsTheAvatar(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateFormRequestSendsOnlyTheSelectedEngineEffort(t *testing.T) {
+	got := CreateForm{Name: "sam", Engine: "pi", EngineEfforts: map[string]string{"pi": " high ", "claude": "max"}}.Request()
+	if want := (map[string]string{"pi": "high"}); !maps.Equal(got.EngineEfforts, want) {
+		t.Fatalf("EngineEfforts = %#v, want %#v", got.EngineEfforts, want)
+	}
+	if got := (CreateForm{Name: "sam", Engine: "pi", EngineEfforts: map[string]string{"pi": " ", "claude": "max"}}).Request(); got.EngineEfforts != nil {
+		t.Fatalf("EngineEfforts = %#v, want nil for a blank effort", got.EngineEfforts)
+	}
+	if n := (CreateForm{Engine: "pi", EngineEfforts: map[string]string{"pi": "high"}}).AdvancedCount(); n != 0 {
+		t.Fatalf("AdvancedCount = %d, want the effort left out of the advanced section", n)
+	}
+}
+
+func effortWorker() api.Worker {
+	return existingWorker(func(w *api.Worker) {
+		w.EngineEfforts = map[string]string{"claude": "high", "gone": "max"}
+	})
+}
+
+func TestNewEditFormCopiesTheEfforts(t *testing.T) {
+	w := effortWorker()
+	f := NewEditForm(w)
+	f.EngineEfforts["claude"] = "low"
+	if w.EngineEfforts["claude"] != "high" || f.InitialEngineEfforts["claude"] != "high" {
+		t.Fatalf("form aliases the worker: efforts %v, initial %v", w.EngineEfforts, f.InitialEngineEfforts)
+	}
+	if empty := NewEditForm(api.Worker{}); empty.EngineEfforts == nil || empty.InitialEngineEfforts == nil {
+		t.Fatalf("form = %#v, want empty maps for a worker without efforts", empty)
+	}
+}
+
+func TestEditUpdateSendsOnlyChangedEfforts(t *testing.T) {
+	w := effortWorker()
+	f := NewEditForm(w)
+	f.EngineEfforts["claude"] = " high "
+	if got, ok := EditUpdate(w, f); ok {
+		t.Fatalf("got (%#v, true), want padding to count as unchanged", got)
+	}
+	f.EngineEfforts["claude"] = ""
+	f.EngineEfforts["pi"] = "low"
+	got, ok := EditUpdate(w, f)
+	if !ok || got.EngineEfforts == nil || got.EngineModels != nil {
+		t.Fatalf("got (%#v, %v), want only engine efforts", got, ok)
+	}
+	if want := (map[string]string{"claude": "", "pi": "low"}); !maps.Equal(*got.EngineEfforts, want) {
+		t.Fatalf("EngineEfforts = %v, want %v", *got.EngineEfforts, want)
+	}
+}
+
+func TestEditUpdateLeavesEffortsChangedElsewhereAlone(t *testing.T) {
+	w := effortWorker()
+	f := NewEditForm(w)
+	live := effortWorker()
+	live.EngineEfforts = map[string]string{"pi": "max"}
+	f.Description = "new helper"
+	got, ok := EditUpdate(live, f)
+	if !ok || got.EngineEfforts != nil {
+		t.Fatalf("got (%#v, %v), want the efforts left out", got, ok)
+	}
+}

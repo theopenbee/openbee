@@ -28,7 +28,7 @@ func (s *Store) initData() {
 	s.details = map[string]*Resource[api.Worker]{}
 	s.routines = map[string]*Resource[[]api.WorkerTask]{}
 	s.envs = map[envScope]*Resource[[]api.EnvConfig]{}
-	s.models = map[modelsKey]*Resource[[]api.EngineModel]{}
+	s.models = map[modelsKey]*Resource[api.EngineCatalog]{}
 	s.initPlugins()
 }
 
@@ -120,12 +120,7 @@ func (s *Store) EnabledEngines() []api.EngineInfo {
 
 func (s *Store) ProfileEngine(w api.Worker) (engine, modelName string) {
 	s.SystemConfigs.Ensure()
-	return model.ProfileEngine(w, s.SystemConfigs.Data["default_engine"], model.EngineIDs(s.EnabledEngines()), s.DefaultModels())
-}
-
-func (s *Store) DefaultModels() map[string]string {
-	s.SystemConfigs.Ensure()
-	return model.ParseEngineModelsConfig(s.SystemConfigs.Data["engine_models_global"])
+	return model.ProfileEngine(w, s.SystemConfigs.Data[model.KeyDefaultEngine], model.EngineIDs(s.EnabledEngines()))
 }
 
 func (s *Store) workerIndex(id string) int {

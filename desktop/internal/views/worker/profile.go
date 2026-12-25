@@ -46,7 +46,11 @@ type engineBadge struct {
 
 func (p *Panel) profileEngine(w api.Worker) engineBadge {
 	installed := p.installed()
-	engine, modelName := model.ProfileEngine(w, p.systemEngine(), model.EngineIDs(installed), p.defaultModels())
+	engine, modelName := model.ProfileEngine(w, p.systemEngine(), model.EngineIDs(installed))
+	return badgeOf(installed, engine, modelName)
+}
+
+func badgeOf(installed []api.EngineInfo, engine, modelName string) engineBadge {
 	if engine == "" {
 		return engineBadge{}
 	}
@@ -54,34 +58,58 @@ func (p *Panel) profileEngine(w api.Worker) engineBadge {
 	return engineBadge{icon: info.Icon, label: model.EngineLabel(l10n.EngineName(info), modelName)}
 }
 
-func (p *Panel) header(tk theme.Tokens, st *panelState, w func() api.Worker) {
+type profileParts struct {
+	avatar      func()
+	name        func() string
+	badge       func() engineBadge
+	description func() string
+	actions     func()
+}
+
+func profileHeader(tk theme.Tokens, parts profileParts) {
 	ui.Column().Style(style.MinWidth(0), style.Gap(headerGap)).Children(func() {
 		ui.Row().Style(style.MinWidth(0), style.Align(style.Center), style.Gap(headerGap)).Children(func() {
-			kit.WorkerAvatar(tk, func() kit.AvatarData {
-				x := w()
-				return kit.AvatarData{ID: x.ID, Name: x.Name, Status: x.Status, Image: p.s.AvatarImage(x.Avatar)}
-			}, kit.AvatarLG, true)
+			parts.avatar()
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(identityGap)).Children(func() {
-				ui.Text(func() string { return w().Name }).Style(style.FontSize(nameSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MaxWidth(style.Percent(100))).
+				ui.Text(parts.name).Style(style.FontSize(nameSize), style.FontWeight(style.Weight(mediumWeight)), style.SingleLine(true), style.MaxWidth(style.Percent(100))).
 					Role(ui.RoleHeading).Level(3)
-				ui.DynamicOn(store.Get(p.s, func() engineBadge { return p.profileEngine(w()) }), func(b engineBadge) {
+				ui.DynamicOn(parts.badge, func(b engineBadge) {
 					if b.label != "" {
 						engineLine(tk, b.icon, b.label)
 					}
 				})
 			})
 		})
-		ui.Text(func() string {
+		ui.Text(parts.description).Style(style.TextColor(tk.TextSecondary))
+		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(buttonsGap)).Children(parts.actions)
+	})
+}
+
+func editButton(tk theme.Tokens, editing *ui.Signal[bool]) {
+	kit.Button(tk, locales.WorkerDetailEditInfo(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil", Disabled: editing.Get}).
+		OnClick(func() { editing.Set(true) })
+}
+
+func (p *Panel) header(tk theme.Tokens, st *panelState, w func() api.Worker) {
+	profileHeader(tk, profileParts{
+		avatar: func() {
+			kit.WorkerAvatar(tk, func() kit.AvatarData {
+				x := w()
+				return kit.AvatarData{ID: x.ID, Name: x.Name, Status: x.Status, Image: p.s.AvatarImage(x.Avatar)}
+			}, kit.AvatarLG, true)
+		},
+		name:  func() string { return w().Name },
+		badge: store.Get(p.s, func() engineBadge { return p.profileEngine(w()) }),
+		description: func() string {
 			if description := w().Description; description != "" {
 				return description
 			}
 			return locales.CommonNoDescription()
-		}).Style(style.TextColor(tk.TextSecondary))
-		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(buttonsGap)).Children(func() {
-			kit.Button(tk, locales.WorkerDetailEditInfo(), kit.ButtonOpts{Variant: kit.Secondary, Size: kit.SizeSM, Icon: "pencil", Disabled: st.editing.Get}).
-				OnClick(func() { st.editing.Set(true) })
+		},
+		actions: func() {
+			editButton(tk, st.editing)
 			p.moreMenu(tk, st, w)
-		})
+		},
 	})
 }
 

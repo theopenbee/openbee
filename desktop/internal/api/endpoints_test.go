@@ -329,14 +329,68 @@ func TestEndpoints(t *testing.T) {
 			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "opencode", "") },
 			method: "GET", uri: "/api/engines/opencode/models",
 			status: 200, response: `{"models":[{"id":"deepseek/deepseek-flash","name":"DeepSeek Flash"},{"id":"openai/gpt-5"}]}`,
-			want: []EngineModel{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}, {ID: "openai/gpt-5"}},
+			want: EngineCatalog{Models: []EngineModel{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}, {ID: "openai/gpt-5"}}},
 		},
 		{
 			name:   "engine models for a worker",
 			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "pi", "w 1") },
 			method: "GET", uri: "/api/engines/pi/models?worker_id=w+1",
 			status: 200, response: `{"models":null}`,
-			want: []EngineModel{},
+			want: EngineCatalog{Models: []EngineModel{}},
+		},
+		{
+			name:   "engine models with effort levels",
+			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "codex", "") },
+			method: "GET", uri: "/api/engines/codex/models",
+			status: 200,
+			response: `{"models":[{"id":"gpt-x","name":"GPT X","efforts":["low","medium","high"],"default_effort":"medium"},{"id":"gpt-y"}],` +
+				`"efforts":["low","medium","high","xhigh"]}`,
+			want: EngineCatalog{
+				Models:  []EngineModel{{ID: "gpt-x", Name: "GPT X", Efforts: []string{"low", "medium", "high"}, DefaultEffort: "medium"}, {ID: "gpt-y"}},
+				Efforts: []string{"low", "medium", "high", "xhigh"},
+			},
+		},
+		{
+			name:   "engine models with free effort input",
+			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "pi", "") },
+			method: "GET", uri: "/api/engines/pi/models",
+			status: 200, response: `{"models":[{"id":"m","efforts":[]}],"efforts":[]}`,
+			want: EngineCatalog{Models: []EngineModel{{ID: "m", Efforts: []string{}}}, Efforts: []string{}},
+		},
+		{
+			name:   "engine models without effort support",
+			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "pi", "") },
+			method: "GET", uri: "/api/engines/pi/models",
+			status: 200, response: `{"models":[{"id":"m"}],"efforts":null}`,
+			want: EngineCatalog{Models: []EngineModel{{ID: "m"}}},
+		},
+		{
+			name:   "worker with engine efforts",
+			call:   func(c *Client) (any, error) { return c.Worker(ctx, "w1") },
+			method: "GET", uri: "/api/workers/w1",
+			status: 200, response: `{"id":"w1","name":"Ada","engine":"codex","engine_args":{},"engine_efforts":{"codex":"high"}}`,
+			want: Worker{ID: "w1", Name: "Ada", Engine: "codex", EngineArgs: map[string]string{}, EngineEfforts: map[string]string{"codex": "high"}},
+		},
+		{
+			name: "create worker with engine efforts",
+			call: func(c *Client) (any, error) {
+				return c.CreateWorker(ctx, CreateWorkerRequest{Name: "Ada", Engine: "codex", EngineModels: map[string]string{"codex": "gpt-x"},
+					EngineEfforts: map[string]string{"codex": "xhigh"}})
+			},
+			method: "POST", uri: "/api/workers",
+			body:   `{"name":"Ada","engine":"codex","description":"","engine_models":{"codex":"gpt-x"},"engine_efforts":{"codex":"xhigh"}}`,
+			status: 201, response: workerJSON,
+			want: workerValue,
+		},
+		{
+			name: "update worker engine efforts",
+			call: func(c *Client) (any, error) {
+				return c.UpdateWorker(ctx, "w1", UpdateWorkerRequest{EngineEfforts: mapPtr(map[string]string{"claude": "", "codex": "low"})})
+			},
+			method: "PUT", uri: "/api/workers/w1",
+			body:   `{"engine_efforts":{"claude":"","codex":"low"}}`,
+			status: 200, response: workerJSON,
+			want: workerValue,
 		},
 		{
 			name:   "delete worker with work dir",
@@ -549,8 +603,8 @@ func TestEndpoints(t *testing.T) {
 			name:   "system configs",
 			call:   func(c *Client) (any, error) { return c.SystemConfigs(ctx) },
 			method: "GET", uri: "/api/system-configs",
-			status: 200, response: `{"default_engine":"claude","engine_args_global":"","engine_args_bee":"{\"pi\":\"--x\"}"}`,
-			want: map[string]string{"default_engine": "claude", "engine_args_global": "", "engine_args_bee": `{"pi":"--x"}`},
+			status: 200, response: `{"default_engine":"claude","engine_models_bee":"","engine_args_bee":"{\"pi\":\"--x\"}"}`,
+			want: map[string]string{"default_engine": "claude", "engine_models_bee": "", "engine_args_bee": `{"pi":"--x"}`},
 		},
 		{
 			name:   "set system config",

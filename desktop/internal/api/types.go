@@ -51,6 +51,7 @@ type Worker struct {
 	Engine           string            `json:"engine"`
 	EngineArgs       map[string]string `json:"engine_args"`
 	EngineModels     map[string]string `json:"engine_models"`
+	EngineEfforts    map[string]string `json:"engine_efforts"`
 	Status           string            `json:"status"`
 	PermissionScopes string            `json:"permission_scopes"`
 	Avatar           string            `json:"avatar"`
@@ -67,6 +68,7 @@ type CreateWorkerRequest struct {
 	PermissionScopes string            `json:"permission_scopes,omitempty"`
 	EngineArgs       map[string]string `json:"engine_args,omitempty"`
 	EngineModels     map[string]string `json:"engine_models,omitempty"`
+	EngineEfforts    map[string]string `json:"engine_efforts,omitempty"`
 	Avatar           string            `json:"avatar,omitempty"`
 }
 
@@ -79,6 +81,7 @@ type UpdateWorkerRequest struct {
 	Engine           *string            `json:"engine,omitempty"`
 	EngineArgs       *map[string]string `json:"engine_args,omitempty"`
 	EngineModels     *map[string]string `json:"engine_models,omitempty"`
+	EngineEfforts    *map[string]string `json:"engine_efforts,omitempty"`
 	Avatar           *string            `json:"avatar,omitempty"`
 }
 
@@ -89,8 +92,15 @@ type AvatarPack struct {
 }
 
 type EngineModel struct {
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name,omitempty"`
+	Efforts       []string `json:"efforts,omitzero"`
+	DefaultEffort string   `json:"default_effort,omitempty"`
+}
+
+type EngineCatalog struct {
+	Models  []EngineModel `json:"models"`
+	Efforts []string      `json:"efforts,omitzero"`
 }
 
 type RandomName struct {

@@ -25,8 +25,8 @@ const (
 
 type editState struct {
 	name, description, workDir, engine, avatar *ui.Signal[string]
-	engineArgs, engineModels                   *ui.Signal[map[string]string]
-	initialModels                              map[string]string
+	engineArgs, engineModels, engineEfforts    *ui.Signal[map[string]string]
+	initialModels, initialEfforts              map[string]string
 	saving                                     *ui.Signal[bool]
 	err                                        *ui.Signal[error]
 	naming                                     *nameState
@@ -36,31 +36,35 @@ type editState struct {
 func newEdit(w api.Worker) *editState {
 	f := model.NewEditForm(w)
 	return &editState{
-		name:          ui.NewSignal(f.Name),
-		description:   ui.NewSignal(f.Description),
-		workDir:       ui.NewSignal(f.WorkDir),
-		engine:        ui.NewSignal(f.Engine),
-		avatar:        ui.NewSignal(f.Avatar),
-		engineArgs:    draftMap(f.EngineArgs),
-		engineModels:  draftMap(f.EngineModels),
-		initialModels: f.InitialEngineModels,
-		saving:        ui.NewSignal(false),
-		err:           newError(),
-		naming:        newNameState(),
-		pickerOpen:    ui.NewSignal(false),
+		name:           ui.NewSignal(f.Name),
+		description:    ui.NewSignal(f.Description),
+		workDir:        ui.NewSignal(f.WorkDir),
+		engine:         ui.NewSignal(f.Engine),
+		avatar:         ui.NewSignal(f.Avatar),
+		engineArgs:     draftMap(f.EngineArgs),
+		engineModels:   draftMap(f.EngineModels),
+		engineEfforts:  draftMap(f.EngineEfforts),
+		initialModels:  f.InitialEngineModels,
+		initialEfforts: f.InitialEngineEfforts,
+		saving:         ui.NewSignal(false),
+		err:            newError(),
+		naming:         newNameState(),
+		pickerOpen:     ui.NewSignal(false),
 	}
 }
 
 func (es *editState) form() model.EditForm {
 	return model.EditForm{
-		Name:                es.name.Peek(),
-		Description:         es.description.Peek(),
-		WorkDir:             es.workDir.Peek(),
-		Engine:              es.engine.Peek(),
-		EngineArgs:          es.engineArgs.Peek(),
-		EngineModels:        es.engineModels.Peek(),
-		InitialEngineModels: es.initialModels,
-		Avatar:              es.avatar.Peek(),
+		Name:                 es.name.Peek(),
+		Description:          es.description.Peek(),
+		WorkDir:              es.workDir.Peek(),
+		Engine:               es.engine.Peek(),
+		EngineArgs:           es.engineArgs.Peek(),
+		EngineModels:         es.engineModels.Peek(),
+		InitialEngineModels:  es.initialModels,
+		EngineEfforts:        es.engineEfforts.Peek(),
+		InitialEngineEfforts: es.initialEfforts,
+		Avatar:               es.avatar.Peek(),
 	}
 }
 
@@ -125,7 +129,7 @@ func (p *Panel) editForm(tk theme.Tokens, st *panelState, w func() api.Worker) {
 				if spec.id == "" {
 					return
 				}
-				p.modelField(tk, spec, current.ID, es.engineModels, submit)
+				p.engineFields(tk, spec, current.ID, engineDrafts{models: es.engineModels, efforts: es.engineEfforts, saved: es.initialEfforts}, submit)
 				engineArgsField(tk, spec, es.engineArgs, submit)
 			})
 		})
@@ -158,23 +162,21 @@ func engineArgsField(tk theme.Tokens, spec engineSpec, all *ui.Signal[map[string
 	})
 }
 
-func (p *Panel) modelField(tk theme.Tokens, spec engineSpec, workerID string, all *ui.Signal[map[string]string], submit func()) {
-	help, placeholder := locales.WorkersFormModelHelper(spec.name), locales.WorkersFormModelPlaceholder()
-	if spec.fallback != "" {
-		help, placeholder = locales.WorkersFormModelHelperDefault(), locales.WorkersFormModelDefault(spec.fallback)
-	}
-	kit.Field(tk, locales.WorkersFormModel(), "", "", func() {
-		ui.Column().Style(style.MinWidth(0)).Children(func() {
-			opts := kit.ComboOpts{Help: help, NoMatches: locales.WorkersFormModelNoMatches()}
-			if spec.listed {
-				opts = p.modelOptions(spec.id, workerID, opts)
-			}
-			kit.Combobox(tk, draftEntry(all, spec.id), locales.WorkersFormModel(), placeholder, opts).OnSubmit(submit)
-		})
-	})
+type engineDrafts struct {
+	models, efforts *ui.Signal[map[string]string]
+	saved           map[string]string
 }
 
-func (p *Panel) modelOptions(engineID, workerID string, opts kit.ComboOpts) kit.ComboOpts {
+func (p *Panel) engineFields(tk theme.Tokens, spec engineSpec, workerID string, d engineDrafts, submit func()) {
+	var list *store.Resource[api.EngineCatalog]
+	if spec.listed {
+		list = p.catalog(spec.id, workerID)
+	}
+	p.modelField(tk, spec, list, d.models, submit)
+	p.effortField(tk, spec, list, d, submit)
+}
+
+func (p *Panel) catalog(engineID, workerID string) *store.Resource[api.EngineCatalog] {
 	list := p.s.EngineModels(engineID, workerID)
 	mounted := false
 	ensure(p.s, func() {
@@ -186,13 +188,42 @@ func (p *Panel) modelOptions(engineID, workerID string, opts kit.ComboOpts) kit.
 		}
 		list.Ensure()
 	})
+	return list
+}
+
+func (p *Panel) modelField(tk theme.Tokens, spec engineSpec, list *store.Resource[api.EngineCatalog], all *ui.Signal[map[string]string], submit func()) {
+	kit.Field(tk, locales.WorkersFormModel(), "", "", func() {
+		ui.Column().Style(style.MinWidth(0)).Children(func() {
+			opts := kit.ComboOpts{Help: locales.WorkersFormModelHelper(spec.name), NoMatches: locales.WorkersFormModelNoMatches()}
+			if list != nil {
+				opts = p.modelOptions(list, opts)
+			}
+			kit.Combobox(tk, draftEntry(all, spec.id), locales.WorkersFormModel(), locales.WorkersFormModelPlaceholder(), opts).OnSubmit(submit)
+		})
+	})
+}
+
+func (p *Panel) effortField(tk theme.Tokens, spec engineSpec, list *store.Resource[api.EngineCatalog], d engineDrafts, submit func()) {
+	value := draftEntry(d.efforts, spec.id)
+	saved := d.saved[spec.id]
+	view := store.Get(p.s, func() model.EffortView {
+		src := model.EffortSource{Model: d.models.Get()[spec.id], Saved: saved, Value: value.Get()}
+		if list != nil && list.Loaded {
+			src.Catalog, src.Listed = list.Data, true
+		}
+		return model.ResolveEffort(src)
+	})
+	kit.EffortField(tk, value, kit.EffortOpts{Label: locales.WorkersFormEffort(), Name: locales.WorkersFormEffort(), Engine: spec.name, View: view, Submit: submit})
+}
+
+func (p *Panel) modelOptions(list *store.Resource[api.EngineCatalog], opts kit.ComboOpts) kit.ComboOpts {
 	failed := func() bool { return !list.Loaded && list.Err != nil && !list.Loading }
 	opts.Options = store.Get(p.s, func() []kit.ComboOption {
 		if !list.Loaded {
 			return nil
 		}
-		out := make([]kit.ComboOption, len(list.Data))
-		for i, m := range list.Data {
+		out := make([]kit.ComboOption, len(list.Data.Models))
+		for i, m := range list.Data.Models {
 			out[i] = kit.ComboOption{Value: m.ID, Detail: m.Name}
 		}
 		return out

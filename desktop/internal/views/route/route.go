@@ -13,10 +13,12 @@ const (
 	PanelEnv         = "env"
 	PanelNew         = "new"
 	PanelRun         = "run"
+	PanelBee         = "bee"
 )
 
 const (
 	ModeWorker = "worker"
+	ModeBee    = "bee"
 	ModeNew    = "new"
 	ModeRun    = "run"
 )
@@ -114,8 +116,24 @@ func ParsePanel(param, panel, run string) Panel {
 			return Panel{}
 		}
 		return Panel{Mode: ModeWorker, Tab: panel}
+	case PanelBee:
+		if param != api.BeeConversation {
+			return Panel{}
+		}
+		return Panel{Mode: ModeBee}
 	}
 	return Panel{}
+}
+
+func ProfilePanel(conversationID string) (mode, panel string) {
+	if conversationID == api.BeeConversation {
+		return ModeBee, PanelBee
+	}
+	return ModeWorker, PanelConstraints
+}
+
+func IsProfile(p Panel) bool {
+	return p.Mode == ModeWorker || p.Mode == ModeBee
 }
 
 func IsTabSwitch(from, to Panel) bool {
