@@ -11,6 +11,7 @@ export interface Worker {
   engine: Engine
   engine_args?: Record<string, string>
   engine_models?: Record<string, string>
+  engine_efforts?: Record<string, string>
   permission_scopes?: string
   avatar?: string
   status: WorkerStatus
@@ -202,10 +203,9 @@ export const DEFAULT_BEE_ID = "default"
 
 // Mirror model.SystemConfigKey* in Go — keep in sync.
 export const SYSTEM_CONFIG_KEY_DEFAULT_ENGINE = "default_engine"
-export const SYSTEM_CONFIG_KEY_ENGINE_ARGS_GLOBAL = "engine_args_global"
 export const SYSTEM_CONFIG_KEY_ENGINE_ARGS_BEE = "engine_args_bee"
-export const SYSTEM_CONFIG_KEY_ENGINE_MODELS_GLOBAL = "engine_models_global"
 export const SYSTEM_CONFIG_KEY_ENGINE_MODELS_BEE = "engine_models_bee"
+export const SYSTEM_CONFIG_KEY_ENGINE_EFFORTS_BEE = "engine_efforts_bee"
 
 export type Engine = string
 
@@ -218,6 +218,13 @@ export interface EngineChoice {
 export interface EngineModel {
   id: string
   name?: string
+  efforts?: string[]
+  default_effort?: string
+}
+
+export interface EngineModelCatalog {
+  models: EngineModel[]
+  efforts?: string[]
 }
 
 export function newWorkerEngine(systemDefault: string | undefined, enabled: readonly Engine[]): Engine {

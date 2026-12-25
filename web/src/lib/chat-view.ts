@@ -102,11 +102,10 @@ export function headerSubtitle(
   worker: Worker | undefined,
   engines: readonly EngineChoice[],
   systemDefault?: string,
-  defaultModels?: Record<string, string>,
 ): string {
   if (!worker) return ""
   const description = worker.description.split(/\s+/).filter(Boolean).join(" ")
-  const shown = profileEngine(worker, systemDefault, engines.map((engine) => engine.id), defaultModels)
+  const shown = profileEngine(worker, systemDefault, engines.map((engine) => engine.id))
   const parts = shown ? [findEngine(engines, shown.engine).name, shown.model, description] : [description]
   return parts.filter(Boolean).join(SUBTITLE_JOIN)
 }

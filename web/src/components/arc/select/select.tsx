@@ -13,6 +13,7 @@ import styles from "./select.module.css";
 export interface SelectProps extends Omit<ComponentPropsWithoutRef<typeof SelectPrimitive.Root>, "children"> {
   label: string;
   description?: string;
+  warning?: string;
   placeholder?: string;
   id?: string;
   className?: string;
@@ -27,12 +28,13 @@ const valueRoll: Variants = {
 const valueFade: Variants = { enter: { opacity: 0 }, center: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: motionTokens.duration.instant } }, exit: { opacity: 0, transition: { duration: motionTokens.duration.instant } } };
 
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
-  { label, description, placeholder: placeholderProp, options, id, className, disabled, onValueChange, ...rootProps },
+  { label, description, warning, placeholder: placeholderProp, options, id, className, disabled, onValueChange, ...rootProps },
   ref,
 ) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
-  const hintId = description ? `${controlId}-description` : undefined;
+  const hint = warning || description;
+  const hintId = hint ? `${controlId}-description` : undefined;
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
   const placeholder = placeholderProp ?? t("arc.select.placeholder", "Select an option");
@@ -85,7 +87,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
-      {description && <span id={hintId} className={styles.hint}>{description}</span>}
+      {hint && <span id={hintId} className={warning ? styles.warning : styles.hint}>{hint}</span>}
     </div>
   );
 });

@@ -49,6 +49,7 @@ export function useCreateWorker() {
       permission_scopes?: string
       engine_args?: Record<string, string>
       engine_models?: Record<string, string>
+      engine_efforts?: Record<string, string>
     }) => api.workers.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers"] })

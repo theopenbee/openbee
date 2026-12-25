@@ -3,7 +3,6 @@ import {
   CLOSED_SUGGESTIONS,
   buildCreateEngineModels,
   changedEngineModels,
-  cleanEngineModels,
   engineModel,
   filterModels,
   highlightedModel,
@@ -26,14 +25,17 @@ const run = (actions: SuggestionAction[], from: SuggestionState = CLOSED_SUGGEST
   actions.reduce(suggestionReducer, from)
 
 describe("normalizeModelList", () => {
-  it("returns an empty list for anything that is not an array", () => {
-    expect(normalizeModelList(undefined)).toEqual([])
-    expect(normalizeModelList(null)).toEqual([])
-    expect(normalizeModelList({ id: "x" })).toEqual([])
+  const models = (raw: unknown) => normalizeModelList({ models: raw }).models
+
+  it("returns an empty catalog for anything that is not a model list", () => {
+    expect(normalizeModelList(undefined)).toStrictEqual({ models: [] })
+    expect(normalizeModelList(null)).toStrictEqual({ models: [] })
+    expect(normalizeModelList([{ id: "x" }])).toStrictEqual({ models: [] })
+    expect(normalizeModelList({ models: { id: "x" } })).toStrictEqual({ models: [] })
   })
 
   it("keeps ids and optional names, trimmed", () => {
-    expect(normalizeModelList([{ id: " opus " }, { id: "gpt-5", name: " GPT-5 " }])).toEqual([
+    expect(models([{ id: " opus " }, { id: "gpt-5", name: " GPT-5 " }])).toStrictEqual([
       { id: "opus" },
       { id: "gpt-5", name: "GPT-5" },
     ])
@@ -41,14 +43,47 @@ describe("normalizeModelList", () => {
 
   it("drops invalid entries, duplicates and names equal to the id", () => {
     expect(
-      normalizeModelList([{ id: "" }, { name: "no id" }, "opus", null, { id: 3 }, { id: "a" }, { id: "a" }, { id: "b", name: "b" }]),
-    ).toEqual([{ id: "a" }, { id: "b" }])
+      models([{ id: "" }, { name: "no id" }, "opus", null, { id: 3 }, { id: "a" }, { id: "a" }, { id: "b", name: "b" }]),
+    ).toStrictEqual([{ id: "a" }, { id: "b" }])
   })
 
   it("keeps the first entry of a duplicated id", () => {
     expect(
-      normalizeModelList([{ id: "a", name: "First" }, { id: " a ", name: "Second" }, { id: "b" }, { id: "a" }]),
-    ).toEqual([{ id: "a", name: "First" }, { id: "b" }])
+      models([{ id: "a", name: "First" }, { id: " a ", name: "Second" }, { id: "b" }, { id: "a" }]),
+    ).toStrictEqual([{ id: "a", name: "First" }, { id: "b" }])
+  })
+
+  it("leaves engine efforts out when the engine does not report them", () => {
+    expect(normalizeModelList({ models: [{ id: "a" }] })).not.toHaveProperty("efforts")
+    expect(normalizeModelList({ models: [], efforts: null })).not.toHaveProperty("efforts")
+    expect(normalizeModelList({ models: [], efforts: "high" })).not.toHaveProperty("efforts")
+  })
+
+  it("keeps an empty engine effort list apart from a missing one", () => {
+    expect(normalizeModelList({ models: [], efforts: [] })).toStrictEqual({ models: [], efforts: [] })
+  })
+
+  it("keeps engine efforts in order, trimmed and without duplicates", () => {
+    expect(normalizeModelList({ models: [], efforts: [" low ", "medium", "", 3, "high", "low", "xhigh"] })).toStrictEqual({
+      models: [],
+      efforts: ["low", "medium", "high", "xhigh"],
+    })
+  })
+
+  it("reads a model's own efforts and default effort", () => {
+    expect(
+      models([
+        { id: "gpt-x", name: "GPT X", efforts: ["low", " high "], default_effort: " high " },
+        { id: "mini", efforts: [] },
+        { id: "plain", efforts: "high", default_effort: "" },
+        { id: "picked", default_effort: "medium" },
+      ]),
+    ).toStrictEqual([
+      { id: "gpt-x", name: "GPT X", efforts: ["low", "high"], default_effort: "high" },
+      { id: "mini", efforts: [] },
+      { id: "plain" },
+      { id: "picked", default_effort: "medium" },
+    ])
   })
 })
 
@@ -203,8 +238,3 @@ describe("parseEngineModels", () => {
   })
 })
 
-describe("cleanEngineModels", () => {
-  it("trims models and drops empty ones", () => {
-    expect(cleanEngineModels({ pi: " a/b ", claude: " ", codex: "o3" })).toEqual({ pi: "a/b", codex: "o3" })
-  })
-})

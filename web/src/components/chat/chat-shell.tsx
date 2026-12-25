@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo } from "react"
 import { Outlet, useMatch, useNavigate, useOutletContext, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { BeePanel } from "@/components/bee-panel/bee-panel"
 import { ConversationList } from "@/components/chat/conversation-list"
 import { ExecutionPanel } from "@/components/chat/execution-panel"
 import { SplitPanel } from "@/components/split-panel"
@@ -103,6 +104,7 @@ function ChatPanel({ param }: { param: string | undefined }) {
       {view?.mode === "worker" && (
         <WorkerPanel key={view.workerId} workerId={view.workerId} panel={panel} onPanelChange={changePanel} />
       )}
+      {view?.mode === "bee" && <BeePanel />}
       {view?.mode === "run" && (
         <ExecutionPanel
           key={view.executionId}

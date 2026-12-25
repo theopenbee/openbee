@@ -6,14 +6,13 @@ import { Input } from "@/components/arc/input/input"
 import { Textarea } from "@/components/arc/textarea/textarea"
 import { EngineArgsSection } from "@/components/engine-args-section"
 import { EngineSelect } from "@/components/engine-select-items"
-import { ModelField } from "@/components/model-field"
+import { ModelEffortFields } from "@/components/effort-field"
 import { WorkerAvatarField } from "@/components/worker-avatar-picker"
 import { WorkerNameField } from "@/components/worker-name-field"
 import { useEnabledEngines, useSystemConfigs } from "@/hooks/use-config"
 import { useUpdateWorker } from "@/hooks/use-workers"
-import { engineModel, parseEngineModels } from "@/lib/engine-models"
 import { findEngine } from "@/lib/engines"
-import { SYSTEM_CONFIG_KEY_DEFAULT_ENGINE, SYSTEM_CONFIG_KEY_ENGINE_MODELS_GLOBAL, type Engine, type Worker } from "@/lib/types"
+import { SYSTEM_CONFIG_KEY_DEFAULT_ENGINE, type Engine, type Worker } from "@/lib/types"
 import { getErrorMessage } from "@/lib/utils"
 import { buildWorkerUpdate, followedEngine } from "@/lib/worker-edit"
 
@@ -30,7 +29,6 @@ export function WorkerInfoForm({ worker, onDone }: WorkerInfoFormProps) {
   const engineIds = useMemo(() => enabledEngines.map((e) => e.id), [enabledEngines])
   const { data: sysConfigs } = useSystemConfigs()
   const systemDefault = sysConfigs?.[SYSTEM_CONFIG_KEY_DEFAULT_ENGINE]
-  const defaultModels = parseEngineModels(sysConfigs?.[SYSTEM_CONFIG_KEY_ENGINE_MODELS_GLOBAL])
 
   const [name, setName] = useState(worker.name ?? "")
   const [description, setDescription] = useState(worker.description ?? "")
@@ -39,6 +37,8 @@ export function WorkerInfoForm({ worker, onDone }: WorkerInfoFormProps) {
   const [engineArgs, setEngineArgs] = useState<Record<string, string>>(worker.engine_args ?? {})
   const [initialEngineModels] = useState<Record<string, string>>(() => worker.engine_models ?? {})
   const [engineModels, setEngineModels] = useState<Record<string, string>>(initialEngineModels)
+  const [initialEngineEfforts] = useState<Record<string, string>>(() => worker.engine_efforts ?? {})
+  const [engineEfforts, setEngineEfforts] = useState<Record<string, string>>(initialEngineEfforts)
   const [avatar, setAvatar] = useState(worker.avatar ?? "")
   const [submitError, setSubmitError] = useState("")
 
@@ -54,8 +54,9 @@ export function WorkerInfoForm({ worker, onDone }: WorkerInfoFormProps) {
     try {
       const data = buildWorkerUpdate(
         worker,
-        { name, description, workDir, engine, engineArgs, engineModels, avatar },
+        { name, description, workDir, engine, engineArgs, engineModels, engineEfforts, avatar },
         initialEngineModels,
+        initialEngineEfforts,
       )
       if (data) await updateWorker.mutateAsync({ id: worker.id, data })
       onDone()
@@ -124,13 +125,15 @@ export function WorkerInfoForm({ worker, onDone }: WorkerInfoFormProps) {
         />
 
         {argsEngine && (
-          <ModelField
-            id="ewis-model"
+          <ModelEffortFields
+            key={argsEngine}
+            id="ewis"
             engine={findEngine(enabledEngines, argsEngine)}
             workerId={worker.id}
-            value={engineModels[argsEngine] ?? ""}
-            onChange={(model) => setEngineModels((prev) => ({ ...prev, [argsEngine]: model }))}
-            defaultModel={engineModel(defaultModels, argsEngine)}
+            model={engineModels[argsEngine] ?? ""}
+            onModelChange={(model) => setEngineModels((prev) => ({ ...prev, [argsEngine]: model }))}
+            effort={engineEfforts[argsEngine] ?? ""}
+            onEffortChange={(effort) => setEngineEfforts((prev) => ({ ...prev, [argsEngine]: effort }))}
             disabled={isPending}
           />
         )}

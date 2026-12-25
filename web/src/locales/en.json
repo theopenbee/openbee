@@ -41,11 +41,25 @@
       "model": "Model",
       "modelPlaceholder": "Engine default",
       "modelHelper": "Leave blank to use {{engine}}'s default model.",
-      "modelDefault": "Default: {{model}}",
-      "modelHelperDefault": "Leave blank to use the default model.",
       "modelLoading": "Loading models…",
       "modelListError": "Couldn't load the model list. You can still type a model.",
       "modelNoMatches": "No matching models. The typed name is used as is.",
+      "effort": "Thinking",
+      "effortDefault": "Default",
+      "effortDefaultNamed": "Default ({{level}})",
+      "effortHelper": "Deeper thinking is slower and uses more tokens.",
+      "effortPlaceholder": "Engine default",
+      "effortTextHelper": "Type a level {{engine}} supports.",
+      "effortUnsupported": "The current model doesn't support “{{level}}”.",
+      "effortLevels": {
+        "off": "Off",
+        "minimal": "Minimal",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
+      },
       "noEngine": "No engine is installed. Install an engine plugin in Settings > Plugins first.",
       "name": "Name",
       "namePlaceholder": "e.g. sam",
@@ -64,7 +78,7 @@
       "constraints": "Work constraints",
       "constraintsPlaceholder": "The work constraints for this worker...",
       "engineArgs": "Engine args",
-      "engineArgsPlaceholder": "--effort high",
+      "engineArgsPlaceholder": "--add-dir ~/shared",
       "sectionAdvanced": "Advanced settings",
       "advancedHelper": "All optional. Blank fields use the defaults.",
       "advancedSet": "{{count}} set",
@@ -135,6 +149,14 @@
     "loadError": "Couldn't load this worker",
     "permissionsSaveError": "Couldn't update permissions",
     "effectiveEnvDescription": "What the worker sees after global and worker values are merged."
+  },
+  "beePanel": {
+    "description": "Routes incoming messages to the right worker.",
+    "engineHelper": "The AI engine the Bee runs on. New workers start with it selected.",
+    "open": "Show Bee info",
+    "close": "Hide Bee info",
+    "notSet": "Not set",
+    "saveError": "Couldn't save the Bee's settings"
   },
   "worker": {
     "currentRun": "Current run",
@@ -393,34 +415,10 @@
       "description": "The Bee runs on it, and new workers start with it selected.",
       "label": "Engine"
     },
-    "modelsSection": {
-      "title": "Models",
-      "description": "The model each engine runs. Leave a field empty to use the engine's own default."
-    },
-    "globalModelsSection": {
-      "title": "All workers",
-      "description": "Used by workers without a model of their own."
-    },
-    "beeModelsSection": {
-      "title": "Bee coordinator",
-      "description": "Used by the Bee. Empty uses the model for all workers."
-    },
-    "globalArgsSection": {
-      "title": "All workers",
-      "description": "Applied to every worker."
-    },
-    "beeArgsSection": {
-      "title": "Bee coordinator",
-      "description": "Applied to the Bee that routes messages to workers."
-    },
     "loadError": "Couldn't load settings",
     "save": "Save changes",
     "saved": "Saved",
-    "saveError": "Couldn't save settings",
-    "argsSection": {
-      "title": "Engine args",
-      "description": "Extra command-line flags passed when an engine starts. Leave a field empty to pass none."
-    }
+    "saveError": "Couldn't save settings"
   },
   "storageSettings": {
     "title": "Storage",

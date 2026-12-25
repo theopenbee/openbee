@@ -9,18 +9,18 @@ import { Input } from "@/components/arc/input/input"
 import { Textarea } from "@/components/arc/textarea/textarea"
 import { EngineArgsSection } from "@/components/engine-args-section"
 import { EngineSelect } from "@/components/engine-select-items"
-import { ModelField } from "@/components/model-field"
+import { ModelEffortFields } from "@/components/effort-field"
 import { SectionHeading } from "@/components/section-heading"
 import { WorkerNameField } from "@/components/worker-name-field"
 import { useAppConfig, useEnabledEngines, useSystemConfigs } from "@/hooks/use-config"
 import { useCreateWorker } from "@/hooks/use-workers"
 import { stripEmptyEngineArgs } from "@/lib/engine-args"
-import { buildCreateEngineModels, engineModel, parseEngineModels } from "@/lib/engine-models"
+import { buildCreateEngineEfforts } from "@/lib/engine-efforts"
+import { buildCreateEngineModels } from "@/lib/engine-models"
 import { findEngine } from "@/lib/engines"
 import { KNOWN_SCOPES, serializeScopes, toggleScope } from "@/lib/scopes"
 import {
   SYSTEM_CONFIG_KEY_DEFAULT_ENGINE,
-  SYSTEM_CONFIG_KEY_ENGINE_MODELS_GLOBAL,
   availableEngine,
   newWorkerEngine,
   type Engine,
@@ -126,7 +126,6 @@ export function WorkerCreateForm({ onCreated, onCancel }: WorkerCreateFormProps)
   const { isPending: configPending } = useAppConfig()
   const { data: sysConfigs, isPending: sysConfigsPending } = useSystemConfigs()
   const systemDefaultEngine = sysConfigs?.[SYSTEM_CONFIG_KEY_DEFAULT_ENGINE]
-  const defaultModels = parseEngineModels(sysConfigs?.[SYSTEM_CONFIG_KEY_ENGINE_MODELS_GLOBAL])
 
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
@@ -136,6 +135,7 @@ export function WorkerCreateForm({ onCreated, onCancel }: WorkerCreateFormProps)
   const [engine, setEngine] = useState<Engine>("")
   const [engineArgs, setEngineArgs] = useState<Record<string, string>>({})
   const [engineModels, setEngineModels] = useState<Record<string, string>>({})
+  const [engineEfforts, setEngineEfforts] = useState<Record<string, string>>({})
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [submitError, setSubmitError] = useState("")
   const selectedEngine = availableEngine(engine, engineIds)
@@ -173,6 +173,7 @@ export function WorkerCreateForm({ onCreated, onCancel }: WorkerCreateFormProps)
         permission_scopes: serializeScopes(selectedScopes) || undefined,
         engine_args: buildCreateEngineArgsPayload(engineArgs),
         engine_models: buildCreateEngineModels(selectedEngine, engineModels),
+        engine_efforts: buildCreateEngineEfforts(selectedEngine, engineEfforts),
       })
       onCreated(worker)
     } catch (err) {
@@ -208,12 +209,14 @@ export function WorkerCreateForm({ onCreated, onCancel }: WorkerCreateFormProps)
           disabled={isPending}
         />
         {selectedEngine && (
-          <ModelField
-            id="cw-model"
+          <ModelEffortFields
+            key={selectedEngine}
+            id="cw"
             engine={findEngine(enabledEngines, selectedEngine)}
-            value={engineModels[selectedEngine] ?? ""}
-            onChange={(model) => setEngineModels((prev) => ({ ...prev, [selectedEngine]: model }))}
-            defaultModel={engineModel(defaultModels, selectedEngine)}
+            model={engineModels[selectedEngine] ?? ""}
+            onModelChange={(model) => setEngineModels((prev) => ({ ...prev, [selectedEngine]: model }))}
+            effort={engineEfforts[selectedEngine] ?? ""}
+            onEffortChange={(effort) => setEngineEfforts((prev) => ({ ...prev, [selectedEngine]: effort }))}
             disabled={isPending}
           />
         )}

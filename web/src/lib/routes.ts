@@ -11,12 +11,14 @@ export type SettingsState = { returnTo: string }
 
 export type PanelState =
   | { mode: "worker"; section: PanelSection }
+  | { mode: "bee" }
   | { mode: "new" }
   | { mode: "run"; executionId: string }
   | null
 
 export type PanelView =
   | { mode: "worker"; workerId: string; section: PanelSection }
+  | { mode: "bee" }
   | { mode: "new" }
   | { mode: "run"; executionId: string }
   | null
@@ -25,6 +27,7 @@ const PANEL_SECTIONS: readonly string[] = ["constraints", "permissions", "env"] 
 export const DEFAULT_PANEL_SECTION: PanelSection = "constraints"
 const PANEL_PARAM = "panel"
 const NEW_PANEL = "new"
+const BEE_PANEL = "bee"
 const RUN_PANEL = "run"
 const RUN_PARAM = "run"
 
@@ -41,6 +44,7 @@ export function isPanelSection(value: string | null): value is PanelSection {
 export function panelFromSearch(search: URLSearchParams): PanelState {
   const panel = search.get(PANEL_PARAM)
   if (panel === NEW_PANEL) return { mode: "new" }
+  if (panel === BEE_PANEL) return { mode: "bee" }
   const executionId = search.get(RUN_PARAM)
   if (panel === RUN_PANEL) return executionId ? { mode: "run", executionId } : null
   return isPanelSection(panel) ? { mode: "worker", section: panel } : null
@@ -51,6 +55,7 @@ export function panelToSearch(panel: PanelState, current: URLSearchParams): URLS
   next.delete(PANEL_PARAM)
   next.delete(RUN_PARAM)
   if (panel?.mode === "worker") next.set(PANEL_PARAM, panel.section)
+  if (panel?.mode === "bee") next.set(PANEL_PARAM, BEE_PANEL)
   if (panel?.mode === "new") next.set(PANEL_PARAM, NEW_PANEL)
   if (panel?.mode === "run") {
     next.set(PANEL_PARAM, RUN_PANEL)
@@ -61,8 +66,21 @@ export function panelToSearch(panel: PanelState, current: URLSearchParams): URLS
 
 export function panelView(param: string | undefined, panel: PanelState): PanelView {
   if (panel?.mode === "new" || panel?.mode === "run") return panel
+  if (panel?.mode === "bee") return param === BEE_CONVERSATION ? panel : null
   if (panel?.mode !== "worker" || !param || param === BEE_CONVERSATION) return null
   return { mode: "worker", workerId: param, section: panel.section }
+}
+
+export function profilePanel(conversation: ConversationId): NonNullable<PanelState> {
+  return conversation === BEE_CONVERSATION ? { mode: "bee" } : { mode: "worker", section: DEFAULT_PANEL_SECTION }
+}
+
+export function showsProfilePanel(conversation: ConversationId, panel: PanelState): boolean {
+  return panel?.mode === profilePanel(conversation).mode
+}
+
+export function toggleProfilePanel(conversation: ConversationId, panel: PanelState): PanelState {
+  return showsProfilePanel(conversation, panel) ? null : profilePanel(conversation)
 }
 
 export function panelReplacesHistory(current: PanelState, next: PanelState): boolean {

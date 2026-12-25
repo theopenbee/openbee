@@ -15,7 +15,7 @@ import { useCommand, useShortcutText } from "@/hooks/use-command"
 import { useClearConversation, useStopConversation } from "@/hooks/use-conversations"
 import { activeTasksOf, taskTypeLabelKey } from "@/lib/chat-view"
 import { BEE_CONVERSATION } from "@/lib/conversations"
-import { DEFAULT_PANEL_SECTION, panelFromSearch, panelToSearch } from "@/lib/routes"
+import { panelFromSearch, panelToSearch, showsProfilePanel, toggleProfilePanel } from "@/lib/routes"
 import type { ActiveTask, AvatarStatus, ConversationId, Worker } from "@/lib/types"
 import { getErrorMessage } from "@/lib/utils"
 
@@ -56,13 +56,13 @@ export function ChatHeader({ conversation, worker, name, subtitle, busy, avatarS
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const isBee = conversation === BEE_CONVERSATION
-  const panelOpen = panelFromSearch(searchParams)?.mode === "worker"
-  const panelLabel = t(panelOpen ? "chat.closePanel" : "chat.openPanel")
+  const panelOpen = showsProfilePanel(conversation, panelFromSearch(searchParams))
+  const panelLabel = isBee
+    ? t(panelOpen ? "beePanel.close" : "beePanel.open")
+    : t(panelOpen ? "chat.closePanel" : "chat.openPanel")
 
   const togglePanel = () =>
-    setSearchParams((current) =>
-      panelToSearch(panelOpen ? null : { mode: "worker", section: DEFAULT_PANEL_SECTION }, current),
-    )
+    setSearchParams((current) => panelToSearch(toggleProfilePanel(conversation, panelFromSearch(current)), current))
 
   return (
     <header className={HEADER}>
@@ -76,20 +76,16 @@ export function ChatHeader({ conversation, worker, name, subtitle, busy, avatarS
       )}
       <div className="grid min-w-0 flex-1 justify-items-start">
         <h1 className="flex max-w-full min-w-0">
-          {isBee ? (
-            <span className="truncate text-sm font-medium text-foreground">{name}</span>
-          ) : (
-            <Tooltip content={panelLabel} side="bottom">
-              <button
-                type="button"
-                onClick={togglePanel}
-                aria-expanded={panelOpen}
-                className="-mx-2 min-w-0 truncate rounded-control px-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
-              >
-                {name}
-              </button>
-            </Tooltip>
-          )}
+          <Tooltip content={panelLabel} side="bottom">
+            <button
+              type="button"
+              onClick={togglePanel}
+              aria-expanded={panelOpen}
+              className="-mx-2 min-w-0 truncate rounded-control px-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
+            >
+              {name}
+            </button>
+          </Tooltip>
         </h1>
         {subtitle && <p className="max-w-full truncate text-xs text-secondary">{subtitle}</p>}
       </div>

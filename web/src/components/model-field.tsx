@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useReducer, useRef, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { Check } from "lucide-react"
 import { Input } from "@/components/arc/input/input"
 import { TextShimmer } from "@/components/arc/text-shimmer/text-shimmer"
-import { useEngineModels } from "@/hooks/use-engine-models"
 import {
   CLOSED_SUGGESTIONS,
   highlightedModel,
@@ -101,7 +100,6 @@ interface ModelComboboxProps {
   models: readonly EngineModel[]
   status: ModelListStatus
   notices: ModelNotices
-  onFocus?: () => void
   disabled?: boolean
 }
 
@@ -115,7 +113,6 @@ export function ModelCombobox({
   models,
   status,
   notices,
-  onFocus,
   disabled,
 }: ModelComboboxProps) {
   const listId = `${id}-listbox`
@@ -174,10 +171,7 @@ export function ModelCombobox({
         autoCorrect="off"
         spellCheck={false}
         disabled={disabled}
-        onFocus={() => {
-          onFocus?.()
-          dispatch({ type: "open" })
-        }}
+        onFocus={() => dispatch({ type: "open" })}
         onClick={() => dispatch({ type: "open" })}
         onBlur={() => dispatch({ type: "close" })}
         onChange={(event) => {
@@ -207,29 +201,27 @@ export function ModelCombobox({
 interface ModelFieldProps {
   id: string
   engine: EngineChoice
-  workerId?: string
+  models: readonly EngineModel[]
+  status: ModelListStatus
   value: string
   onChange: (value: string) => void
   label?: string
   description?: string
-  defaultModel?: string
   disabled?: boolean
 }
 
 export function ModelField({
   id,
   engine,
-  workerId,
+  models,
+  status,
   value,
   onChange,
   label,
   description,
-  defaultModel,
   disabled,
 }: ModelFieldProps) {
   const { t } = useTranslation()
-  const [activated, setActivated] = useState(false)
-  const { models, status } = useEngineModels(engine.id, workerId, activated)
   const notices = useMemo<ModelNotices>(
     () => ({
       loading: t("workers.form.modelLoading"),
@@ -243,19 +235,13 @@ export function ModelField({
     <ModelCombobox
       id={id}
       label={label ?? t("workers.form.model")}
-      description={
-        description ??
-        (defaultModel ? t("workers.form.modelHelperDefault") : t("workers.form.modelHelper", { engine: engine.name }))
-      }
-      placeholder={
-        defaultModel ? t("workers.form.modelDefault", { model: defaultModel }) : t("workers.form.modelPlaceholder")
-      }
+      description={description ?? t("workers.form.modelHelper", { engine: engine.name })}
+      placeholder={t("workers.form.modelPlaceholder")}
       value={value}
       onChange={onChange}
       models={models}
       status={status}
       notices={notices}
-      onFocus={() => setActivated(true)}
       disabled={disabled}
     />
   )

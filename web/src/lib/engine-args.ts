@@ -3,7 +3,9 @@ export function parseEngineArgs(raw: string | undefined): Record<string, string>
   try {
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {}
-    return parsed as Record<string, string>
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    )
   } catch {
     return {}
   }

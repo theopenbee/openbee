@@ -7,10 +7,13 @@ import {
   panelReplacesHistory,
   panelToSearch,
   panelView,
+  profilePanel,
   resolveConversationRoute,
   settingsPath,
   settingsReturnPath,
   settingsTarget,
+  showsProfilePanel,
+  toggleProfilePanel,
   workerPanelPath,
   type PanelState,
 } from "../routes"
@@ -66,6 +69,7 @@ describe("panel search", () => {
       { mode: "worker", section: "constraints" },
       { mode: "worker", section: "permissions" },
       { mode: "worker", section: "env" },
+      { mode: "bee" },
       { mode: "new" },
       { mode: "run", executionId: "e1" },
     ]
@@ -84,6 +88,18 @@ describe("panel search", () => {
   it("reads an unknown or missing panel as closed", () => {
     expect(panelFromSearch(new URLSearchParams(""))).toBeNull()
     expect(panelFromSearch(new URLSearchParams("panel=tasks"))).toBeNull()
+  })
+
+  it("reads and writes the Bee panel", () => {
+    expect(panelFromSearch(new URLSearchParams("panel=bee"))).toEqual({ mode: "bee" })
+    expect(panelToSearch({ mode: "bee" }, new URLSearchParams("q=x&run=e1")).toString()).toBe("q=x&panel=bee")
+  })
+
+  it("keeps the worker panel on its sections", () => {
+    expect(panelToSearch({ mode: "worker", section: "permissions" }, new URLSearchParams()).toString()).toBe(
+      "panel=permissions",
+    )
+    expect(panelFromSearch(new URLSearchParams("panel=constraints"))).toEqual({ mode: "worker", section: "constraints" })
   })
 
   it("ignores a legacy copy source", () => {
@@ -130,6 +146,12 @@ describe("panelView", () => {
     expect(panelView("", { mode: "worker", section: "constraints" })).toBeNull()
   })
 
+  it("shows the Bee panel only in the Bee chat", () => {
+    expect(panelView("bee", { mode: "bee" })).toEqual({ mode: "bee" })
+    expect(panelView("w1", { mode: "bee" })).toBeNull()
+    expect(panelView(undefined, { mode: "bee" })).toBeNull()
+  })
+
   it("shows the execution panel in Bee and worker chats", () => {
     const run: PanelState = { mode: "run", executionId: "e1" }
     expect(panelView("bee", run)).toEqual({ mode: "run", executionId: "e1" })
@@ -139,6 +161,29 @@ describe("panelView", () => {
   it("stays closed without a panel", () => {
     expect(panelView("w1", null)).toBeNull()
     expect(panelView("bee", null)).toBeNull()
+  })
+})
+
+describe("profile panel toggle", () => {
+  it("opens the Bee panel from the Bee chat and the worker panel from a worker chat", () => {
+    expect(profilePanel("bee")).toEqual({ mode: "bee" })
+    expect(profilePanel("worker:w1")).toEqual({ mode: "worker", section: "constraints" })
+    expect(toggleProfilePanel("bee", null)).toEqual({ mode: "bee" })
+    expect(toggleProfilePanel("worker:w1", null)).toEqual({ mode: "worker", section: "constraints" })
+  })
+
+  it("closes the open profile panel", () => {
+    expect(toggleProfilePanel("bee", { mode: "bee" })).toBeNull()
+    expect(toggleProfilePanel("worker:w1", { mode: "worker", section: "env" })).toBeNull()
+  })
+
+  it("treats other panels as closed", () => {
+    expect(showsProfilePanel("bee", { mode: "bee" })).toBe(true)
+    expect(showsProfilePanel("bee", { mode: "worker", section: "env" })).toBe(false)
+    expect(showsProfilePanel("worker:w1", { mode: "bee" })).toBe(false)
+    expect(showsProfilePanel("worker:w1", { mode: "run", executionId: "e1" })).toBe(false)
+    expect(toggleProfilePanel("bee", { mode: "run", executionId: "e1" })).toEqual({ mode: "bee" })
+    expect(toggleProfilePanel("worker:w1", { mode: "new" })).toEqual({ mode: "worker", section: "constraints" })
   })
 })
 

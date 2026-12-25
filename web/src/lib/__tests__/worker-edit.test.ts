@@ -11,6 +11,7 @@ const worker = (over: Partial<Worker>): Worker => ({
   engine: "pi",
   engine_args: {},
   engine_models: {},
+  engine_efforts: {},
   status: "idle",
   created_at: 0,
   updated_at: 0,
@@ -24,6 +25,7 @@ const values = (w: Worker, over: Partial<WorkerEditValues> = {}): WorkerEditValu
   engine: w.engine ?? "",
   engineArgs: w.engine_args ?? {},
   engineModels: w.engine_models ?? {},
+  engineEfforts: w.engine_efforts ?? {},
   avatar: w.avatar ?? "",
   ...over,
 })
@@ -163,6 +165,48 @@ describe("buildWorkerUpdate engine_models", () => {
   })
 })
 
+describe("buildWorkerUpdate engine_efforts", () => {
+  it("leaves engine_efforts out when no effort changed", () => {
+    const w = worker({ engine_efforts: { pi: "high" } })
+    expect(buildWorkerUpdate(w, values(w, { description: "edited" }))).not.toHaveProperty("engine_efforts")
+    expect(buildWorkerUpdate(w, values(w, { engineEfforts: { pi: " high " } }))).toBeNull()
+  })
+
+  it("treats a worker without engine_efforts like an empty map", () => {
+    const w = worker({ engine_efforts: undefined })
+    expect(buildWorkerUpdate(w, values(w))).toBeNull()
+    expect(buildWorkerUpdate(w, values(w, { engineEfforts: { pi: "  " } }))).toBeNull()
+  })
+
+  it("sends only the engine whose effort changed", () => {
+    const w = worker({ engine_efforts: { pi: "low", claude: "high" } })
+    const data = buildWorkerUpdate(w, values(w, { engineEfforts: { pi: "xhigh", claude: "high" } }))
+    expect(data).toEqual({ description: "writes code", engine_args: {}, engine_efforts: { pi: "xhigh" } })
+    expect(data).not.toHaveProperty("engine_models")
+  })
+
+  it("sends an empty string to go back to the default effort", () => {
+    const w = worker({ engine_efforts: { pi: "high" } })
+    expect(buildWorkerUpdate(w, values(w, { engineEfforts: { pi: "" } }))).toMatchObject({ engine_efforts: { pi: "" } })
+  })
+
+  it("sends model and effort changes together", () => {
+    const w = worker({})
+    expect(
+      buildWorkerUpdate(w, values(w, { engineModels: { pi: "a/b" }, engineEfforts: { pi: "medium" } })),
+    ).toMatchObject({ engine_models: { pi: "a/b" }, engine_efforts: { pi: "medium" } })
+  })
+
+  it("does not revert efforts another client changed while the form was open", () => {
+    const opened = { pi: "low", claude: "high" }
+    const refetched = worker({ engine_efforts: { pi: "low", claude: "max" } })
+    expect(buildWorkerUpdate(refetched, values(refetched, { engineEfforts: opened }), {}, opened)).toBeNull()
+    const data = buildWorkerUpdate(refetched, values(refetched, { engineEfforts: { ...opened, pi: "medium" } }), {}, opened)
+    expect(data).toMatchObject({ engine_efforts: { pi: "medium" } })
+    expect(data?.engine_efforts).not.toHaveProperty("claude")
+  })
+})
+
 describe("profileEngine", () => {
   it("shows the worker engine with its model", () => {
     expect(profileEngine(worker({ engine: "pi", engine_models: { pi: "a/b" } }), "claude", ["pi", "claude"])).toEqual({
@@ -183,23 +227,6 @@ describe("profileEngine", () => {
     expect(profileEngine(followed, "claude", ["pi", "claude"])).toEqual({ engine: "claude", model: "opus" })
     expect(profileEngine(worker({ engine: "" }), "claude", ["pi", "claude"])).toBeNull()
     expect(profileEngine(followed, "codex", ["pi", "claude"])).toBeNull()
-  })
-
-  it("falls back to the default model when the worker has none for the engine", () => {
-    const defaults = { pi: "deepseek/deepseek-flash", claude: "sonnet" }
-    expect(profileEngine(worker({ engine: "pi" }), "claude", ["pi", "claude"], defaults)).toEqual({
-      engine: "pi",
-      model: "deepseek/deepseek-flash",
-    })
-    expect(profileEngine(worker({ engine: "pi", engine_models: { pi: "a/b" } }), "claude", ["pi"], defaults)).toEqual({
-      engine: "pi",
-      model: "a/b",
-    })
-    expect(profileEngine(worker({ engine: "" }), "claude", ["pi", "claude"], defaults)).toEqual({
-      engine: "claude",
-      model: "sonnet",
-    })
-    expect(profileEngine(worker({ engine: "" }), "codex", ["pi", "claude"], defaults)).toBeNull()
   })
 })
 

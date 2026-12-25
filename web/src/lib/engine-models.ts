@@ -1,20 +1,47 @@
-import type { EngineModel } from "./types"
+import type { EngineModel, EngineModelCatalog } from "./types"
 
-export function normalizeModelList(raw: unknown): EngineModel[] {
-  if (!Array.isArray(raw)) return []
+export function normalizeEfforts(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const levels = new Set<string>()
+  for (const item of raw) {
+    if (typeof item !== "string") continue
+    const level = item.trim()
+    if (level !== "") levels.add(level)
+  }
+  return [...levels]
+}
+
+function normalizeModel(item: unknown): EngineModel | null {
+  if (typeof item !== "object" || item === null) return null
+  const { id, name, efforts, default_effort } = item as {
+    id?: unknown
+    name?: unknown
+    efforts?: unknown
+    default_effort?: unknown
+  }
+  if (typeof id !== "string" || id.trim() === "") return null
+  const model: EngineModel = { id: id.trim() }
+  const label = typeof name === "string" ? name.trim() : ""
+  if (label && label !== model.id) model.name = label
+  const levels = normalizeEfforts(efforts)
+  if (levels) model.efforts = levels
+  const fallback = typeof default_effort === "string" ? default_effort.trim() : ""
+  if (fallback) model.default_effort = fallback
+  return model
+}
+
+export function normalizeModelList(raw: unknown): EngineModelCatalog {
+  const body = typeof raw === "object" && raw !== null ? (raw as { models?: unknown; efforts?: unknown }) : {}
   const seen = new Set<string>()
   const models: EngineModel[] = []
-  for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue
-    const { id, name } = item as { id?: unknown; name?: unknown }
-    if (typeof id !== "string") continue
-    const trimmed = id.trim()
-    if (trimmed === "" || seen.has(trimmed)) continue
-    seen.add(trimmed)
-    const label = typeof name === "string" ? name.trim() : ""
-    models.push(label && label !== trimmed ? { id: trimmed, name: label } : { id: trimmed })
+  for (const item of Array.isArray(body.models) ? body.models : []) {
+    const model = normalizeModel(item)
+    if (!model || seen.has(model.id)) continue
+    seen.add(model.id)
+    models.push(model)
   }
-  return models
+  const efforts = normalizeEfforts(body.efforts)
+  return efforts ? { models, efforts } : { models }
 }
 
 export function buildCreateEngineModels(
@@ -54,14 +81,6 @@ export function parseEngineModels(raw: string | undefined): Record<string, strin
   } catch {
     return {}
   }
-}
-
-export function cleanEngineModels(models: Record<string, string>): Record<string, string> {
-  const result: Record<string, string> = {}
-  for (const [engine, value] of Object.entries(models)) {
-    if (value.trim() !== "") result[engine] = value.trim()
-  }
-  return result
 }
 
 export function filterModels(models: readonly EngineModel[], query: string): EngineModel[] {
