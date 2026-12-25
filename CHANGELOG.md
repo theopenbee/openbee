@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.25] - 2026-12-25
+
+### Fixed
+- Desktop downloads keep their original file names.
+- Desktop toasts sit top right, clear of the composer.
+
 ## [1.0.24] - 2026-12-24
 
 ### Added
