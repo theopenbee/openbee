@@ -300,7 +300,9 @@ func TestLiveStopAndReset(t *testing.T) {
 	f.await("the running task's Stop button", startWait, func() bool {
 		return f.summary(cid).Activity.State == stateRunning && f.shows(locales.ChatStop())
 	})
-	f.wantShown(locales.ChatStatusRunning())
+	f.await("the working phase in the chat status", startWait, func() bool {
+		return f.summary(cid).Activity.Phase == model.PhaseWorking && f.shows(locales.ChatStatusRunning())
+	})
 	f.shot("stop-running")
 
 	f.click(locales.ChatStop())
