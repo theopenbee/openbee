@@ -53,6 +53,7 @@ type View struct {
 	player      *playerState
 	playerGen   uint64
 	openVideo   func(url string) (*ui.VideoPlayer, error)
+	newPage     func(html string, open func(url string)) (ui.NativeWebView, func(), error)
 	photos      *photoLoads
 	opening     map[string]bool
 	openPath    func(path string) error
@@ -129,7 +130,7 @@ func (cs *convState) scrollToEnd() {
 
 func New(s *store.Store, nav route.Nav, togglePanel func(cid string)) *View {
 	v := &View{s: s, nav: nav, togglePanel: togglePanel, convs: map[string]*convState{}, save: saveWithDialog,
-		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog, openVideo: video.OpenURL,
+		openPath: mygo.Shell.OpenPath, reveal: revealInFolder, pick: pickWithDialog, openVideo: video.OpenURL, newPage: newHTMLPage,
 		media: ui.NewSignal(uint64(0)), link: newLinkState(), table: newTableModal(), light: newLightboxState(),
 		copying: newImageCopy(), preview: newPreviewState(), player: newPlayerState()}
 	v.md = ui.NewSignalFunc[*markdownSet](nil, nil)

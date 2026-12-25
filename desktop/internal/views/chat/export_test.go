@@ -104,6 +104,12 @@ const (
 	RenderLimit  = renderLimit
 )
 
+func (v *View) SetPageMaker(make func(html string, open func(url string)) (ui.NativeWebView, func(), error)) {
+	v.newPage = make
+}
+
+var InPage = inPage
+
 func (v *View) SetOpener(open func(path string) error) {
 	v.openPath = open
 }

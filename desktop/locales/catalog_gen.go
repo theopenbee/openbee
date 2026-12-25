@@ -2038,6 +2038,42 @@ func (msgs Messages) ChatHandedOffTo(name string) string {
 	return Catalog.Format(msgs.locale, "chatHandedOffTo", map[string]any{"name": name})
 }
 
+// ChatHtmlPreview says "Preview"
+// in the language the app shows.
+func ChatHtmlPreview() string {
+	return Catalog.Say("chatHtmlPreview", nil)
+}
+
+// ChatHtmlPreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) ChatHtmlPreview() string {
+	return Catalog.Format(msgs.locale, "chatHtmlPreview", nil)
+}
+
+// ChatHtmlSource says "Source"
+// in the language the app shows.
+func ChatHtmlSource() string {
+	return Catalog.Say("chatHtmlSource", nil)
+}
+
+// ChatHtmlSource says "Source"
+// in the language of msgs.
+func (msgs Messages) ChatHtmlSource() string {
+	return Catalog.Format(msgs.locale, "chatHtmlSource", nil)
+}
+
+// ChatHtmlView says "View"
+// in the language the app shows.
+func ChatHtmlView() string {
+	return Catalog.Say("chatHtmlView", nil)
+}
+
+// ChatHtmlView says "View"
+// in the language of msgs.
+func (msgs Messages) ChatHtmlView() string {
+	return Catalog.Format(msgs.locale, "chatHtmlView", nil)
+}
+
 // ChatImagePreview says "[Image]"
 // in the language the app shows.
 func ChatImagePreview() string {

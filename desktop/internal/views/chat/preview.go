@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
@@ -31,6 +32,12 @@ const (
 	previewMarkdown = "markdown"
 	previewText     = "text"
 	previewCode     = "code"
+	previewHTML     = "html"
+
+	htmlMaxWidth = 1152
+	htmlGap      = 12
+	htmlBlank    = "about:blank"
+	htmlRendered = 0
 )
 
 type previewStatus int
@@ -49,9 +56,13 @@ var previewKinds = map[string]string{
 	"txt":      previewText,
 	"log":      previewText,
 	"csv":      previewText,
+	"html":     previewHTML,
+	"htm":      previewHTML,
 }
 
-var languageAliases = map[string]string{"h": "c"}
+var languageAliases = map[string]string{"h": "c", "htm": "html"}
+
+var errNoWebView = errors.New("chat: web views are unavailable")
 
 var lineEndings = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
@@ -149,7 +160,7 @@ func newPreviewLoad(name string, data []byte, err error) *previewLoad {
 	case len(text) > renderLimit:
 	case kind == previewMarkdown:
 		p.markdown = text
-	case kind == previewCode:
+	case kind == previewCode, kind == previewHTML:
 		p.markdown = fenceCode(text, codeLanguage(name))
 	}
 	return p
@@ -194,16 +205,102 @@ func (v *View) textPreview(tk theme.Tokens) {
 }
 
 func (v *View) previewStage(tk theme.Tokens, name string) {
+	if previewKind(name) != previewHTML {
+		v.previewSheet(tk, name, func() { v.previewBody(tk, name) })
+		return
+	}
+	ui.DynamicOn(func() *previewLoad { return v.previewLoad(name) }, func(p *previewLoad) {
+		if page, ok := v.htmlPage(p); ok {
+			v.htmlStage(tk, name, p, page)
+			return
+		}
+		v.previewSheet(tk, name, func() { v.previewStatus(tk, name, p) })
+	})
+}
+
+func (v *View) previewSheet(tk theme.Tokens, name string, body func()) {
 	size := ui.Current().Size()
 	pad := viewerPadding()
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Align(s.Center), s.PaddingX(pad), s.PaddingBottom(lightboxBottom)).Children(func() {
 			box := ui.Column().Style(s.Width(func() float32 { return min(previewMaxWidth, size.Get().Width-2*pad()) }), s.MinWidth(0), s.Padding(previewPad), s.Radius(theme.RadiusSurface), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Surface)).Label(displayName(name))
-			theme.WithShadow(keepOpen(box), theme.Floating).Children(func() {
-				v.previewBody(tk, name)
-			})
+			theme.WithShadow(keepOpen(box), theme.Floating).Children(body)
 		})
 	})
+}
+
+func (v *View) htmlPage(p *previewLoad) (ui.NativeWebView, bool) {
+	if p == nil || p.status != previewReady || strings.TrimSpace(p.text) == "" {
+		return nil, false
+	}
+	c := ui.Current()
+	page, destroy, err := v.newPage(p.text, func(url string) { c.Post(func() { v.showLink(url) }) })
+	if err != nil {
+		if !errors.Is(err, errNoWebView) {
+			log.Printf("chat: html preview: %v", err)
+		}
+		return nil, false
+	}
+	ui.OnCleanup(destroy)
+	return page, true
+}
+
+func (v *View) htmlStage(tk theme.Tokens, name string, p *previewLoad, page ui.NativeWebView) {
+	size := ui.Current().Size()
+	pad := viewerPadding()
+	width := func() float32 { return min(htmlMaxWidth, size.Get().Width-2*pad()) }
+	mode := ui.NewSignal(htmlRendered)
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(htmlGap)).Children(func() {
+		ui.Row().Style(s.Justify(s.Center), s.PaddingX(pad)).Children(func() {
+			keepOpen(kit.Segmented(tk, mode, locales.ChatHtmlView(), []kit.SegmentItem{
+				{Text: locales.ChatHtmlPreview()},
+				{Text: locales.ChatHtmlSource()},
+			}))
+		})
+		ui.Show(func() bool { return mode.Get() == htmlRendered }, func() {
+			ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Center), s.PaddingX(pad), s.PaddingBottom(lightboxBottom)).Children(func() {
+				frame := ui.WebView(page).Label(displayName(name)).Style(s.AlignSelf(s.Center), s.Width(width), s.Grow(1), s.MinHeight(0),
+					s.Radius(theme.RadiusSurface), s.BorderWidth(1), s.BorderColor(tk.Border), s.Background(tk.Surface))
+				theme.WithShadow(keepOpen(frame), theme.Floating)
+			})
+		}, func() {
+			v.previewSheet(tk, name, func() { v.previewContent(tk, p) })
+		})
+	})
+}
+
+func newHTMLPage(html string, open func(url string)) (ui.NativeWebView, func(), error) {
+	w := mygo.CurrentWindow()
+	if w == nil || !mygo.WebViewAvailable() {
+		return nil, nil, errNoWebView
+	}
+	view, err := w.NewWebView(mygo.WebViewOptions{Page: mygo.PageOptions{Untrusted: true}})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := view.Page()
+	page.OnWillNavigate(func(e *mygo.NavigateEvent) {
+		if inPage(e.URL) {
+			return
+		}
+		e.PreventDefault()
+		if e.UserInitiated && ui.SafeToOpen(e.URL) {
+			open(e.URL)
+		}
+	})
+	page.SetWindowOpenHandler(func(req mygo.WindowOpenRequest) *mygo.WindowOptions {
+		if req.UserInitiated && ui.SafeToOpen(req.URL) {
+			open(req.URL)
+		}
+		return nil
+	})
+	page.LoadHTML(html, "")
+	return view, view.Destroy, nil
+}
+
+func inPage(url string) bool {
+	base, _, fragment := strings.Cut(url, "#")
+	return fragment && base == htmlBlank
 }
 
 func (v *View) previewLoad(name string) *previewLoad {
@@ -212,34 +309,38 @@ func (v *View) previewLoad(name string) *previewLoad {
 }
 
 func (v *View) previewBody(tk theme.Tokens, name string) {
+	ui.DynamicOn(func() *previewLoad { return v.previewLoad(name) }, func(p *previewLoad) {
+		v.previewStatus(tk, name, p)
+	})
+}
+
+func (v *View) previewStatus(tk theme.Tokens, name string, p *previewLoad) {
+	if p == nil {
+		return
+	}
 	download := func() {
 		kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
 			v.downloadMedia(name)
 		})
 	}
-	ui.DynamicOn(func() *previewLoad { return v.previewLoad(name) }, func(p *previewLoad) {
-		if p == nil {
-			return
-		}
-		switch p.status {
-		case previewLoading:
-			ui.Column().Style(s.Align(s.Center), s.Padding(previewWaitPad)).Label(locales.ChatPreviewLoading()).Children(func() {
-				kit.Spinner(tk, previewSpinner)
+	switch p.status {
+	case previewLoading:
+		ui.Column().Style(s.Align(s.Center), s.Padding(previewWaitPad)).Label(locales.ChatPreviewLoading()).Children(func() {
+			kit.Spinner(tk, previewSpinner)
+		})
+	case previewFailed:
+		kit.EmptyState(tk, previewGlyph, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
+			kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).OnClick(func() {
+				v.loadPreview(name)
 			})
-		case previewFailed:
-			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
-				kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).OnClick(func() {
-					v.loadPreview(name)
-				})
-			})
-		case previewTooLarge:
-			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewTooLargeTitle(), locales.ChatPreviewTooLarge(), download)
-		case previewUnsupported:
-			kit.EmptyState(tk, previewGlyph, locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupported(), download)
-		default:
-			v.previewContent(tk, p)
-		}
-	})
+		})
+	case previewTooLarge:
+		kit.EmptyState(tk, previewGlyph, locales.ChatPreviewTooLargeTitle(), locales.ChatPreviewTooLarge(), download)
+	case previewUnsupported:
+		kit.EmptyState(tk, previewGlyph, locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupported(), download)
+	default:
+		v.previewContent(tk, p)
+	}
 }
 
 func (v *View) previewContent(tk theme.Tokens, p *previewLoad) {

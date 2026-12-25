@@ -3,7 +3,7 @@ import { basename, getFileCategory } from "@/lib/utils"
 export const PREVIEW_LIMIT = 1024 * 1024
 export const RENDER_LIMIT = 64 * 1024
 
-export type PreviewKind = "markdown" | "text" | "code"
+export type PreviewKind = "markdown" | "text" | "code" | "html"
 
 export type TextPreview =
   | { status: "ready"; text: string }
@@ -12,7 +12,8 @@ export type TextPreview =
 
 const MARKDOWN_EXTS = new Set(["md", "markdown"])
 const TEXT_EXTS = new Set(["txt", "log", "csv"])
-const LANGUAGE_ALIASES: Record<string, string> = { h: "c" }
+const HTML_EXTS = new Set(["html", "htm"])
+const LANGUAGE_ALIASES: Record<string, string> = { h: "c", htm: "html" }
 
 function extension(path: string) {
   const name = basename(path)
@@ -24,6 +25,7 @@ export function previewKind(path: string): PreviewKind | null {
   const ext = extension(path)
   if (MARKDOWN_EXTS.has(ext)) return "markdown"
   if (TEXT_EXTS.has(ext)) return "text"
+  if (HTML_EXTS.has(ext)) return "html"
   if (ext && getFileCategory(path) === "code") return "code"
   return null
 }

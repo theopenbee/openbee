@@ -24,6 +24,11 @@ describe("previewKind", () => {
     expect(previewKind("rows.csv")).toBe("text")
   })
 
+  it("renders HTML files", () => {
+    expect(previewKind("report.html")).toBe("html")
+    expect(previewKind("page.HTM")).toBe("html")
+  })
+
   it("highlights code and config files", () => {
     expect(previewKind("main.go")).toBe("code")
     expect(previewKind("config.yaml")).toBe("code")
@@ -47,6 +52,10 @@ describe("codeLanguage", () => {
 
   it("maps headers to C", () => {
     expect(codeLanguage("lib.h")).toBe("c")
+  })
+
+  it("maps htm to HTML", () => {
+    expect(codeLanguage("page.htm")).toBe("html")
   })
 })
 

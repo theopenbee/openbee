@@ -46,7 +46,7 @@ var categoryExtensions = []struct{ category, extensions string }{
 	{categoryAudio, "mp3 wav ogg aac flac m4a wma"},
 	{categoryVideo, "mp4 mov avi mkv webm flv wmv"},
 	{categoryDocument, "pdf doc docx txt md markdown log csv xls xlsx ppt pptx rtf"},
-	{categoryCode, "js ts jsx tsx py go java c cpp h cs rb php html css json xml yaml yml sh sql"},
+	{categoryCode, "js ts jsx tsx py go java c cpp h cs rb php html htm css json xml yaml yml sh sql"},
 	{categoryArchive, "zip tar gz rar 7z bz2"},
 }
 

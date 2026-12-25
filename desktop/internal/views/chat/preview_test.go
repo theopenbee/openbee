@@ -1,6 +1,7 @@
 package chat_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,8 @@ func TestPreviewKind(t *testing.T) {
 		"config.yaml":     "code",
 		"data.json":       "code",
 		"uploads/x.py":    "code",
+		"report.html":     "html",
+		"index.HTM":       "html",
 		"photo.png":       "",
 		"report.pdf":      "",
 		"bundle.zip":      "",
@@ -41,6 +44,158 @@ func TestPreviewKind(t *testing.T) {
 	}
 	if got := chat.CodeLanguage("lib.h"); got != "c" {
 		t.Errorf("codeLanguage(lib.h) = %q, want c", got)
+	}
+	if got := chat.CodeLanguage("index.htm"); got != "html" {
+		t.Errorf("codeLanguage(index.htm) = %q, want html", got)
+	}
+	if got := chat.FileCategory("index.htm"); got != "code" {
+		t.Errorf("fileCategory(index.htm) = %q, want code", got)
+	}
+}
+
+func TestInPage(t *testing.T) {
+	for url, want := range map[string]bool{
+		"about:blank#totals":        true,
+		"about:blank#":              true,
+		"about:blank":               false,
+		"https://example.com/#a":    false,
+		"about:srcdoc#a":            false,
+		"file:///etc/passwd":        false,
+		"javascript:alert(1)#about": false,
+	} {
+		if got := chat.InPage(url); got != want {
+			t.Errorf("inPage(%q) = %v, want %v", url, got, want)
+		}
+	}
+}
+
+type pageMaker struct {
+	page      *ui.TestWebView
+	err       error
+	html      []string
+	open      func(url string)
+	destroyed int
+}
+
+func (m *pageMaker) make(html string, open func(url string)) (ui.NativeWebView, func(), error) {
+	m.html = append(m.html, html)
+	if m.err != nil {
+		return nil, nil, m.err
+	}
+	m.open = open
+	return m.page, func() { m.destroyed++ }, nil
+}
+
+var stageCenter = ui.Point{X: wideW / 2, Y: wideH / 2}
+
+func TestHTMLPreviewRendersPage(t *testing.T) {
+	const name = "report.html"
+	src := "<!doctype html>\n<h1>Quarterly report</h1>\n"
+	f := previewChat(t, map[string][]byte{name: []byte(src)}, name)
+	m := &pageMaker{page: &ui.TestWebView{}}
+	f.view.SetPageMaker(m.make)
+	f.openPreview(name)
+	f.wantShown(locales.ChatHtmlPreview(), locales.ChatHtmlSource())
+	f.wantHidden(locales.ArcCodeBlockRegion("html"))
+	if len(m.html) != 1 || m.html[0] != strings.TrimSuffix(src, "\n") {
+		t.Fatalf("pages made with %q, want one with the file's text", m.html)
+	}
+	if got := f.T.WebViewAt(stageCenter); got != m.page {
+		t.Fatalf("web view at the stage = %v, want the page", got)
+	}
+
+	f.click(locales.ChatHtmlSource())
+	f.wantShown(locales.ArcCodeBlockRegion("html"))
+	if got := f.T.WebViewAt(stageCenter); got != nil {
+		t.Fatalf("web view at the stage = %v with the source shown, want none", got)
+	}
+
+	f.click(locales.ChatHtmlPreview())
+	f.wantHidden(locales.ArcCodeBlockRegion("html"))
+	if got := f.T.WebViewAt(stageCenter); got != m.page {
+		t.Fatalf("web view at the stage = %v after switching back, want the page", got)
+	}
+	if len(m.html) != 1 || m.destroyed != 0 {
+		t.Fatalf("%d pages made and %d destroyed while switching views, want the first kept", len(m.html), m.destroyed)
+	}
+
+	f.click(locales.ChatClosePreview())
+	f.wantHidden(locales.ChatClosePreview())
+	if m.destroyed != 1 {
+		t.Fatalf("%d pages destroyed after closing, want 1", m.destroyed)
+	}
+}
+
+func TestHTMLPreviewOpensLinksThroughTheLinkDialog(t *testing.T) {
+	const name = "links.html"
+	url := "https://example.com/docs"
+	f := previewChat(t, map[string][]byte{name: []byte(`<a href="` + url + `">Docs</a>`)}, name)
+	m := &pageMaker{page: &ui.TestWebView{}}
+	f.view.SetPageMaker(m.make)
+	f.openPreview(name)
+	if m.open == nil {
+		t.Fatal("no page made")
+	}
+	m.open(url)
+	f.settleMotion()
+	f.wantShown(locales.ChatLinkTitle(), url)
+	f.click(locales.ChatLinkOpen())
+	if opened := f.T.OpenedURLs(); len(opened) != 1 || opened[0] != url {
+		t.Fatalf("opened %q, want %q", opened, url)
+	}
+	f.wantHidden(locales.ChatLinkTitle())
+	f.wantShown(locales.ChatClosePreview())
+}
+
+func TestLargeHTMLPreviewRendersWholeFile(t *testing.T) {
+	line := "<p>row</p>\n"
+	src := strings.Repeat(line, chat.RenderLimit/len(line)+1)
+	f := previewChat(t, map[string][]byte{"big.html": []byte(src)}, "big.html")
+	m := &pageMaker{page: &ui.TestWebView{}}
+	f.view.SetPageMaker(m.make)
+	f.openPreview("big.html")
+	if len(m.html) != 1 || m.html[0] != strings.TrimSuffix(src, "\n") {
+		t.Fatalf("page made with %d bytes, want all %d", len(strings.Join(m.html, "")), len(src)-1)
+	}
+	f.click(locales.ChatHtmlSource())
+	f.wantHidden(locales.ArcCodeBlockRegion("html"))
+	if !f.showsPrefix(line) {
+		t.Fatalf("plain text of big.html is not shown; texts %q", f.T.Texts())
+	}
+}
+
+func TestHTMLPreviewFallsBackToSource(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		maker *pageMaker
+	}{
+		{"no web views", nil},
+		{"web view fails", &pageMaker{err: errors.New("no runtime")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const name = "page.htm"
+			f := previewChat(t, map[string][]byte{name: []byte("<p>Hello</p>\n")}, name)
+			if tc.maker != nil {
+				f.view.SetPageMaker(tc.maker.make)
+			}
+			f.openPreview(name)
+			f.wantShown(locales.ArcCodeBlockRegion("html"))
+			f.wantHidden(locales.ChatHtmlPreview(), locales.ChatHtmlSource())
+			if got := f.T.WebViewAt(stageCenter); got != nil {
+				t.Fatalf("web view at the stage = %v, want none", got)
+			}
+		})
+	}
+}
+
+func TestEmptyHTMLPreviewMakesNoPage(t *testing.T) {
+	f := previewChat(t, map[string][]byte{"blank.html": []byte(" \n")}, "blank.html")
+	m := &pageMaker{page: &ui.TestWebView{}}
+	f.view.SetPageMaker(m.make)
+	f.openPreview("blank.html")
+	f.wantShown(locales.ChatPreviewEmpty())
+	if len(m.html) != 0 {
+		t.Fatalf("pages made for an empty file: %q", m.html)
 	}
 }
 
