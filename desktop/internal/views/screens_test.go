@@ -50,7 +50,6 @@ const (
 	panelScrollX     = 1200
 	panelScrollY     = 450
 	panelScrollDy    = 700
-	envGap           = 40
 	adaRules         = "Reply in English, lead with the numbers.\nUse the warehouse snapshot from the same morning.\nFlag any region that moved more than 5% month over month."
 )
 
@@ -760,27 +759,24 @@ func scopedEnv(id, scope, scopeID, key, masked string, ago time.Duration) api.En
 func envCrew(st *fakeapi.State) {
 	panelCrew(st)
 	st.Envs = []api.EnvConfig{
-		scopedEnv("g1", "global", "", "DATABASE_URL", "post****5432", 2*time.Hour),
-		scopedEnv("g2", "global", "", "OPENAI_API_KEY", "sk-p****xY7z", 3*24*time.Hour),
-		scopedEnv("g3", "global", "", "SLACK_WEBHOOK_URL", "http****a1b2", 12*time.Minute),
-		scopedEnv("g4", "global", "", "AWS_SECRET_ACCESS_KEY_FOR_THE_PRODUCTION_DATA_WAREHOUSE_EXPORT_JOB", "wJal****EKEY", 30*time.Second),
-		scopedEnv("w1", "worker", "ada", "REPORT_TOKEN", "rpt_****k9d2", 47*time.Minute),
-		scopedEnv("w2", "worker", "ada", "DATABASE_URL", "ada-****9999", 5*24*time.Hour),
-		scopedEnv("w3", "worker", "grace", "REVIEW_BOT_TOKEN", "ghp_****Qx4e", time.Hour),
+		scopedEnv("w1", "worker", "ada", "DATABASE_URL", "post****5432", 2*time.Hour),
+		scopedEnv("w2", "worker", "ada", "OPENAI_API_KEY", "sk-p****xY7z", 3*24*time.Hour),
+		scopedEnv("w3", "worker", "ada", "SLACK_WEBHOOK_URL", "http****a1b2", 12*time.Minute),
+		scopedEnv("w4", "worker", "ada", "AWS_SECRET_ACCESS_KEY_FOR_THE_PRODUCTION_DATA_WAREHOUSE_EXPORT_JOB", "wJal****EKEY", 30*time.Second),
+		scopedEnv("w5", "worker", "ada", "REPORT_TOKEN", "rpt_****k9d2", 47*time.Minute),
+		scopedEnv("w6", "worker", "grace", "REVIEW_BOT_TOKEN", "ghp_****Qx4e", time.Hour),
 	}
 }
 
 func envScreen(h *testkit.Harness) {
-	global := envpanel.New(h.Store, "global", "", locales.EnvConfigGlobalTitle(), locales.EnvConfigGlobalDescription(), false)
-	bee := envpanel.New(h.Store, "bee", "default", locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), false)
+	panel := envpanel.New(h.Store, "worker", "ada", locales.EnvConfigWorkerTitle(), "", false)
 	h.T = testkit.NewTester(func() {
 		theme.Install()
 		tk := theme.Adaptive()
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Background), style.TextColor(tk.Foreground)).Children(func() {
 			ui.ScrollView().Style(style.Grow(1)).Children(func() {
-				ui.Column().Style(style.MaxWidth(envColumnW), style.Padding(envPad), style.Gap(envGap)).Children(func() {
-					global.View()
-					bee.View()
+				ui.Column().Style(style.MaxWidth(envColumnW), style.Padding(envPad)).Children(func() {
+					panel.View()
 				})
 			})
 		})
@@ -817,15 +813,11 @@ func envAddDialog(t *testing.T, h *testkit.Harness) {
 var envScreens = []screen{
 	{name: "env-panel", seed: envCrew, signedIn: true, prepare: envPanelOpen, want: func() string { return "OPENAI_API_KEY" }},
 	{name: "env-add-dialog", seed: envCrew, signedIn: true, prepare: envAddDialog, want: func() string { return locales.EnvConfigAdded("AWS_REGION") }},
-	{name: "panel-env", seed: envCrew, signedIn: true, prepare: openPanel("ada", route.PanelEnv), shots: wideOnly, want: locales.EnvConfigEffectiveTitle},
+	{name: "panel-env", seed: envCrew, signedIn: true, prepare: openPanel("ada", route.PanelEnv), shots: wideOnly, want: locales.EnvConfigWorkerTitle},
 }
 
 func settingsSeed(st *fakeapi.State) {
 	envCrew(st)
-	st.Envs = append(st.Envs,
-		scopedEnv("b1", "bee", api.DefaultBeeID, "BEE_WEBHOOK_URL", "http****c3d4", 25*time.Minute),
-		scopedEnv("b2", "bee", api.DefaultBeeID, "ROUTING_HINT", "****", 4*24*time.Hour),
-	)
 	st.SystemConfigs = map[string]string{
 		"default_engine":  "claude",
 		"engine_args_bee": `{"claude":"--effort high"}`,
@@ -834,6 +826,10 @@ func settingsSeed(st *fakeapi.State) {
 
 func beePanelSeed(st *fakeapi.State) {
 	panelCrew(st)
+	st.Envs = []api.EnvConfig{
+		scopedEnv("b1", "bee", api.DefaultBeeID, "BEE_WEBHOOK_URL", "http****c3d4", 25*time.Minute),
+		scopedEnv("b2", "bee", api.DefaultBeeID, "ROUTING_HINT", "****", 4*24*time.Hour),
+	}
 	st.SystemConfigs = map[string]string{
 		"default_engine":     "claude",
 		"engine_models_bee":  `{"claude":"opus","codex":"gpt-5.1-codex"}`,
@@ -889,7 +885,6 @@ func systemLoading(t *testing.T, h *testkit.Harness) {
 }
 
 var settingsScreens = []screen{
-	{name: "settings-env", seed: settingsSeed, signedIn: true, prepare: openSettings("env"), want: locales.EnvConfigGlobalDescription},
 	{name: "settings-system", seed: settingsSeed, signedIn: true, prepare: openSettings("system"), want: locales.SystemSettingsEngineSectionTitle},
 	{name: "settings-narrow", seed: settingsSeed, signedIn: true, prepare: openSettings("system"), narrow: settingsWindow, shots: narrowOnly,
 		want: locales.SystemSettingsEngineSectionTitle},

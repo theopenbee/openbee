@@ -670,6 +670,11 @@ CREATE INDEX IF NOT EXISTS idx_observations_chat_observed_at ON bee_observations
 		name:    "fold_global_engine_settings_into_workers_and_bee",
 		run:     foldGlobalEngineSettings,
 	},
+	{
+		version: 72,
+		name:    "fold_global_envs_into_workers_and_bee",
+		run:     foldGlobalEnvs,
+	},
 }
 
 type whereBuilder struct {

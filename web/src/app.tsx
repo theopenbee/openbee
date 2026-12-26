@@ -6,7 +6,7 @@ import { AuthGuard } from "@/components/auth-guard"
 import { OnboardingGate } from "@/components/onboarding-gate"
 import { ChatShell } from "@/components/chat/chat-shell"
 import { Toaster } from "@/components/toaster"
-import { legacyRedirect, settingsPath, type SettingsSection } from "@/lib/routes"
+import { DEFAULT_SETTINGS_SECTION, legacyRedirect, settingsPath, type SettingsSection } from "@/lib/routes"
 
 const Login = lazy(() => import("@/pages/login").then(m => ({ default: m.Login })))
 const Setup = lazy(() => import("@/pages/setup").then(m => ({ default: m.Setup })))
@@ -55,13 +55,13 @@ export function App() {
               </Route>
               <Route path="/settings/:section" element={<SettingsPage />} />
               <Route path="/settings/plugins/:plugin" element={<SettingsPage />} />
-              <Route path="/settings/*" element={<SettingsRedirect section="env" />} />
+              <Route path="/settings/*" element={<SettingsRedirect section={DEFAULT_SETTINGS_SECTION} />} />
               <Route path="/workers" element={<LegacyRedirect />} />
               <Route path="/workers/create" element={<LegacyRedirect />} />
               <Route path="/workers/:id" element={<LegacyRedirect />} />
               <Route path="/departments" element={<LegacyRedirect />} />
-              <Route path="/env" element={<SettingsRedirect section="env" />} />
-              <Route path="/settings" element={<SettingsRedirect section="system" />} />
+              <Route path="/env" element={<SettingsRedirect section={DEFAULT_SETTINGS_SECTION} />} />
+                            <Route path="/settings" element={<SettingsRedirect section={DEFAULT_SETTINGS_SECTION} />} />
               <Route path="/plugins" element={<SettingsRedirect section="plugins" />} />
               <Route path="/plugins/:id" element={<SettingsRedirect section="plugins" />} />
             </Route>

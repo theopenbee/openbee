@@ -4,6 +4,7 @@ import { QuickSearch } from "@/components/quick-search"
 import { ShortcutsDialog } from "@/components/shortcuts-dialog"
 import { useCommand } from "@/hooks/use-command"
 import { useOpenSettings } from "@/hooks/use-settings"
+import { DEFAULT_SETTINGS_SECTION } from "@/lib/routes"
 import { commandFor, isEditingOutsideComposer, isOverlayOpen, runCommand, type Overlay } from "@/lib/shortcuts"
 
 export function KeyboardShortcuts() {
@@ -20,7 +21,7 @@ export function KeyboardShortcuts() {
     setSearchOpen(false)
     setShortcutsOpen((open) => !open)
   })
-  useCommand("openSettings", () => openSettings({ section: "env" }))
+  useCommand("openSettings", () => openSettings({ section: DEFAULT_SETTINGS_SECTION }))
 
   useEffect(() => {
     const overlay = (): Overlay => {

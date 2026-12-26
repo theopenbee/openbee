@@ -147,8 +147,7 @@
     "editInfoTitle": "Edit worker info",
     "saveInfo": "Save changes",
     "loadError": "Couldn't load this worker",
-    "permissionsSaveError": "Couldn't update permissions",
-    "effectiveEnvDescription": "What the worker sees after global and worker values are merged."
+    "permissionsSaveError": "Couldn't update permissions"
   },
   "beePanel": {
     "description": "Routes incoming messages to the right worker.",
@@ -357,10 +356,7 @@
     }
   },
   "envConfig": {
-    "title": "Environment variables",
-    "navTitle": "Env",
     "workerTitle": "Worker Variables",
-    "globalTitle": "Global variables",
     "add": "Add variable",
     "editTitle": "Edit {{key}}",
     "addTitle": "Add variable",
@@ -376,14 +372,8 @@
     "masked": "Value",
     "empty": "No variables yet",
     "deleteConfirm": "Anything that uses this variable loses it on its next run. This cannot be undone.",
-    "effectiveTitle": "Effective Variables",
     "beeTitle": "Bee variables",
-    "sourceGlobal": "global",
-    "sourceWorker": "worker",
-    "source": "Source",
-    "noEffective": "No env variables configured for this worker.",
-    "globalDescription": "Available to the Bee and every worker.",
-    "beeDescription": "Only for the Bee coordinator. A key set here overrides the global value.",
+    "beeDescription": "Only available to the Bee coordinator.",
     "editDescription": "The current value stays hidden. Enter a new value to replace it.",
     "keyHint": "Letters, digits and underscores.",
     "newValue": "New value",
@@ -677,7 +667,7 @@
   "errors": {
     "worker_not_found": "Worker not found",
     "env_not_found": "Env config not found",
-    "env_invalid_scope": "Invalid scope {{scope}}: must be one of global, bee, worker",
+    "env_invalid_scope": "Invalid scope {{scope}}: must be one of bee, worker",
     "env_reserved_key": "{{key}} is reserved and cannot be set",
     "env_scope_id_required": "scope_id is required for scope {{scope}}",
     "old_password_incorrect": "The current password is incorrect.",

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"sort"
 
-	"golang.org/x/sync/errgroup"
-
 	"github.com/theopenbee/openbee/internal/apperr"
 	"github.com/theopenbee/openbee/internal/infra/crypto"
 	"github.com/theopenbee/openbee/internal/infra/model"
@@ -41,15 +39,20 @@ func (s *Service) encryptAndMask(plainValue string) (encValue, masked string, er
 	return encValue, crypto.Mask(plainValue), nil
 }
 
-func validateScope(scope string) error {
+func validateScope(scope, scopeID string) error {
 	switch scope {
-	case ScopeGlobal, ScopeBee, ScopeWorker:
-		return nil
+	case ScopeBee, ScopeWorker:
 	default:
 		return apperr.New("env_invalid_scope",
-			fmt.Sprintf("invalid scope %q: must be one of global, bee, worker", scope)).
+			fmt.Sprintf("invalid scope %q: must be one of bee, worker", scope)).
 			WithParams(map[string]any{"scope": scope}).Wrapping(ErrValidation)
 	}
+	if scopeID == "" {
+		return apperr.New("env_scope_id_required",
+			fmt.Sprintf("scope_id is required for scope %q", scope)).
+			WithParams(map[string]any{"scope": scope}).Wrapping(ErrValidation)
+	}
+	return nil
 }
 
 func (s *Service) Create(scope, scopeID, key, plainValue string) (*model.EnvConfig, error) {
@@ -59,14 +62,8 @@ func (s *Service) Create(scope, scopeID, key, plainValue string) (*model.EnvConf
 			WithParams(map[string]any{"key": reservedKey}).Wrapping(ErrValidation)
 	}
 
-	if err := validateScope(scope); err != nil {
+	if err := validateScope(scope, scopeID); err != nil {
 		return nil, err
-	}
-
-	if scope != ScopeGlobal && scopeID == "" {
-		return nil, apperr.New("env_scope_id_required",
-			fmt.Sprintf("scope_id is required for scope %q", scope)).
-			WithParams(map[string]any{"scope": scope}).Wrapping(ErrValidation)
 	}
 
 	encValue, masked, err := s.encryptAndMask(plainValue)
@@ -74,14 +71,9 @@ func (s *Service) Create(scope, scopeID, key, plainValue string) (*model.EnvConf
 		return nil, err
 	}
 
-	var scopeIDPtr *string
-	if scope != ScopeGlobal {
-		scopeIDPtr = &scopeID
-	}
-
 	cfg := &model.EnvConfig{
 		Scope:    scope,
-		ScopeID:  scopeIDPtr,
+		ScopeID:  &scopeID,
 		Key:      key,
 		EncValue: encValue,
 		Masked:   masked,
@@ -129,8 +121,8 @@ func (s *Service) UpdateValue(id, plainValue string) error {
 	return nil
 }
 
-func (s *Service) List(scope string, scopeID *string) ([]*model.EnvConfig, error) {
-	if err := validateScope(scope); err != nil {
+func (s *Service) List(scope, scopeID string) ([]*model.EnvConfig, error) {
+	if err := validateScope(scope, scopeID); err != nil {
 		return nil, err
 	}
 	return s.store.List(scope, scopeID)
@@ -145,77 +137,31 @@ func (s *Service) Delete(id string) error {
 	return s.store.Delete(id)
 }
 
-// ResolveWorkerEnv returns complete env vars for Worker execution (KEY=VALUE slice).
-// Resolution chain: global <- worker
 func (s *Service) ResolveWorkerEnv(workerID string) ([]string, error) {
-	var globalEnvs, workerEnvs []*model.EnvConfig
-	var g errgroup.Group
-	g.Go(func() error {
-		var err error
-		globalEnvs, err = s.store.List(ScopeGlobal, nil)
-		return err
-	})
-	g.Go(func() error {
-		var err error
-		workerEnvs, err = s.store.List(ScopeWorker, &workerID)
-		return err
-	})
-	if err := g.Wait(); err != nil {
-		return nil, err
-	}
-	return s.decryptMerged(merge(globalEnvs, workerEnvs))
+	return s.resolve(ScopeWorker, workerID)
 }
 
-func (s *Service) ResolveGlobalEnv() ([]string, error) {
-	globalEnvs, err := s.store.List(ScopeGlobal, nil)
+func (s *Service) ResolveBeeEnv(beeID string) ([]string, error) {
+	return s.resolve(ScopeBee, beeID)
+}
+
+func (s *Service) resolve(scope, scopeID string) ([]string, error) {
+	envs, err := s.store.List(scope, scopeID)
 	if err != nil {
 		return nil, err
 	}
-	return s.decryptMerged(merge(globalEnvs))
+	return s.decrypt(envs)
 }
 
-// ResolveBeeEnv returns complete env vars for Bee execution (KEY=VALUE slice).
-// Resolution chain: global <- bee
-func (s *Service) ResolveBeeEnv(beeID string) ([]string, error) {
-	var globalEnvs, beeEnvs []*model.EnvConfig
-	var g errgroup.Group
-	g.Go(func() error {
-		var err error
-		globalEnvs, err = s.store.List(ScopeGlobal, nil)
-		return err
-	})
-	g.Go(func() error {
-		var err error
-		beeEnvs, err = s.store.List(ScopeBee, &beeID)
-		return err
-	})
-	if err := g.Wait(); err != nil {
-		return nil, err
-	}
-	return s.decryptMerged(merge(globalEnvs, beeEnvs))
-}
-
-// decryptMerged decrypts each encrypted value and returns KEY=VALUE strings,
-// sorted for deterministic subprocess env ordering.
-func (s *Service) decryptMerged(merged map[string]string) ([]string, error) {
-	result := make([]string, 0, len(merged))
-	for k, encVal := range merged {
-		plainVal, err := crypto.DecryptGCM(s.gcm, encVal)
+func (s *Service) decrypt(envs []*model.EnvConfig) ([]string, error) {
+	result := make([]string, 0, len(envs))
+	for _, cfg := range envs {
+		plainVal, err := crypto.DecryptGCM(s.gcm, cfg.EncValue)
 		if err != nil {
-			return nil, fmt.Errorf("decrypt env value for key %s: %w", k, err)
+			return nil, fmt.Errorf("decrypt env value for key %s: %w", cfg.Key, err)
 		}
-		result = append(result, k+"="+plainVal)
+		result = append(result, cfg.Key+"="+plainVal)
 	}
 	sort.Strings(result)
 	return result, nil
-}
-
-func merge(layers ...[]*model.EnvConfig) map[string]string {
-	result := make(map[string]string)
-	for _, layer := range layers {
-		for _, cfg := range layer {
-			result[cfg.Key] = cfg.EncValue
-		}
-	}
-	return result
 }

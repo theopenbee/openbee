@@ -147,8 +147,7 @@
     "editInfoTitle": "编辑员工信息",
     "saveInfo": "保存修改",
     "loadError": "无法加载该员工",
-    "permissionsSaveError": "无法更新权限",
-    "effectiveEnvDescription": "合并全局与员工级变量后，该员工实际可见的值。"
+    "permissionsSaveError": "无法更新权限"
   },
   "beePanel": {
     "description": "把收到的消息分派给合适的员工。",
@@ -356,10 +355,7 @@
     }
   },
   "envConfig": {
-    "title": "环境变量",
-    "navTitle": "环境变量",
     "workerTitle": "员工级变量",
-    "globalTitle": "全局变量",
     "add": "添加变量",
     "editTitle": "编辑 {{key}}",
     "addTitle": "添加变量",
@@ -375,14 +371,8 @@
     "masked": "变量值",
     "empty": "暂无变量",
     "deleteConfirm": "使用该变量的进程在下次运行时将不再获得它。此操作不可撤销。",
-    "effectiveTitle": "生效变量预览",
     "beeTitle": "Bee 变量",
-    "sourceGlobal": "全局",
-    "sourceWorker": "员工",
-    "source": "来源",
-    "noEffective": "该员工暂无任何环境变量配置。",
-    "globalDescription": "对 Bee 和所有员工生效。",
-    "beeDescription": "仅对 Bee 协调者生效，同名时覆盖全局变量。",
+    "beeDescription": "仅对 Bee 协调者生效。",
     "editDescription": "当前值不会显示。输入新值即可替换。",
     "keyHint": "仅限字母、数字和下划线。",
     "newValue": "新的值",
@@ -667,7 +657,7 @@
   "errors": {
     "worker_not_found": "数字员工不存在",
     "env_not_found": "环境变量配置不存在",
-    "env_invalid_scope": "无效的作用域 {{scope}}，必须为 global、bee 或 worker 之一",
+    "env_invalid_scope": "无效的作用域 {{scope}}，必须为 bee 或 worker 之一",
     "env_reserved_key": "{{key}} 为保留键，不可设置",
     "env_scope_id_required": "作用域 {{scope}} 需要提供 scope_id",
     "old_password_incorrect": "当前密码不正确。",

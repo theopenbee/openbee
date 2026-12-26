@@ -157,11 +157,19 @@ func (m *Manager) loadEngineValues(ctx context.Context, key string) map[string]s
 }
 
 func (m *Manager) EngineModels(ctx context.Context, engineID, workerID string) (ai.ModelList, error) {
+	return m.listModels(ctx, engineID, func() ([]string, error) { return m.workerModelsEnv(workerID) })
+}
+
+func (m *Manager) BeeEngineModels(ctx context.Context, engineID, beeID string) (ai.ModelList, error) {
+	return m.listModels(ctx, engineID, func() ([]string, error) { return m.envService.ResolveBeeEnv(beeID) })
+}
+
+func (m *Manager) listModels(ctx context.Context, engineID string, resolveEnv func() ([]string, error)) (ai.ModelList, error) {
 	engine, ok := m.engines.Engine(engineID)
 	if !ok {
 		return ai.ModelList{}, ai.ErrEngineUnavailable(engineID)
 	}
-	extraEnv, err := m.modelsEnv(workerID)
+	extraEnv, err := resolveEnv()
 	if err != nil {
 		return ai.ModelList{}, err
 	}
@@ -179,9 +187,9 @@ func (m *Manager) EngineModels(ctx context.Context, engineID, workerID string) (
 	return list, nil
 }
 
-func (m *Manager) modelsEnv(workerID string) ([]string, error) {
+func (m *Manager) workerModelsEnv(workerID string) ([]string, error) {
 	if workerID == "" {
-		return m.envService.ResolveGlobalEnv()
+		return nil, nil
 	}
 	if _, err := m.workerStore.GetByID(workerID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

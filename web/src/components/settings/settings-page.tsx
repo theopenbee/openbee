@@ -6,17 +6,21 @@ import {
   ChevronLeftIcon,
   HardDriveIcon,
   InfoIcon,
-  KeyRoundIcon,
   PuzzleIcon,
   SlidersHorizontalIcon,
   type LucideIcon,
 } from "lucide-react"
 import { useLeaveSettings, useOpenSettings } from "@/hooks/use-settings"
-import { settingsPath, settingsTarget, type SettingsSection, type SettingsTarget } from "@/lib/routes"
+import {
+  DEFAULT_SETTINGS_SECTION,
+  settingsPath,
+  settingsTarget,
+  type SettingsSection,
+  type SettingsTarget,
+} from "@/lib/routes"
 import { navActiveClass, navItemClass } from "@/lib/styles"
 import { cn } from "@/lib/utils"
 
-const EnvSettings = lazy(() => import("@/components/settings/env-settings").then((m) => ({ default: m.EnvSettings })))
 const SystemSettings = lazy(() =>
   import("@/components/settings/system-settings").then((m) => ({ default: m.SystemSettings })),
 )
@@ -33,8 +37,7 @@ const PluginDetailSettings = lazy(() =>
   import("@/components/settings/plugin-detail-settings").then((m) => ({ default: m.PluginDetailSettings })),
 )
 
-const SECTIONS: { id: SettingsSection; titleKey: string; navKey?: string; icon: LucideIcon }[] = [
-  { id: "env", titleKey: "envConfig.title", navKey: "envConfig.navTitle", icon: KeyRoundIcon },
+const SECTIONS: { id: SettingsSection; titleKey: string; icon: LucideIcon }[] = [
   { id: "system", titleKey: "systemSettings.title", icon: SlidersHorizontalIcon },
   { id: "storage", titleKey: "storageSettings.title", icon: HardDriveIcon },
   { id: "plugins", titleKey: "plugins.title", icon: PuzzleIcon },
@@ -62,7 +65,7 @@ export function SettingsPage() {
   const [search] = useSearchParams()
   const { state } = useLocation()
   const target = settingsTarget(plugin ? "plugins" : section, plugin, search)
-  if (!target) return <Navigate to={settingsPath({ section: "env" })} replace state={state} />
+  if (!target) return <Navigate to={settingsPath({ section: DEFAULT_SETTINGS_SECTION })} replace state={state} />
   return <SettingsLayout target={target} />
 }
 
@@ -118,7 +121,7 @@ function SettingsNav({ current, strip, className }: { current: SettingsSection; 
   const open = useOpenSettings()
   return (
     <nav aria-label={t("nav.settings")} className={className}>
-      {SECTIONS.map(({ id, titleKey, navKey, icon: Icon }) => {
+      {SECTIONS.map(({ id, titleKey, icon: Icon }) => {
         const active = id === current
         return (
           <button
@@ -130,7 +133,7 @@ function SettingsNav({ current, strip, className }: { current: SettingsSection; 
             className={cn(navItemClass, strip && "w-auto shrink-0", active && navActiveClass)}
           >
             <Icon size={16} strokeWidth={1.75} aria-hidden="true" className={cn("shrink-0", active && "text-accent-strong")} />
-            <span className="truncate">{t(navKey ?? titleKey)}</span>
+            <span className="truncate">{t(titleKey)}</span>
           </button>
         )
       })}
@@ -141,8 +144,6 @@ function SettingsNav({ current, strip, className }: { current: SettingsSection; 
 function SectionBody({ target }: { target: SettingsTarget }) {
   const open = useOpenSettings()
   switch (target.section) {
-    case "system":
-      return <SystemSettings />
     case "storage":
       return <StorageSettings />
     case "about":
@@ -157,6 +158,6 @@ function SectionBody({ target }: { target: SettingsTarget }) {
         />
       )
     default:
-      return <EnvSettings />
+      return <SystemSettings />
   }
 }

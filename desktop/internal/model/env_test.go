@@ -1,7 +1,6 @@
 package model
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/theopenbee/openbee/desktop/internal/api"
@@ -54,57 +53,6 @@ func TestEnvKeyExists(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestEffectiveEnvWorkerOverrides(t *testing.T) {
-	global := []api.EnvConfig{envConfig("A", "g-a"), envConfig("B", "g-b")}
-	worker := []api.EnvConfig{envConfig("B", "w-b")}
-	got := EffectiveEnv(global, worker)
-	want := []EffectiveVar{
-		{Key: "A", Masked: "g-a", Source: "global"},
-		{Key: "B", Masked: "w-b", Source: "worker"},
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("got %v, want %v", got, want)
-	}
-}
-
-func TestEffectiveEnvMergesAndSorts(t *testing.T) {
-	global := []api.EnvConfig{envConfig("ZED", "z"), envConfig("MID", "m")}
-	worker := []api.EnvConfig{envConfig("ALPHA", "a")}
-	got := EffectiveEnv(global, worker)
-	keys := make([]string, len(got))
-	for i, v := range got {
-		keys[i] = v.Key
-	}
-	if want := []string{"ALPHA", "MID", "ZED"}; !slices.Equal(keys, want) {
-		t.Fatalf("got %v, want %v", keys, want)
-	}
-	if got[0].Source != "worker" || got[1].Source != "global" || got[2].Source != "global" {
-		t.Fatalf("unexpected sources: %v", got)
-	}
-}
-
-func TestEffectiveEnvCollation(t *testing.T) {
-	var global []api.EnvConfig
-	for _, key := range []string{"AWSKEY", "AWS2_KEY", "B", "AWS_KEY", "_X", "1X", "A", "A1", "A-", "A_"} {
-		global = append(global, envConfig(key, "m"))
-	}
-	got := EffectiveEnv(global, nil)
-	keys := make([]string, len(got))
-	for i, v := range got {
-		keys[i] = v.Key
-	}
-	want := []string{"_X", "1X", "A", "A_", "A-", "A1", "AWS_KEY", "AWS2_KEY", "AWSKEY", "B"}
-	if !slices.Equal(keys, want) {
-		t.Fatalf("got %v, want %v", keys, want)
-	}
-}
-
-func TestEffectiveEnvEmpty(t *testing.T) {
-	if got := EffectiveEnv(nil, nil); len(got) != 0 {
-		t.Fatalf("got %v, want none", got)
 	}
 }
 

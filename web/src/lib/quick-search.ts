@@ -1,6 +1,6 @@
 import { BEE_CONVERSATION, workerIdOf } from "@/lib/conversations"
 import { localize, pluginIcon } from "@/lib/plugins"
-import type { PanelSection, SettingsSection } from "@/lib/routes"
+import { DEFAULT_SETTINGS_SECTION, type PanelSection, type SettingsSection } from "@/lib/routes"
 import type { CommandId } from "@/lib/shortcuts"
 import type { CatalogPlugin, ConversationId, ConversationSummary, PluginStatus, Worker } from "@/lib/types"
 
@@ -39,7 +39,6 @@ export interface QuickSearchInput {
 const PANEL_SECTIONS: PanelSection[] = ["constraints", "permissions", "env"]
 
 const SETTINGS: { section: SettingsSection; labelKey: string }[] = [
-  { section: "env", labelKey: "envConfig.navTitle" },
   { section: "system", labelKey: "systemSettings.title" },
   { section: "storage", labelKey: "storageSettings.title" },
   { section: "plugins", labelKey: "plugins.title" },
@@ -95,7 +94,7 @@ function settingsEntries({ t }: QuickSearchInput): QuickSearchEntry[] {
     group: "settings",
     label: t(labelKey),
     keywords: [t("nav.settings")],
-    shortcut: section === "env" ? "openSettings" : undefined,
+    shortcut: section === DEFAULT_SETTINGS_SECTION ? "openSettings" : undefined,
     target: { kind: "settings", section },
   }))
 }

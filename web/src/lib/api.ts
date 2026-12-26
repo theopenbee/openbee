@@ -1,4 +1,4 @@
-import type { Worker, WorkerTask, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModelCatalog, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack, StorageUsage, StorageCleanup, StorageCleanupResult } from "./types"
+import type { Worker, WorkerTask, ChatMessage, ConversationId, ConversationMessagesResponse, ConversationSummary, EnvConfig, AppConfig, Engine, EngineModelCatalog, ModelsOwner, ServerVersion, OnboardingStatus, SetupStatus, TokenResponse, PluginStatus, PluginDetail, PluginCatalog, PluginOperation, PluginSettingsUpdate, ExecutionDetail, AvatarPack, StorageUsage, StorageCleanup, StorageCleanupResult } from "./types"
 import i18n from "i18next"
 import { config } from "./config"
 import { getAccessToken, getRefreshToken, refreshAccessToken, clearTokens } from "./auth"
@@ -121,8 +121,8 @@ export const api = {
     get: (id: string) => fetchAPI<ExecutionDetail>(`/executions/${encodeURIComponent(id)}`),
   },
   engines: {
-    models: async (engine: Engine, workerId?: string): Promise<EngineModelCatalog> => {
-      const qs = workerId ? `?${new URLSearchParams({ worker_id: workerId })}` : ""
+    models: async (engine: Engine, owner?: ModelsOwner): Promise<EngineModelCatalog> => {
+      const qs = owner ? `?${new URLSearchParams({ [owner.scope === "bee" ? "bee_id" : "worker_id"]: owner.id })}` : ""
       return normalizeModelList(await fetchAPI<unknown>(`/engines/${encodeURIComponent(engine)}/models${qs}`))
     },
   },

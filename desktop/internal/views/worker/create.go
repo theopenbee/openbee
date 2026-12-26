@@ -159,7 +159,7 @@ func (p *Panel) basicSection(tk theme.Tokens, cs *createState, submit func()) {
 		})
 		ui.DynamicOn(chosen, func(spec engineSpec) {
 			if spec.id != "" {
-				p.engineFields(tk, spec, "", engineDrafts{models: cs.engineModels, efforts: cs.engineEfforts}, submit)
+				p.engineFields(tk, spec, p.workerModels(""), engineDrafts{models: cs.engineModels, efforts: cs.engineEfforts}, submit)
 			}
 		})
 		kit.Field(tk, locales.WorkersFormDescriptionOptional(), locales.WorkersFormDescriptionCreateHelper(), "", func() {

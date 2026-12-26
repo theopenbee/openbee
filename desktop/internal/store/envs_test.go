@@ -26,10 +26,9 @@ func envOf(id, scope, scopeID, key string) api.EnvConfig {
 func withEnvs(st *fakeapi.State) {
 	team(st)
 	st.Envs = []api.EnvConfig{
-		envOf("e1", "global", "", "TOKEN"),
+		envOf("e1", "bee", "default", "TOKEN"),
 		envOf("e2", "worker", "w1", "DB_URL"),
 		envOf("e3", "worker", "w2", "OTHER"),
-		envOf("e4", "bee", "default", "BEE_ONLY"),
 	}
 }
 
@@ -52,10 +51,10 @@ func envQueries(fake *fakeapi.Server) []string {
 
 func TestEnvsLoadPerScope(t *testing.T) {
 	st, fake, fix := loaded(t, withEnvs)
-	global := st.Envs("global", "")
+	bee := st.Envs("bee", "default")
 	worker := st.Envs("worker", "w1")
 	other := st.Envs("worker", "w2")
-	if global == worker || worker == other || global == other {
+	if bee == worker || worker == other || bee == other {
 		t.Fatal("Envs returned a shared resource for different scopes")
 	}
 	if st.Envs("worker", "w1") != worker {
@@ -65,13 +64,13 @@ func TestEnvsLoadPerScope(t *testing.T) {
 		t.Fatal("Envs fetched before Ensure")
 	}
 
-	global.Ensure()
+	bee.Ensure()
 	worker.Ensure()
 	other.Ensure()
 	fix.Settle(t)
 
-	if got := envKeys(global); !slices.Equal(got, []string{"TOKEN"}) {
-		t.Fatalf("global keys = %v, want [TOKEN]", got)
+	if got := envKeys(bee); !slices.Equal(got, []string{"TOKEN"}) {
+		t.Fatalf("bee keys = %v, want [TOKEN]", got)
 	}
 	if got := envKeys(worker); !slices.Equal(got, []string{"DB_URL"}) {
 		t.Fatalf("worker w1 keys = %v, want [DB_URL]", got)
@@ -79,7 +78,7 @@ func TestEnvsLoadPerScope(t *testing.T) {
 	if got := envKeys(other); !slices.Equal(got, []string{"OTHER"}) {
 		t.Fatalf("worker w2 keys = %v, want [OTHER]", got)
 	}
-	want := []string{"scope=global", "scope=worker&scope_id=w1", "scope=worker&scope_id=w2"}
+	want := []string{"scope=bee&scope_id=default", "scope=worker&scope_id=w1", "scope=worker&scope_id=w2"}
 	if got := envQueries(fake); !slices.Equal(got, want) {
 		t.Fatalf("env queries = %q, want %q", got, want)
 	}
@@ -111,8 +110,8 @@ func createEnv(t *testing.T, st *store.Store, fix *storetest.Fixture, req api.Cr
 
 func TestCreateEnvInvalidatesScope(t *testing.T) {
 	st, fake, fix := loaded(t, withEnvs)
-	global, worker, other := st.Envs("global", ""), st.Envs("worker", "w1"), st.Envs("worker", "w2")
-	for _, r := range []*store.Resource[[]api.EnvConfig]{global, worker, other} {
+	bee, worker, other := st.Envs("bee", "default"), st.Envs("worker", "w1"), st.Envs("worker", "w2")
+	for _, r := range []*store.Resource[[]api.EnvConfig]{bee, worker, other} {
 		r.Ensure()
 	}
 	fix.Settle(t)
@@ -130,26 +129,14 @@ func TestCreateEnvInvalidatesScope(t *testing.T) {
 	if got := envKeys(worker); !slices.Equal(got, []string{"DB_URL", "API_KEY"}) {
 		t.Fatalf("worker w1 keys = %v, want the new key appended", got)
 	}
-	if got := envKeys(global); !slices.Equal(got, []string{"TOKEN"}) {
-		t.Fatalf("global keys = %v, want unchanged", got)
+	if got := envKeys(bee); !slices.Equal(got, []string{"TOKEN"}) {
+		t.Fatalf("bee keys = %v, want unchanged", got)
 	}
 	if got := envKeys(other); !slices.Equal(got, []string{"OTHER"}) {
 		t.Fatalf("worker w2 keys = %v, want unchanged", got)
 	}
 	if n := len(fake.Calls(http.MethodGet, envsPath)); n != before+1 {
 		t.Fatalf("env list calls = %d, want %d (one refetch of the created scope)", n, before+1)
-	}
-}
-
-func TestCreateEnvOmitsScopeIDForGlobal(t *testing.T) {
-	st, fake, fix := loaded(t, withEnvs)
-	if err := createEnv(t, st, fix, api.CreateEnvRequest{Scope: "global", Key: "REGION", Value: "eu"}); err != nil {
-		t.Fatalf("CreateEnv: %v", err)
-	}
-	var body map[string]string
-	lastBody(t, fake, http.MethodPost, envsPath, &body)
-	if _, ok := body["scope_id"]; ok {
-		t.Fatalf("POST body = %v, want no scope_id for the global scope", body)
 	}
 }
 
@@ -175,8 +162,8 @@ func TestCreateEnvErrorKeepsData(t *testing.T) {
 
 func TestUpdateEnvInvalidatesScope(t *testing.T) {
 	st, fake, fix := loaded(t, withEnvs)
-	global, worker := st.Envs("global", ""), st.Envs("worker", "w1")
-	global.Ensure()
+	bee, worker := st.Envs("bee", "default"), st.Envs("worker", "w1")
+	bee.Ensure()
 	worker.Ensure()
 	fix.Settle(t)
 	before := len(fake.Calls(http.MethodGet, envsPath))
@@ -201,8 +188,8 @@ func TestUpdateEnvInvalidatesScope(t *testing.T) {
 
 func TestDeleteEnvInvalidatesScope(t *testing.T) {
 	st, fake, fix := loaded(t, withEnvs)
-	global, worker := st.Envs("global", ""), st.Envs("worker", "w1")
-	global.Ensure()
+	bee, worker := st.Envs("bee", "default"), st.Envs("worker", "w1")
+	bee.Ensure()
 	worker.Ensure()
 	fix.Settle(t)
 	before := len(fake.Calls(http.MethodGet, envsPath))
@@ -217,8 +204,8 @@ func TestDeleteEnvInvalidatesScope(t *testing.T) {
 	if len(worker.Data) != 0 || !worker.Loaded {
 		t.Fatalf("worker envs = %v Loaded=%v, want a loaded empty list", worker.Data, worker.Loaded)
 	}
-	if got := envKeys(global); !slices.Equal(got, []string{"TOKEN"}) {
-		t.Fatalf("global keys = %v, want unchanged", got)
+	if got := envKeys(bee); !slices.Equal(got, []string{"TOKEN"}) {
+		t.Fatalf("bee keys = %v, want unchanged", got)
 	}
 	if n := len(fake.Calls(http.MethodGet, envsPath)); n != before+1 {
 		t.Fatalf("env list calls = %d, want %d", n, before+1)

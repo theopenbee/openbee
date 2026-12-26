@@ -223,11 +223,8 @@ func (p *Panel) tabs(tk theme.Tokens, id string, w func() api.Worker, tab func()
 }
 
 func (p *Panel) env(tk theme.Tokens, id string) {
-	ui.Column().Style(style.MinWidth(0), style.Gap(sectionGap)).Children(func() {
-		card(tk).Style(style.Padding(envCardPad)).Children(func() {
-			envpanel.New(p.s, "worker", id, locales.EnvConfigWorkerTitle(), "", true).View()
-		})
-		envpanel.Effective(p.s, id)
+	card(tk).Style(style.Padding(envCardPad)).Children(func() {
+		envpanel.New(p.s, "worker", id, locales.EnvConfigWorkerTitle(), "", true).View()
 	})
 }
 

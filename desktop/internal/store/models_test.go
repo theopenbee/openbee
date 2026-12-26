@@ -27,22 +27,24 @@ func modelIDs(models []api.EngineModel) []string {
 
 func TestEngineModelsAreCachedPerEngineAndWorker(t *testing.T) {
 	st, fake, fix := loaded(t, withModels)
-	global := st.EngineModels("claude", "")
-	if st.EngineModels("claude", "") != global {
+	unscoped := st.EngineModels("claude", "")
+	if st.EngineModels("claude", "") != unscoped {
 		t.Fatal("EngineModels created a new resource for the same engine")
 	}
 	scoped := st.EngineModels("claude", "w1")
+	bee := st.BeeEngineModels("claude", api.DefaultBeeID)
 	pi := st.EngineModels("pi", "")
-	if scoped == global || pi == global {
+	if scoped == unscoped || pi == unscoped || bee == unscoped || bee == scoped {
 		t.Fatal("EngineModels shared a resource across engines or workers")
 	}
 	for range 3 {
-		global.Ensure()
+		unscoped.Ensure()
 		scoped.Ensure()
+		bee.Ensure()
 		pi.Ensure()
 		fix.Settle(t)
 	}
-	if got := modelIDs(global.Data.Models); !slices.Equal(got, []string{"opus", "sonnet"}) {
+	if got := modelIDs(unscoped.Data.Models); !slices.Equal(got, []string{"opus", "sonnet"}) {
 		t.Fatalf("claude models = %v, want opus, sonnet", got)
 	}
 	if !pi.Loaded || len(pi.Data.Models) != 0 || pi.Data.Efforts != nil {
@@ -52,8 +54,8 @@ func TestEngineModelsAreCachedPerEngineAndWorker(t *testing.T) {
 	for _, call := range fake.Calls(http.MethodGet, claudeModelsPath) {
 		queries = append(queries, call.Query)
 	}
-	if slices.Sort(queries); !slices.Equal(queries, []string{"", "worker_id=w1"}) {
-		t.Fatalf("claude model queries = %q, want one global and one for w1", queries)
+	if slices.Sort(queries); !slices.Equal(queries, []string{"", "bee_id=default", "worker_id=w1"}) {
+		t.Fatalf("claude model queries = %q, want one without an owner, one for the Bee and one for w1", queries)
 	}
 }
 
@@ -62,7 +64,7 @@ func TestEngineModelsReloadAfterAnEnvChange(t *testing.T) {
 	models := st.EngineModels("claude", "")
 	models.Ensure()
 	fix.Settle(t)
-	if err := createEnv(t, st, fix, api.CreateEnvRequest{Scope: "global", Key: "ANTHROPIC_API_KEY", Value: "sk-ant"}); err != nil {
+	if err := createEnv(t, st, fix, api.CreateEnvRequest{Scope: "bee", ScopeID: "default", Key: "ANTHROPIC_API_KEY", Value: "sk-ant"}); err != nil {
 		t.Fatalf("CreateEnv: %v", err)
 	}
 	models.Ensure()

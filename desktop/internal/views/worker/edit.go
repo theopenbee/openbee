@@ -129,7 +129,7 @@ func (p *Panel) editForm(tk theme.Tokens, st *panelState, w func() api.Worker) {
 				if spec.id == "" {
 					return
 				}
-				p.engineFields(tk, spec, current.ID, engineDrafts{models: es.engineModels, efforts: es.engineEfforts, saved: es.initialEfforts}, submit)
+				p.engineFields(tk, spec, p.workerModels(current.ID), engineDrafts{models: es.engineModels, efforts: es.engineEfforts, saved: es.initialEfforts}, submit)
 				engineArgsField(tk, spec, es.engineArgs, submit)
 			})
 		})
@@ -167,17 +167,28 @@ type engineDrafts struct {
 	saved           map[string]string
 }
 
-func (p *Panel) engineFields(tk theme.Tokens, spec engineSpec, workerID string, d engineDrafts, submit func()) {
+type modelsSource func(engine string) *store.Resource[api.EngineCatalog]
+
+func (p *Panel) workerModels(workerID string) modelsSource {
+	return func(engine string) *store.Resource[api.EngineCatalog] { return p.s.EngineModels(engine, workerID) }
+}
+
+func (p *Panel) beeModels() modelsSource {
+	return func(engine string) *store.Resource[api.EngineCatalog] {
+		return p.s.BeeEngineModels(engine, api.DefaultBeeID)
+	}
+}
+
+func (p *Panel) engineFields(tk theme.Tokens, spec engineSpec, models modelsSource, d engineDrafts, submit func()) {
 	var list *store.Resource[api.EngineCatalog]
 	if spec.listed {
-		list = p.catalog(spec.id, workerID)
+		list = p.catalog(models(spec.id))
 	}
 	p.modelField(tk, spec, list, d.models, submit)
 	p.effortField(tk, spec, list, d, submit)
 }
 
-func (p *Panel) catalog(engineID, workerID string) *store.Resource[api.EngineCatalog] {
-	list := p.s.EngineModels(engineID, workerID)
+func (p *Panel) catalog(list *store.Resource[api.EngineCatalog]) *store.Resource[api.EngineCatalog] {
 	mounted := false
 	ensure(p.s, func() {
 		if !mounted {

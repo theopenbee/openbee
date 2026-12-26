@@ -783,14 +783,14 @@ describe("resyncCaches", () => {
     const workerKeys = [["workers", "list"], ["workers", "w1"]]
     queryClient.setQueryData(CONVERSATIONS_KEY, [summary("bee")])
     for (const key of workerKeys) queryClient.setQueryData(key, [])
-    queryClient.setQueryData(["envs", "global", null], [])
+    queryClient.setQueryData(["envs", "bee", "default"], [])
 
     resyncCaches(queryClient)
 
     for (const key of [CONVERSATIONS_KEY, ...workerKeys]) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     }
-    expect(queryClient.getQueryState(["envs", "global", null])?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(["envs", "bee", "default"])?.isInvalidated).toBe(false)
   })
 })
 

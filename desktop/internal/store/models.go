@@ -7,15 +7,26 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/api"
 )
 
-type modelsKey struct{ engine, workerID string }
+type modelsKey struct{ engine, workerID, beeID string }
 
 func (s *Store) EngineModels(engine, workerID string) *Resource[api.EngineCatalog] {
-	key := modelsKey{engine, workerID}
+	return s.engineModels(modelsKey{engine: engine, workerID: workerID}, func(ctx context.Context, c *api.Client) (api.EngineCatalog, error) {
+		return c.EngineModels(ctx, engine, workerID)
+	})
+}
+
+func (s *Store) BeeEngineModels(engine, beeID string) *Resource[api.EngineCatalog] {
+	return s.engineModels(modelsKey{engine: engine, beeID: beeID}, func(ctx context.Context, c *api.Client) (api.EngineCatalog, error) {
+		return c.BeeEngineModels(ctx, engine, beeID)
+	})
+}
+
+func (s *Store) engineModels(key modelsKey, fetch func(context.Context, *api.Client) (api.EngineCatalog, error)) *Resource[api.EngineCatalog] {
 	if r, ok := s.models[key]; ok {
 		return r
 	}
 	r := NewResource(s, func(ctx context.Context, c *api.Client) (api.EngineCatalog, error) {
-		catalog, err := c.EngineModels(ctx, engine, workerID)
+		catalog, err := fetch(ctx, c)
 		return uniqueCatalog(catalog), err
 	})
 	s.models[key] = r

@@ -570,17 +570,12 @@ func TestMigrationDropsDepartments(t *testing.T) {
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&n))
 		assert.Zero(t, n, table)
 	}
-	var envIDs []string
-	rows, err := db.Query(`SELECT id FROM bee_env_configs ORDER BY id`)
-	require.NoError(t, err)
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		require.NoError(t, rows.Scan(&id))
-		envIDs = append(envIDs, id)
-	}
-	require.NoError(t, rows.Err())
-	assert.Equal(t, []string{"e-global", "e-worker"}, envIDs)
+	var departmentEnvs int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM bee_env_configs WHERE scope = 'department'`).Scan(&departmentEnvs))
+	assert.Zero(t, departmentEnvs)
+	var workerKey string
+	require.NoError(t, db.QueryRow(`SELECT key FROM bee_env_configs WHERE id = 'e-worker'`).Scan(&workerKey))
+	assert.Equal(t, "C", workerKey)
 	for id, want := range map[string]string{
 		"w-mixed":     "read:workers,read:tasks",
 		"w-only":      "",

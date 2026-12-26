@@ -265,7 +265,7 @@ func (r *Root) follow(f followState) {
 		path = target
 	}
 	if f.phase == store.PhaseReady && route.IsSettings(path) && !settings.Routable(path) {
-		path = route.Settings(settings.SectionEnv, "")
+		path = route.Settings(settings.SectionSystem, "")
 		r.router.Replace(path)
 	}
 	if param := conversationParam(path); f.phase == store.PhaseReady && param != "" && route.ConversationID(param) == "" {

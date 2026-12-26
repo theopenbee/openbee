@@ -10,7 +10,6 @@ var ErrValidation = errors.New("validation error")
 
 // Valid scope values for env configs.
 const (
-	ScopeGlobal = "global"
 	ScopeBee    = "bee"
 	ScopeWorker = "worker"
 )

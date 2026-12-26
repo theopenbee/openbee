@@ -339,6 +339,13 @@ func TestEndpoints(t *testing.T) {
 			want: EngineCatalog{Models: []EngineModel{}},
 		},
 		{
+			name:   "engine models for the Bee",
+			call:   func(c *Client) (any, error) { return c.BeeEngineModels(ctx, "pi", DefaultBeeID) },
+			method: "GET", uri: "/api/engines/pi/models?bee_id=default",
+			status: 200, response: `{"models":[{"id":"openai/gpt-5"}]}`,
+			want: EngineCatalog{Models: []EngineModel{{ID: "openai/gpt-5"}}},
+		},
+		{
 			name:   "engine models with effort levels",
 			call:   func(c *Client) (any, error) { return c.EngineModels(ctx, "codex", "") },
 			method: "GET", uri: "/api/engines/codex/models",
@@ -546,13 +553,6 @@ func TestEndpoints(t *testing.T) {
 			want:     []EnvConfig{{ID: "e1", Scope: "worker", ScopeID: strPtr("w1"), Key: "TOKEN", Masked: "abcd****wxyz", CreatedAt: 1, UpdatedAt: 2}},
 		},
 		{
-			name:   "envs global",
-			call:   func(c *Client) (any, error) { return c.Envs(ctx, "global", "") },
-			method: "GET", uri: "/api/envs?scope=global",
-			status: 200, response: `[{"id":"e2","scope":"global","scope_id":null,"key":"K","masked":"****","created_at":1,"updated_at":2}]`,
-			want: []EnvConfig{{ID: "e2", Scope: "global", Key: "K", Masked: "****", CreatedAt: 1, UpdatedAt: 2}},
-		},
-		{
 			name:   "envs null",
 			call:   func(c *Client) (any, error) { return c.Envs(ctx, "bee", DefaultBeeID) },
 			method: "GET", uri: "/api/envs?scope=bee&scope_id=default",
@@ -568,16 +568,6 @@ func TestEndpoints(t *testing.T) {
 			body:   `{"scope":"worker","scope_id":"w1","key":"K","value":"v"}`,
 			status: 201, response: `{"id":"e1","scope":"worker","scope_id":"w1","key":"K","masked":"****","created_at":1,"updated_at":2}`,
 			want: EnvConfig{ID: "e1", Scope: "worker", ScopeID: strPtr("w1"), Key: "K", Masked: "****", CreatedAt: 1, UpdatedAt: 2},
-		},
-		{
-			name: "create global env",
-			call: func(c *Client) (any, error) {
-				return c.CreateEnv(ctx, CreateEnvRequest{Scope: "global", Key: "K", Value: "v"})
-			},
-			method: "POST", uri: "/api/envs",
-			body:   `{"scope":"global","key":"K","value":"v"}`,
-			status: 201, response: `{"id":"e1","scope":"global","scope_id":null,"key":"K","masked":"****","created_at":1,"updated_at":2}`,
-			want: EnvConfig{ID: "e1", Scope: "global", Key: "K", Masked: "****", CreatedAt: 1, UpdatedAt: 2},
 		},
 		{
 			name:   "update env",

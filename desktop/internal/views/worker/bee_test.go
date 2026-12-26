@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/theopenbee/openbee/desktop/internal/api"
 	"github.com/theopenbee/openbee/desktop/internal/fakeapi"
 	"github.com/theopenbee/openbee/desktop/internal/views/route"
@@ -95,6 +96,54 @@ func TestBeePanelShowsTheSummary(t *testing.T) {
 	f.wantTracked()
 }
 
+func beeEnvCrew(st *fakeapi.State) {
+	crewEnvs(st)
+	beeCrew(st)
+}
+
+func TestBeePanelShowsTheBeeVariables(t *testing.T) {
+	f := beeFixture(t, beeEnvCrew)
+	f.wantShown(locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), "BEE_ONLY", "bee-****",
+		locales.EnvConfigEditLabel("BEE_ONLY"), locales.EnvConfigDeleteLabel("BEE_ONLY"))
+	f.wantHidden("DB_URL", "BOB_ONLY", locales.EnvConfigEmpty())
+	if f.top(locales.WorkersFormEngineArgs()) >= f.top(locales.EnvConfigBeeTitle()) {
+		t.Fatalf("Bee variables y=%v, want them under the summary", f.top(locales.EnvConfigBeeTitle()))
+	}
+	calls := f.Fake.Calls(http.MethodGet, "/api/envs")
+	if len(calls) != 1 || !strings.Contains(calls[0].Query, "scope=bee") || !strings.Contains(calls[0].Query, "scope_id=default") {
+		t.Fatalf("env list calls = %+v, want the Bee list once", calls)
+	}
+	f.click(locales.WorkerDetailEditInfo())
+	f.wantHidden(locales.EnvConfigBeeTitle(), "BEE_ONLY")
+	f.click(locales.CommonCancel())
+	f.wantShown(locales.EnvConfigBeeTitle(), "BEE_ONLY")
+	f.wantTracked()
+}
+
+func TestBeePanelAddsABeeVariable(t *testing.T) {
+	f := beeFixture(t, func(st *fakeapi.State) {
+		beeCrew(st)
+		st.Envs = nil
+	})
+	f.wantShown(locales.EnvConfigBeeTitle(), locales.EnvConfigEmpty())
+	f.wantHidden(locales.EnvConfigEmptyWorker())
+	f.click(locales.EnvConfigAdd())
+	f.wantShown(locales.EnvConfigAddDescription())
+	f.T.Type("routing_hint")
+	f.click(locales.EnvConfigValue())
+	f.T.Type("prefer-ada")
+	f.T.Key(0, ui.KeyEnter)
+	f.settle()
+	f.wantHidden(locales.EnvConfigAddDescription(), locales.EnvConfigEmpty())
+	f.wantShown("ROUTING_HINT")
+	var posted map[string]string
+	calls := f.Fake.Calls(http.MethodPost, "/api/envs")
+	if len(calls) != 1 || json.Unmarshal(calls[0].Body, &posted) != nil ||
+		posted["scope"] != "bee" || posted["scope_id"] != api.DefaultBeeID || posted["key"] != "ROUTING_HINT" || posted["value"] != "prefer-ada" {
+		t.Fatalf("POST calls = %+v, want ROUTING_HINT for the Bee", calls)
+	}
+}
+
 func TestBeePanelSummaryOfTheDefaultEngine(t *testing.T) {
 	f := beeFixture(t, func(st *fakeapi.State) {
 		beeCrew(st)
@@ -142,8 +191,8 @@ func TestBeePanelEditSavesOnlyChanged(t *testing.T) {
 		t.Fatalf("store Bee models = %q, want the refetched value", got)
 	}
 	calls := f.Fake.Calls(http.MethodGet, claudeModelsPath)
-	if len(calls) != 1 || calls[0].Query != "" {
-		t.Fatalf("claude model list calls = %+v, want one list for the model and thinking fields", calls)
+	if len(calls) != 1 || calls[0].Query != "bee_id=default" {
+		t.Fatalf("claude model list calls = %+v, want one Bee list for the model and thinking fields", calls)
 	}
 	f.wantTracked()
 }

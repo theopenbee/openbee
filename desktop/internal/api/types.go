@@ -270,7 +270,7 @@ type EnvConfig struct {
 
 type CreateEnvRequest struct {
 	Scope   string `json:"scope"`
-	ScopeID string `json:"scope_id,omitempty"`
+	ScopeID string `json:"scope_id"`
 	Key     string `json:"key"`
 	Value   string `json:"value"`
 }

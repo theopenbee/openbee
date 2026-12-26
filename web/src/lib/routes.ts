@@ -4,7 +4,7 @@ import type { ConversationId } from "@/lib/types"
 
 export type PanelSection = "constraints" | "permissions" | "env"
 
-export type SettingsSection = "env" | "system" | "storage" | "plugins" | "about"
+export type SettingsSection = "system" | "storage" | "plugins" | "about"
 export type PluginsTab = "market" | "installed"
 export type SettingsTarget = { section: SettingsSection; plugin?: string; tab?: PluginsTab }
 export type SettingsState = { returnTo: string }
@@ -31,7 +31,8 @@ const BEE_PANEL = "bee"
 const RUN_PANEL = "run"
 const RUN_PARAM = "run"
 
-const SETTINGS_SECTIONS: readonly string[] = ["env", "system", "storage", "plugins", "about"] satisfies SettingsSection[]
+const SETTINGS_SECTIONS: readonly string[] = ["system", "storage", "plugins", "about"] satisfies SettingsSection[]
+export const DEFAULT_SETTINGS_SECTION: SettingsSection = "system"
 export const SETTINGS_PATH = "/settings"
 export const CHAT_PATH = "/chat"
 const TAB_PARAM = "tab"

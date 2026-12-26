@@ -70,8 +70,6 @@ func crewEnvs(st *fakeapi.State) {
 	}
 	st.Envs = []api.EnvConfig{
 		scoped("e1", "worker", "w1", "DB_URL", "post****able"),
-		scoped("e2", "global", "", "REGION", "eu-w****"),
-		scoped("e3", "global", "", "DB_URL", "glob****"),
 		scoped("e4", "worker", "w2", "BOB_ONLY", "bob-****"),
 		scoped("e5", "bee", "default", "BEE_ONLY", "bee-****"),
 	}
@@ -517,24 +515,23 @@ func TestDrawerShowsProfile(t *testing.T) {
 	f.wantHidden(locales.ChatPanelClose())
 }
 
-func TestEnvTabShowsVariablesAndEffective(t *testing.T) {
+func TestEnvTabShowsTheWorkerVariables(t *testing.T) {
 	f := newFixture(t, wideW, route.ChatPanel("w1", route.PanelConstraints), crewEnvs)
 	f.click(locales.ChatPanelTabsEnv())
 	f.wantPanel(route.PanelEnv)
 	f.wantShown(locales.EnvConfigWorkerTitle(), "DB_URL", "post****able", locales.EnvConfigAdd(),
-		locales.EnvConfigEditLabel("DB_URL"), locales.EnvConfigDeleteLabel("DB_URL"),
-		locales.EnvConfigEffectiveTitle(), locales.WorkerDetailEffectiveEnvDescription(),
-		"REGION", "eu-w****", locales.EnvConfigSourceGlobal(), locales.EnvConfigSourceWorker())
-	f.wantHidden("BOB_ONLY", "BEE_ONLY", "glob****", aliceRules, locales.EnvConfigEmpty(),
+		locales.EnvConfigEditLabel("DB_URL"), locales.EnvConfigDeleteLabel("DB_URL"))
+	f.wantHidden("BOB_ONLY", "BEE_ONLY", aliceRules, locales.EnvConfigEmpty(),
 		locales.EnvConfigUpdated(locales.TimeMinutesAgo(3)))
-	if got := f.Fake.Calls(http.MethodGet, "/api/envs"); len(got) != 2 {
-		t.Fatalf("env list calls = %d, want the global and worker lists once each", len(got))
+	calls := f.Fake.Calls(http.MethodGet, "/api/envs")
+	if len(calls) != 1 || !strings.Contains(calls[0].Query, "scope=worker") || !strings.Contains(calls[0].Query, "scope_id=w1") {
+		t.Fatalf("env list calls = %+v, want the worker list once", calls)
 	}
 
 	f.router.Push(route.ChatPanel("w2", route.PanelEnv))
 	f.settle()
-	f.wantShown("BOB_ONLY", "glob****")
-	f.wantHidden("post****able")
+	f.wantShown("BOB_ONLY")
+	f.wantHidden("post****able", "BEE_ONLY")
 	f.wantTracked()
 }
 
@@ -543,11 +540,10 @@ func TestEnvTabEmptyWorker(t *testing.T) {
 		crew(st)
 		st.Envs = nil
 	})
-	f.wantShown(locales.EnvConfigWorkerTitle(), locales.EnvConfigEmpty(), locales.EnvConfigEmptyWorker(),
-		locales.EnvConfigEffectiveTitle(), locales.EnvConfigNoEffective())
+	f.wantShown(locales.EnvConfigWorkerTitle(), locales.EnvConfigEmpty(), locales.EnvConfigEmptyWorker())
 }
 
-func TestEnvTabAddRefreshesEffective(t *testing.T) {
+func TestEnvTabAddsAWorkerVariable(t *testing.T) {
 	f := newFixture(t, wideW, route.ChatPanel("w2", route.PanelEnv), crewEnvs)
 	f.wantShown("BOB_ONLY")
 	f.wantHidden("post****able")

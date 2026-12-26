@@ -99,7 +99,6 @@ describe("quickSearchEntries", () => {
       input({ lang: "zh", plugins: [plugin("lark", { en: "Lark", zh: "飞书" }), plugin("bare", {})] }),
     )
     expect(entries.filter((entry) => entry.group === "settings").map((entry) => entry.target)).toEqual([
-      { kind: "settings", section: "env" },
       { kind: "settings", section: "system" },
       { kind: "settings", section: "storage" },
       { kind: "settings", section: "plugins" },
