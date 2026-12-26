@@ -16,7 +16,7 @@ func NewEnvHandler(svc *env.Service) *EnvHandler {
 }
 
 type createEnvRequest struct {
-	Scope   string `json:"scope"    binding:"required,oneof=global bee worker"`
+	Scope   string `json:"scope"    binding:"required,oneof=bee worker"`
 	ScopeID string `json:"scope_id"`
 	Key     string `json:"key"      binding:"required"`
 	Value   string `json:"value"    binding:"required"`
@@ -36,14 +36,7 @@ func (h *EnvHandler) List(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "scope query parameter is required"})
 		return
 	}
-	scopeID := c.Query("scope_id")
-
-	var scopeIDPtr *string
-	if scopeID != "" {
-		scopeIDPtr = &scopeID
-	}
-
-	configs, err := h.svc.List(scope, scopeIDPtr)
+	configs, err := h.svc.List(scope, c.Query("scope_id"))
 	if err != nil {
 		respondEnvError(c, err)
 		return

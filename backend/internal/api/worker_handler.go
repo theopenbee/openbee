@@ -262,7 +262,13 @@ func (h *WorkerHandler) RandomName(c *gin.Context) {
 }
 
 func (h *WorkerHandler) EngineModels(c *gin.Context) {
-	list, err := h.manager.EngineModels(c.Request.Context(), c.Param("id"), c.Query("worker_id"))
+	var list ai.ModelList
+	var err error
+	if beeID := c.Query("bee_id"); beeID != "" {
+		list, err = h.manager.BeeEngineModels(c.Request.Context(), c.Param("id"), beeID)
+	} else {
+		list, err = h.manager.EngineModels(c.Request.Context(), c.Param("id"), c.Query("worker_id"))
+	}
 	var modelsErr *worker.EngineModelsError
 	switch {
 	case err == nil:

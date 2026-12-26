@@ -68,7 +68,6 @@ var sections = []struct {
 	id, icon string
 	label    func() string
 }{
-	{settings.SectionEnv, "key-round", locales.EnvConfigNavTitle},
 	{settings.SectionSystem, "sliders-horizontal", locales.SystemSettingsTitle},
 	{settings.SectionStorage, "hard-drive", locales.StorageSettingsTitle},
 	{settings.SectionPlugins, "puzzle", locales.PluginsTitle},
@@ -117,7 +116,7 @@ func Entries(in Input) []Entry {
 	group := locales.QuickSearchGroupsSettings()
 	for _, s := range sections {
 		item := kit.PaletteItem{Label: s.label(), Group: group, Icon: s.icon, Keywords: []string{locales.NavSettings()}}
-		if s.id == settings.SectionEnv {
+		if s.id == settings.SectionSystem {
 			item.Keys = shortcuts.OpenSettings.Caps()
 		}
 		add(Target{KindSettings, s.id}, item)

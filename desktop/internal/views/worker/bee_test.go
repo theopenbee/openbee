@@ -105,7 +105,7 @@ func TestBeePanelShowsTheBeeVariables(t *testing.T) {
 	f := beeFixture(t, beeEnvCrew)
 	f.wantShown(locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), "BEE_ONLY", "bee-****",
 		locales.EnvConfigEditLabel("BEE_ONLY"), locales.EnvConfigDeleteLabel("BEE_ONLY"))
-	f.wantHidden("REGION", "DB_URL", "BOB_ONLY", locales.EnvConfigEffectiveTitle(), locales.EnvConfigEmpty())
+	f.wantHidden("DB_URL", "BOB_ONLY", locales.EnvConfigEmpty())
 	if f.top(locales.WorkersFormEngineArgs()) >= f.top(locales.EnvConfigBeeTitle()) {
 		t.Fatalf("Bee variables y=%v, want them under the summary", f.top(locales.EnvConfigBeeTitle()))
 	}
@@ -191,8 +191,8 @@ func TestBeePanelEditSavesOnlyChanged(t *testing.T) {
 		t.Fatalf("store Bee models = %q, want the refetched value", got)
 	}
 	calls := f.Fake.Calls(http.MethodGet, claudeModelsPath)
-	if len(calls) != 1 || calls[0].Query != "" {
-		t.Fatalf("claude model list calls = %+v, want one list for the model and thinking fields", calls)
+	if len(calls) != 1 || calls[0].Query != "bee_id=default" {
+		t.Fatalf("claude model list calls = %+v, want one Bee list for the model and thinking fields", calls)
 	}
 	f.wantTracked()
 }

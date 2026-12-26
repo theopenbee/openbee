@@ -68,7 +68,7 @@ describe("BeePanel", () => {
   it("lists the Bee variables under the summary", () => {
     const html = render({ default_engine: "codex" }, "en", [BEE_ENV])
     expect(html).toContain("Bee variables")
-    expect(html).toContain("A key set here overrides the global value.")
+    expect(html).toContain("Only available to the Bee coordinator.")
     expect(html).toContain("BEE_WEBHOOK_URL")
     expect(html).toContain("http****c3d4")
     expect(html.indexOf("Engine args")).toBeLessThan(html.indexOf("Bee variables"))

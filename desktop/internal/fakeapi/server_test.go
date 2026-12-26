@@ -1360,10 +1360,10 @@ func TestEnvs(t *testing.T) {
 	s := signedIn(t)
 	c := ctx(t)
 
-	if got, err := s.client.Envs(c, "global", ""); err != nil || len(got) != 0 {
+	if got, err := s.client.Envs(c, "worker", "w1"); err != nil || len(got) != 0 {
 		t.Fatalf("empty list = %v, %v", got, err)
 	}
-	resp, err := http.Get(s.fake.URL + "/api/envs?scope=global&token=" + s.tokens.Access())
+	resp, err := http.Get(s.fake.URL + "/api/envs?scope=worker&scope_id=w1&token=" + s.tokens.Access())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1372,13 +1372,18 @@ func TestEnvs(t *testing.T) {
 	if strings.TrimSpace(string(raw)) != "null" {
 		t.Fatalf("empty env list body = %q, want null", raw)
 	}
-	if _, err := s.client.Envs(c, "galaxy", ""); apiError(t, err).Code != "env_invalid_scope" {
-		t.Fatalf("invalid scope: %v", err)
+	for _, scope := range []string{"galaxy", "global"} {
+		if _, err := s.client.Envs(c, scope, ""); apiError(t, err).Code != "env_invalid_scope" {
+			t.Fatalf("invalid scope %q: %v", scope, err)
+		}
+	}
+	if _, err := s.client.Envs(c, "bee", ""); apiError(t, err).Code != "env_scope_id_required" {
+		t.Fatalf("missing scope id: %v", err)
 	}
 
-	global, err := s.client.CreateEnv(c, api.CreateEnvRequest{Scope: "global", ScopeID: "ignored", Key: "TOKEN", Value: "abcdefghijkl"})
-	if err != nil || global.ScopeID != nil || global.Masked != "abcd****ijkl" || global.ID == "" {
-		t.Fatalf("global env = %+v, %v", global, err)
+	worker, err := s.client.CreateEnv(c, api.CreateEnvRequest{Scope: "worker", ScopeID: "w1", Key: "TOKEN", Value: "abcdefghijkl"})
+	if err != nil || worker.ScopeID == nil || *worker.ScopeID != "w1" || worker.Masked != "abcd****ijkl" || worker.ID == "" {
+		t.Fatalf("worker env = %+v, %v", worker, err)
 	}
 	bee, err := s.client.CreateEnv(c, api.CreateEnvRequest{Scope: "bee", ScopeID: api.DefaultBeeID, Key: "K", Value: "short"})
 	if err != nil || bee.ScopeID == nil || *bee.ScopeID != "default" || bee.Masked != "****" {
@@ -1391,11 +1396,12 @@ func TestEnvs(t *testing.T) {
 		code string
 		want int
 	}{
-		{"reserved", api.CreateEnvRequest{Scope: "global", Key: "OPENBEE_API_KEY", Value: "x"}, "env_reserved_key", 400},
+		{"reserved", api.CreateEnvRequest{Scope: "bee", ScopeID: "default", Key: "OPENBEE_API_KEY", Value: "x"}, "env_reserved_key", 400},
 		{"scope id", api.CreateEnvRequest{Scope: "worker", Key: "K", Value: "x"}, "env_scope_id_required", 400},
 		{"scope", api.CreateEnvRequest{Scope: "galaxy", Key: "K", Value: "x"}, "", 400},
-		{"empty key", api.CreateEnvRequest{Scope: "global", Value: "x"}, "", 400},
-		{"empty value", api.CreateEnvRequest{Scope: "global", Key: "K"}, "", 400},
+		{"global", api.CreateEnvRequest{Scope: "global", Key: "K", Value: "x"}, "", 400},
+		{"empty key", api.CreateEnvRequest{Scope: "bee", ScopeID: "default", Value: "x"}, "", 400},
+		{"empty value", api.CreateEnvRequest{Scope: "bee", ScopeID: "default", Key: "K"}, "", 400},
 		{"duplicate", api.CreateEnvRequest{Scope: "bee", ScopeID: "default", Key: "K", Value: "y"}, "", 500},
 	} {
 		_, err := s.client.CreateEnv(c, tc.req)
@@ -1403,13 +1409,12 @@ func TestEnvs(t *testing.T) {
 			t.Errorf("%s: %v (code %q), want %d %q", tc.name, err, e.Code, tc.want, tc.code)
 		}
 	}
-	if _, err := s.client.CreateEnv(c, api.CreateEnvRequest{Scope: "global", Key: "TOKEN", Value: "again"}); err != nil {
-		t.Fatalf("duplicate global key must be accepted: %v", err)
+	if _, err := s.client.CreateEnv(c, api.CreateEnvRequest{Scope: "worker", ScopeID: "w2", Key: "TOKEN", Value: "again"}); err != nil {
+		t.Fatalf("the same key on another worker must be accepted: %v", err)
 	}
 
-	globals, err := s.client.Envs(c, "global", "")
-	if err != nil || len(globals) != 2 {
-		t.Fatalf("globals = %+v, %v", globals, err)
+	if workers, err := s.client.Envs(c, "worker", "w1"); err != nil || len(workers) != 1 || workers[0].ID != worker.ID {
+		t.Fatalf("w1 envs = %+v, %v", workers, err)
 	}
 	if bees, err := s.client.Envs(c, "bee", "default"); err != nil || len(bees) != 1 || bees[0].ID != bee.ID {
 		t.Fatalf("bee envs = %+v, %v", bees, err)
@@ -1434,7 +1439,7 @@ func TestEnvs(t *testing.T) {
 		t.Fatalf("delete twice: %v", err)
 	}
 	s.fake.Update(func(st *fakeapi.State) {
-		st.Envs = append(st.Envs, api.EnvConfig{ID: "r", Scope: "global", Key: "OPENBEE_API_KEY"})
+		st.Envs = append(st.Envs, api.EnvConfig{ID: "r", Scope: "bee", ScopeID: new(api.DefaultBeeID), Key: "OPENBEE_API_KEY"})
 	})
 	if err := s.client.DeleteEnv(c, "r"); apiError(t, err).Code != "env_reserved_key" {
 		t.Fatalf("delete reserved: %v", err)

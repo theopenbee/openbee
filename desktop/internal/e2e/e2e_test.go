@@ -353,52 +353,6 @@ func envKey() string {
 	return envPrefix + strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(uniqueName("env"), namePrefix), "-", "_"))
 }
 
-func TestLiveEnvCrud(t *testing.T) {
-	key := envKey()
-	f := start(t, func(a *admin) { a.cleanupEnv(scopeGlobal, "", key) })
-	f.click(locales.NavSettings())
-	f.await("the env settings", quickWait, func() bool {
-		return f.shows(locales.EnvConfigGlobalDescription()) && f.shows(locales.EnvConfigAdd())
-	})
-
-	f.click(locales.EnvConfigAdd())
-	f.wantShown(locales.EnvConfigAddDescription())
-	f.Fill(locales.EnvConfigKey(), key)
-	f.Fill(locales.EnvConfigValue(), envFirst)
-	f.shot("env-add-dialog")
-	f.enter()
-	f.await("the added variable", quickWait, func() bool {
-		return !f.shows(locales.EnvConfigAddDescription()) && f.shows(key) && f.shows(masked(envFirst))
-	})
-	if e, ok := f.env(scopeGlobal, "", key); !ok || e.Masked != masked(envFirst) {
-		t.Fatalf("server env %s = %+v (found %v), want masked %q", key, e, ok, masked(envFirst))
-	}
-	f.shot("env-added")
-
-	f.click(locales.EnvConfigEditLabel(key))
-	f.wantShown(locales.EnvConfigEditDescription())
-	f.Fill(locales.EnvConfigNewValue(), envSecond)
-	f.click(locales.EnvConfigSaveValue())
-	f.await("the edited variable", quickWait, func() bool {
-		return !f.shows(locales.EnvConfigEditDescription()) && f.shows(masked(envSecond))
-	})
-	if e, ok := f.env(scopeGlobal, "", key); !ok || e.Masked != masked(envSecond) {
-		t.Fatalf("server env %s = %+v (found %v), want masked %q", key, e, ok, masked(envSecond))
-	}
-
-	f.click(locales.EnvConfigDeleteLabel(key))
-	f.wantShown(locales.EnvConfigDeleteTitle(key))
-	f.shot("env-delete-dialog")
-	f.clickBeside(locales.CommonCancel())
-	f.await("the deleted variable gone", quickWait, func() bool {
-		return !f.shows(locales.EnvConfigDeleteTitle(key)) && !f.shows(key)
-	})
-	if e, ok := f.env(scopeGlobal, "", key); ok {
-		t.Fatalf("server still has %+v", e)
-	}
-	f.shot("env-deleted")
-}
-
 func (f *flow) fieldText(field string) string {
 	f.t.Helper()
 	f.Click(field)
@@ -476,17 +430,15 @@ func TestLiveBeeSettings(t *testing.T) {
 func TestLiveBeeEnv(t *testing.T) {
 	key := envKey()
 	f := start(t, func(a *admin) { a.cleanupEnv(scopeBee, api.DefaultBeeID, key) })
-	f.click(locales.NavSettings())
-	f.await("the env settings", quickWait, func() bool { return f.shows(locales.EnvConfigGlobalDescription()) })
-	f.wantHidden(locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription())
-
 	f.openBeePanel()
 	f.reveal(locales.EnvConfigBeeTitle(), panelPane)
 	f.wantShown(locales.EnvConfigBeeDescription())
+
 	f.click(locales.EnvConfigAdd())
 	f.wantShown(locales.EnvConfigAddDescription())
 	f.Fill(locales.EnvConfigKey(), key)
 	f.Fill(locales.EnvConfigValue(), envFirst)
+	f.shot("bee-env-add-dialog")
 	f.enter()
 	f.await("the added Bee variable", quickWait, func() bool {
 		return !f.shows(locales.EnvConfigAddDescription()) && f.shows(key) && f.shows(masked(envFirst))
@@ -494,14 +446,23 @@ func TestLiveBeeEnv(t *testing.T) {
 	if e, ok := f.env(scopeBee, api.DefaultBeeID, key); !ok || e.Masked != masked(envFirst) {
 		t.Fatalf("server Bee env %s = %+v (found %v), want masked %q", key, e, ok, masked(envFirst))
 	}
-	if e, ok := f.env(scopeGlobal, "", key); ok {
-		t.Fatalf("server global env has %+v, want the key only on the Bee", e)
-	}
 	f.reveal(key, panelPane)
 	f.shot("bee-env-added")
 
+	f.click(locales.EnvConfigEditLabel(key))
+	f.wantShown(locales.EnvConfigEditDescription())
+	f.Fill(locales.EnvConfigNewValue(), envSecond)
+	f.click(locales.EnvConfigSaveValue())
+	f.await("the edited Bee variable", quickWait, func() bool {
+		return !f.shows(locales.EnvConfigEditDescription()) && f.shows(masked(envSecond))
+	})
+	if e, ok := f.env(scopeBee, api.DefaultBeeID, key); !ok || e.Masked != masked(envSecond) {
+		t.Fatalf("server Bee env %s = %+v (found %v), want masked %q", key, e, ok, masked(envSecond))
+	}
+
 	f.click(locales.EnvConfigDeleteLabel(key))
 	f.wantShown(locales.EnvConfigDeleteTitle(key))
+	f.shot("bee-env-delete-dialog")
 	f.clickBeside(locales.CommonCancel())
 	f.await("the deleted Bee variable gone", quickWait, func() bool {
 		return !f.shows(locales.EnvConfigDeleteTitle(key)) && !f.shows(key)

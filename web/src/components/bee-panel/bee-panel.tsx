@@ -192,6 +192,7 @@ function BeeSettingsForm({ settings, engine: initialEngine, onDone }: BeeSetting
             key={choice.id}
             id="bee"
             engine={choice}
+            owner={{ scope: "bee", id: DEFAULT_BEE_ID }}
             model={models[choice.id] ?? ""}
             onModelChange={(model) => setModels((prev) => ({ ...prev, [choice.id]: model }))}
             effort={efforts[choice.id] ?? ""}

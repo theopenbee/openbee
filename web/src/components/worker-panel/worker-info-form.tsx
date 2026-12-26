@@ -129,7 +129,7 @@ export function WorkerInfoForm({ worker, onDone }: WorkerInfoFormProps) {
             key={argsEngine}
             id="ewis"
             engine={findEngine(enabledEngines, argsEngine)}
-            workerId={worker.id}
+            owner={{ scope: "worker", id: worker.id }}
             model={engineModels[argsEngine] ?? ""}
             onModelChange={(model) => setEngineModels((prev) => ({ ...prev, [argsEngine]: model }))}
             effort={engineEfforts[argsEngine] ?? ""}

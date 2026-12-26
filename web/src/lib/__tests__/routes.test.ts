@@ -258,7 +258,6 @@ describe("hashShowsConversation", () => {
 
 describe("settingsPath", () => {
   it("puts each section on its own page", () => {
-    expect(settingsPath({ section: "env" })).toBe("/settings/env")
     expect(settingsPath({ section: "system" })).toBe("/settings/system")
     expect(settingsPath({ section: "plugins" })).toBe("/settings/plugins")
     expect(settingsPath({ section: "about" })).toBe("/settings/about")
@@ -271,7 +270,7 @@ describe("settingsPath", () => {
   })
 
   it("ignores plugin fields outside the plugins section", () => {
-    expect(settingsPath({ section: "env", plugin: "telegram", tab: "installed" })).toBe("/settings/env")
+    expect(settingsPath({ section: "system", plugin: "telegram", tab: "installed" })).toBe("/settings/system")
   })
 })
 
@@ -279,7 +278,7 @@ describe("settingsTarget", () => {
   const none = new URLSearchParams()
 
   it("reads the section, plugin and tab back", () => {
-    expect(settingsTarget("env", undefined, none)).toEqual({ section: "env" })
+    expect(settingsTarget("system", undefined, none)).toEqual({ section: "system" })
     expect(settingsTarget("plugins", "telegram", none)).toEqual({ section: "plugins", plugin: "telegram" })
     expect(settingsTarget("plugins", undefined, new URLSearchParams("tab=installed"))).toEqual({
       section: "plugins",
@@ -290,12 +289,12 @@ describe("settingsTarget", () => {
 
   it("rejects unknown sections", () => {
     expect(settingsTarget("billing", undefined, none)).toBeNull()
+    expect(settingsTarget("env", undefined, none)).toBeNull()
     expect(settingsTarget(undefined, undefined, none)).toBeNull()
   })
 
   it("round-trips every path settingsPath builds", () => {
     const targets = [
-      { section: "env" },
       { section: "system" },
       { section: "storage" },
       { section: "plugins" },

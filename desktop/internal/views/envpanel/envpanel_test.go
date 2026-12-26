@@ -29,9 +29,8 @@ const (
 
 type host struct {
 	*testkit.Harness
-	t         *testing.T
-	panel     *envpanel.Panel
-	effective *ui.Signal[bool]
+	t     *testing.T
+	panel *envpanel.Panel
 }
 
 func envOf(id, scope, scopeID, key, masked string, updated time.Duration) api.EnvConfig {
@@ -55,14 +54,14 @@ func workerEnvs() func(st *fakeapi.State) {
 		envOf("e2", "worker", workerID, "API_KEY", "sk-1****9f2a", 5*time.Hour),
 		envOf("e3", "worker", workerID, "OLD_TOKEN", "****", 72*time.Hour),
 		envOf("e4", "worker", "w2", "OTHER_WORKER", "****", time.Minute),
-		envOf("e5", "global", "", "REGION", "eu-w****", time.Minute),
+		envOf("e5", "bee", "default", "REGION", "eu-w****", time.Minute),
 	)
 }
 
 func newHost(t *testing.T, w int, scope, scopeID string, inset bool, seed func(st *fakeapi.State)) *host {
 	t.Helper()
 	hs := testkit.SignedIn(t, w, hostH, seed)
-	h := &host{Harness: hs, t: t, effective: ui.NewSignal(false)}
+	h := &host{Harness: hs, t: t}
 	h.panel = envpanel.New(hs.Store, scope, scopeID, "Worker Variables", "Passed to this worker.", inset)
 	hs.T = ui.NewTesterWith(h.build, float32(w), hostH, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}, Now: time.Now()})
 	h.settle()
@@ -77,7 +76,6 @@ func (h *host) build() {
 		ui.ScrollView().Style(s.Grow(1)).Children(func() {
 			ui.Column().Style(s.Padding(hostPad), s.Gap(hostPad)).Children(func() {
 				h.panel.View()
-				ui.Show(h.effective, func() { envpanel.Effective(h.Store, workerID) })
 			})
 		})
 	})
@@ -276,7 +274,6 @@ func TestEmptyStatePerScope(t *testing.T) {
 		scope, scopeID string
 		description    func() string
 	}{
-		{"global", "", nil},
 		{"bee", "default", nil},
 		{"worker", workerID, locales.EnvConfigEmptyWorker},
 	} {
@@ -685,62 +682,4 @@ func TestDialogFooterLayout(t *testing.T) {
 	if ar.Y >= cr.Y || ar.W != cr.W {
 		t.Fatalf("narrow footer: save and add another %+v and cancel %+v, want stacked buttons of equal width with cancel last", ar, cr)
 	}
-}
-
-func TestEffectiveVarsWorkerOverrides(t *testing.T) {
-	h := newHost(t, wideW, "bee", "default", true, seedEnvs(
-		envOf("g1", "global", "", "TOKEN", "glob****", time.Minute),
-		envOf("g2", "global", "", "DB_URL", "glob-db****", time.Minute),
-		envOf("w1", "worker", workerID, "DB_URL", "work-db****", time.Minute),
-		envOf("w2", "worker", workerID, "API_KEY", "work-api****", time.Minute),
-		envOf("w3", "worker", "w2", "OTHER", "other****", time.Minute),
-		envOf("b1", "bee", "default", "BEE_ONLY", "bee****", time.Minute),
-	))
-	h.effective.Set(true)
-	h.settle()
-	h.wantShown(locales.EnvConfigEffectiveTitle(), locales.WorkerDetailEffectiveEnvDescription(),
-		"TOKEN", "glob****", "work-db****", "work-api****", locales.EnvConfigSourceGlobal(), locales.EnvConfigSourceWorker())
-	h.wantHidden("glob-db****", "OTHER", "other****")
-
-	last := h.rowY(locales.EnvConfigEffectiveTitle())
-	for _, key := range []string{"API_KEY", "DB_URL", "TOKEN"} {
-		y := h.rowY(key)
-		if y <= last {
-			t.Fatalf("effective row %q at y=%v is not below the previous row (y=%v); want the keys sorted", key, y, last)
-		}
-		last = y
-	}
-	if work, glob := h.rowY("work-api****"), h.rowY("glob****"); work >= glob {
-		t.Fatalf("masked values are not under their keys: work-api at y=%v, glob at y=%v", work, glob)
-	}
-	h.wantTracked()
-}
-
-func TestEffectiveVarsEmptyAndLoading(t *testing.T) {
-	h := newHost(t, wideW, "worker", workerID, true, seedEnvs(envOf("b1", "bee", "default", "BEE_ONLY", "****", time.Minute)))
-	h.effective.Set(true)
-	h.settle()
-	h.wantShown(locales.EnvConfigEffectiveTitle(), locales.EnvConfigNoEffective())
-
-	global := h.Store.Envs("global", "")
-	global.Reset()
-	global.Loading = true
-	h.settle()
-	h.wantShown(locales.EnvConfigEffectiveTitle())
-	h.wantHidden(locales.EnvConfigNoEffective())
-	h.wantTracked()
-}
-
-func TestEffectiveVarsFollowEdits(t *testing.T) {
-	h := newHost(t, wideW, "bee", "default", true, seedEnvs(envOf("g1", "global", "", "TOKEN", "glob****", time.Minute)))
-	h.effective.Set(true)
-	h.settle()
-	h.wantShown("glob****", locales.EnvConfigSourceGlobal())
-	h.wantHidden(locales.EnvConfigSourceWorker())
-
-	h.Store.CreateEnv(api.CreateEnvRequest{Scope: "worker", ScopeID: workerID, Key: "TOKEN", Value: "worker-token-value"}, nil)
-	h.settle()
-	h.wantShown("work****alue", locales.EnvConfigSourceWorker())
-	h.wantHidden("glob****", locales.EnvConfigSourceGlobal())
-	h.wantTracked()
 }

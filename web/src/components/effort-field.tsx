@@ -6,7 +6,7 @@ import { ModelField } from "@/components/model-field"
 import { useEngineModels } from "@/hooks/use-engine-models"
 import { DEFAULT_EFFORT_OPTION, effortFieldView, effortLabel } from "@/lib/engine-efforts"
 import type { ModelListStatus } from "@/lib/engine-models"
-import type { EngineChoice, EngineModelCatalog } from "@/lib/types"
+import type { EngineChoice, EngineModelCatalog, ModelsOwner } from "@/lib/types"
 
 interface EffortFieldProps {
   id: string
@@ -85,7 +85,7 @@ export function EffortField({
 interface ModelEffortFieldsProps {
   id: string
   engine: EngineChoice
-  workerId?: string
+  owner?: ModelsOwner
   model: string
   onModelChange: (model: string) => void
   effort: string
@@ -98,7 +98,7 @@ interface ModelEffortFieldsProps {
 export function ModelEffortFields({
   id,
   engine,
-  workerId,
+  owner,
   model,
   onModelChange,
   effort,
@@ -107,7 +107,7 @@ export function ModelEffortFields({
   description,
   disabled,
 }: ModelEffortFieldsProps) {
-  const { catalog, status } = useEngineModels(engine.id, workerId)
+  const { catalog, status } = useEngineModels(engine.id, owner)
 
   return (
     <>

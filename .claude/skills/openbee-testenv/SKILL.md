@@ -28,7 +28,7 @@ The script runs from any cwd; use its absolute path, because a worktree of an ol
 
 | File | Content |
 |---|---|
-| `deepseek-key` | DeepSeek API key for pi (required); stored as the global env var `DEEPSEEK_API_KEY` |
+| `deepseek-key` | DeepSeek API key for pi (required); the mock HOME's pi `auth.json` reads it with `!cat`, so the Bee and every worker can use it without env vars |
 | `<channel>.json` | that plugin's config keys, plus optional `bot_name` |
 
 Channel files: `telegram.json` `{"token"}`, `discord.json` `{"token"}`, `feishu.json` `{"app_id", "app_secret"}`, `dingtalk.json` `{"client_id", "client_secret"}`, `wecom.json` `{"bot_id", "secret"}`, `linear.json` `{"api_key", "projects", "states"}`, `github.json` `{"token", "repos", "allowed_users"}` (lists as comma-separated strings). Any other plugin key in the file is passed through. WeChat needs no file; it logs in by QR.
@@ -47,7 +47,7 @@ Node 24 and `pi` are taken from the newest nvm v24, else from PATH; override wit
 $T up --src <worktree> [--engine-src <engine-pi checkout>] [--channel telegram --channel feishu ...]
 ```
 
-Builds web (`pnpm install --frozen-lockfile && pnpm build`) and server from `--src` (default: the current checkout). Then it creates the mock HOME, writes a config with random 64-hex secrets (engines are not in the config), checks pi, and starts the built-in daemon (`openbee server -d`). Then it creates the admin via `/api/setup`, stores `DEEPSEEK_API_KEY` as a global env var, installs the pi engine plugin, points its `path` setting at the pi binary and waits until its state is `ready` (60s; on `failed` the plugin error is printed). Finally it creates a pi worker named `tester` and prints a JSON summary with the web URL, admin password, installed engines, DB and log paths.
+Builds web (`pnpm install --frozen-lockfile && pnpm build`) and server from `--src` (default: the current checkout). Then it creates the mock HOME with a pi `auth.json` that reads `deepseek-key`, writes a config with random 64-hex secrets (engines are not in the config), checks pi, and starts the built-in daemon (`openbee server -d`). Then it creates the admin via `/api/setup`, installs the pi engine plugin, points its `path` setting at the pi binary and waits until its state is `ready` (60s; on `failed` the plugin error is printed). Finally it creates a pi worker named `tester` and prints a JSON summary with the web URL, admin password, installed engines, DB and log paths.
 
 Options:
 - `--name` (default `e2e`; use another name for a second env)

@@ -46,7 +46,6 @@ func configured(st *fakeapi.State) {
 	st.Workers = []api.Worker{{ID: "w1", Name: "Alice", Status: "idle", Engine: "claude"}}
 	st.SystemConfigs = map[string]string{defaultEngine: "claude", engineArgsBee: `{"claude":"--model opus"}`}
 	st.Envs = []api.EnvConfig{
-		{ID: "g1", Scope: "global", Key: "DATABASE_URL", Masked: "post****5432", UpdatedAt: time.Now().Add(-2 * time.Hour).UnixMilli()},
 		{ID: "b1", Scope: "bee", ScopeID: new("default"), Key: "BEE_TOKEN", Masked: "bee-****", UpdatedAt: time.Now().Add(-time.Hour).UnixMilli()},
 	}
 }
@@ -181,27 +180,24 @@ func (f *fixture) puts() map[string]string {
 }
 
 func TestSettingsOpensAtSection(t *testing.T) {
-	f := open(t, wideW, settings.SectionEnv, configured)
-	f.wantShown(locales.EnvConfigTitle(), locales.EnvConfigGlobalDescription(), locales.EnvConfigGlobalTitle(),
-		"DATABASE_URL", locales.EnvConfigNavTitle(), locales.PluginsTitle(), locales.NavBackToChat())
-	f.wantHidden(locales.EnvConfigBeeTitle(), "BEE_TOKEN", locales.SystemSettingsEngineSectionTitle(), locales.ArcDialogClose(), locales.ChatSearch())
-	f.wantPath(route.Settings(settings.SectionEnv, ""))
-
-	f.Root.OpenSettings(settings.SectionSystem)
-	f.settle()
-	f.wantShown(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsSave())
-	f.wantHidden(locales.EnvConfigGlobalDescription(), "DATABASE_URL")
+	f := open(t, wideW, settings.SectionSystem, configured)
+	f.wantShown(locales.SystemSettingsEngineSectionTitle(), locales.SystemSettingsSave(), locales.StorageSettingsTitle(),
+		locales.PluginsTitle(), locales.NavBackToChat())
+	f.wantHidden(locales.EnvConfigBeeTitle(), "BEE_TOKEN", locales.ArcDialogClose(), locales.ChatSearch())
 	f.wantPath(route.Settings(settings.SectionSystem, ""))
 
 	f.Root.OpenSettings(settings.SectionPlugins)
 	f.settle()
 	f.wantShown(locales.PluginsTabsMarket())
 	f.wantHidden(locales.SystemSettingsEngineSectionTitle())
+	f.wantPath(route.Settings(settings.SectionPlugins, ""))
 
-	f.Root.OpenSettings("unknown")
-	f.settle()
-	f.wantShown(locales.EnvConfigGlobalDescription())
-	f.wantPath(route.Settings(settings.SectionEnv, ""))
+	for _, id := range []string{"unknown", "env", ""} {
+		f.Root.OpenSettings(id)
+		f.settle()
+		f.wantShown(locales.SystemSettingsEngineSectionTitle())
+		f.wantPath(route.Settings(settings.SectionSystem, ""))
+	}
 	if u := f.T.Untracked(); len(u) > 0 {
 		t.Fatalf("untracked: %v", u)
 	}
@@ -212,7 +208,6 @@ func TestSettingsContentStartsUnderTheTitle(t *testing.T) {
 		section string
 		lead    []string
 	}{
-		{settings.SectionEnv, []string{locales.EnvConfigTitle(), locales.EnvConfigGlobalTitle()}},
 		{settings.SectionSystem, []string{locales.SystemSettingsTitle(), locales.SystemSettingsEngineSectionTitle()}},
 		{settings.SectionPlugins, []string{locales.PluginsTitle(), locales.PluginsTitle(), locales.PluginsTabsMarket()}},
 		{settings.SectionAbout, []string{locales.AboutTitle(), locales.AboutDesktopTitle()}},
@@ -228,13 +223,15 @@ func TestSettingsContentStartsUnderTheTitle(t *testing.T) {
 	}
 }
 
-func TestSettingsUnknownPathFallsBackToEnv(t *testing.T) {
-	f := open(t, wideW, settings.SectionSystem, configured)
-	for _, path := range []string{route.SettingsPath, "/settings/billing", "/settings/env/extra", "/settings/plugins/a/b"} {
+func TestSettingsUnknownPathFallsBackToSystem(t *testing.T) {
+	f := open(t, wideW, settings.SectionPlugins, configured)
+	for _, path := range []string{route.SettingsPath, "/settings/billing", "/settings/env", "/settings/env/extra", "/settings/plugins/a/b"} {
+		f.Root.Nav().Push(route.Settings(settings.SectionPlugins, ""))
+		f.settle()
 		f.Root.Nav().Push(path)
 		f.settle()
-		f.wantPath(route.Settings(settings.SectionEnv, ""))
-		f.wantShown(locales.EnvConfigGlobalDescription())
+		f.wantPath(route.Settings(settings.SectionSystem, ""))
+		f.wantShown(locales.SystemSettingsEngineSectionTitle())
 	}
 }
 
@@ -244,9 +241,9 @@ func fromWorkerChat(t *testing.T, w int) *fixture {
 	f := &fixture{Harness: hs, t: t}
 	f.Root.Nav().Push(route.ChatPanel("w1", route.PanelConstraints))
 	f.settle()
-	f.Root.OpenSettings(settings.SectionEnv)
+	f.Root.OpenSettings(settings.SectionSystem)
 	f.settle()
-	f.wantShown(locales.EnvConfigGlobalDescription())
+	f.wantShown(locales.SystemSettingsEngineSectionTitle())
 	return f
 }
 
@@ -263,7 +260,7 @@ func (f *fixture) wantChat(param, panel string) {
 	if got := f.Root.Nav().Query(route.PanelQuery); got != panel {
 		f.t.Fatalf("panel = %q, want %q", got, panel)
 	}
-	f.wantHidden(locales.EnvConfigGlobalDescription(), locales.NavBackToChat())
+	f.wantHidden(locales.SystemSettingsEngineSectionTitle(), locales.NavBackToChat())
 }
 
 func TestSettingsBackReturnsToTheChat(t *testing.T) {
@@ -282,7 +279,7 @@ func TestSettingsEscapeReturnsToTheChat(t *testing.T) {
 }
 
 func TestSettingsNarrowBackReturnsToTheList(t *testing.T) {
-	f := open(t, 700, settings.SectionEnv, configured)
+	f := open(t, 700, settings.SectionSystem, configured)
 	f.wantHidden(locales.ChatSearch())
 	f.click(locales.NavBackToChat())
 	f.wantPath(route.ChatPath)
@@ -290,13 +287,14 @@ func TestSettingsNarrowBackReturnsToTheList(t *testing.T) {
 }
 
 func TestSettingsEscapeClosesOnlyTheTopOverlay(t *testing.T) {
-	f := open(t, wideW, settings.SectionEnv, configured)
-	f.click(locales.EnvConfigEditLabel("DATABASE_URL"))
-	f.wantShown(locales.EnvConfigEditDescription())
+	f := open(t, wideW, settings.SectionStorage, withStorage)
+	f.clickIn(locales.StorageSettingsRunAction())
+	f.wantShown(locales.StorageSettingsRunConfirmTitle(90))
 	f.T.Key(0, ui.KeyEscape)
 	f.settle()
-	f.wantHidden(locales.EnvConfigEditDescription())
-	f.wantShown(locales.EnvConfigGlobalDescription(), "DATABASE_URL")
+	f.wantHidden(locales.StorageSettingsRunConfirmTitle(90))
+	f.wantShown(locales.StorageSettingsUsageTitle(), locales.NavBackToChat())
+	f.wantPath(route.Settings(settings.SectionStorage, ""))
 }
 
 func TestSettingsEscapeClosesOnlyTheSelect(t *testing.T) {
@@ -326,33 +324,31 @@ func (f *fixture) count(text string) int {
 }
 
 func TestSettingsNavSwitchesSections(t *testing.T) {
-	f := open(t, wideW, settings.SectionEnv, configured)
-	env := f.rect(locales.EnvConfigNavTitle())
+	f := open(t, wideW, settings.SectionAbout, configured)
+	system := f.rect(locales.SystemSettingsTitle())
 	plugins := f.rect(locales.PluginsTitle())
-	if plugins.X != env.X || plugins.Y <= env.Y {
-		t.Fatalf("wide nav is not a column: env %+v, plugins %+v", env, plugins)
+	if plugins.X != system.X || plugins.Y <= system.Y {
+		t.Fatalf("wide nav is not a column: system %+v, plugins %+v", system, plugins)
 	}
 	f.click(locales.PluginsTitle())
 	f.wantShown(locales.PluginsTabsMarket())
-	f.wantHidden(locales.EnvConfigGlobalDescription())
-	f.click(locales.EnvConfigNavTitle())
-	f.wantShown(locales.EnvConfigGlobalDescription(), "DATABASE_URL")
-
-	f.T.ClickAt(ui.Point{X: env.X + env.W/2, Y: env.Y + env.H/2 + navStep})
-	f.settle()
+	f.wantHidden(locales.SystemSettingsEngineSectionTitle())
+	f.click(locales.SystemSettingsTitle())
 	f.wantShown(locales.SystemSettingsEngineSectionTitle())
-	f.wantHidden(locales.EnvConfigGlobalDescription())
+
+	f.T.ClickAt(ui.Point{X: system.X + system.W/2, Y: system.Y + system.H/2 + navStep})
+	f.settle()
+	f.wantShown(locales.StorageSettingsUsageTitle())
+	f.wantHidden(locales.SystemSettingsEngineSectionTitle())
 }
 
 func TestSettingsSectionRemountsOnSwitch(t *testing.T) {
 	f := open(t, wideW, settings.SectionSystem, configured)
 	f.pickEngine(codexName)
 	f.wantHidden(claudeName)
-	f.click(locales.EnvConfigNavTitle())
-	f.wantShown(locales.EnvConfigGlobalDescription())
-	env := f.rect(locales.EnvConfigNavTitle())
-	f.T.ClickAt(ui.Point{X: env.X + env.W/2, Y: env.Y + env.H/2 + navStep})
-	f.settle()
+	f.click(locales.StorageSettingsTitle())
+	f.wantShown(locales.StorageSettingsUsageTitle())
+	f.click(locales.SystemSettingsTitle())
 	f.wantShown(claudeName)
 	f.wantHidden(codexName)
 	f.clickIn(locales.SystemSettingsSave())
@@ -362,29 +358,29 @@ func TestSettingsSectionRemountsOnSwitch(t *testing.T) {
 }
 
 func TestSettingsNarrowNavIsAStrip(t *testing.T) {
-	f := open(t, 700, settings.SectionEnv, configured)
-	env := f.rect(locales.EnvConfigNavTitle())
+	f := open(t, 700, settings.SectionAbout, configured)
+	system := f.rect(locales.SystemSettingsTitle())
 	plugins := f.rect(locales.PluginsTitle())
-	if plugins.Y != env.Y || plugins.X <= env.X {
-		t.Fatalf("narrow nav is not a strip: env %+v, plugins %+v", env, plugins)
+	if plugins.Y != system.Y || plugins.X <= system.X {
+		t.Fatalf("narrow nav is not a strip: system %+v, plugins %+v", system, plugins)
 	}
 	f.click(locales.PluginsTitle())
 	f.wantShown(locales.PluginsTabsMarket())
 }
 
 func TestSettingsClosesOnSignOut(t *testing.T) {
-	f := open(t, wideW, settings.SectionEnv, configured)
-	f.wantShown(locales.EnvConfigGlobalDescription())
+	f := open(t, wideW, settings.SectionSystem, configured)
+	f.wantShown(locales.SystemSettingsEngineSectionTitle())
 	f.Store.Logout()
 	f.settle()
-	f.wantHidden(locales.EnvConfigGlobalDescription())
+	f.wantHidden(locales.SystemSettingsEngineSectionTitle())
 	if f.Store.Phase == store.PhaseReady {
 		t.Fatalf("phase = %v after sign-out", f.Store.Phase)
 	}
 	snap := f.Fake.Snapshot()
 	f.Store.Login(snap.Username, snap.Password, func(error) {})
 	f.settle()
-	f.wantHidden(locales.EnvConfigGlobalDescription(), locales.NavBackToChat())
+	f.wantHidden(locales.SystemSettingsEngineSectionTitle(), locales.NavBackToChat())
 	if path := f.Root.Nav().Path(); !route.IsChat(path) {
 		t.Fatalf("path = %q after signing back in, want a chat", path)
 	}
@@ -554,7 +550,7 @@ func TestSystemSaveError(t *testing.T) {
 }
 
 func TestSystemLoadErrorRetry(t *testing.T) {
-	f := open(t, wideW, "", func(st *fakeapi.State) { configured(st) })
+	f := open(t, wideW, settings.SectionAbout, configured)
 	f.Fake.FailNext(http.MethodGet, systemPath, http.StatusInternalServerError, map[string]string{"error": "configs down"})
 	f.Root.OpenSettings(settings.SectionSystem)
 	f.settle()

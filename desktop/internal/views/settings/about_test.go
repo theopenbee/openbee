@@ -105,7 +105,7 @@ func TestAboutChecksForUpdates(t *testing.T) {
 		t.Fatalf("checks = %d, want 1", u.Checks)
 	}
 	u.Last = time.Now().Add(-3 * time.Hour)
-	f.Root.OpenSettings(settings.SectionEnv)
+	f.Root.OpenSettings(settings.SectionSystem)
 	f.settle()
 	f.Root.OpenSettings(settings.SectionAbout)
 	f.settle()

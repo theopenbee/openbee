@@ -306,9 +306,9 @@ func TestWorkerEngineEffortsFields(t *testing.T) {
 }
 
 func TestEngineModelsEndpoint(t *testing.T) {
-	t.Run("ListsWithGlobalEnv", func(t *testing.T) {
+	t.Run("ListsWithoutWorkerEnv", func(t *testing.T) {
 		e := newEngineModelsEnv(t)
-		_, err := e.envs.Create(env.ScopeGlobal, "", "DEEPSEEK_API_KEY", "sk-global")
+		_, err := e.envs.Create(env.ScopeBee, "default", "DEEPSEEK_API_KEY", "sk-bee")
 		require.NoError(t, err)
 		e.lister.ModelsFunc = func(context.Context, []string) (ai.ModelList, error) {
 			return ai.ModelList{Models: []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash"}, {ID: "opencode/big-pickle"}}}, nil
@@ -319,7 +319,7 @@ func TestEngineModelsEndpoint(t *testing.T) {
 
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, `{"models":[{"id":"deepseek/deepseek-flash","name":"DeepSeek Flash"},{"id":"opencode/big-pickle"}]}`, rec.Body.String())
-		assert.Equal(t, [][]string{{"DEEPSEEK_API_KEY=sk-global"}}, e.lister.ModelCalls())
+		assert.Equal(t, [][]string{nil}, e.lister.ModelCalls())
 	})
 
 	t.Run("ListsEfforts", func(t *testing.T) {
@@ -358,7 +358,7 @@ func TestEngineModelsEndpoint(t *testing.T) {
 		e := newEngineModelsEnv(t)
 		w, err := e.workers.Create(model.Worker{Name: "coder"})
 		require.NoError(t, err)
-		_, err = e.envs.Create(env.ScopeGlobal, "", "DEEPSEEK_API_KEY", "sk-global")
+		_, err = e.envs.Create(env.ScopeBee, "default", "DEEPSEEK_API_KEY", "sk-bee")
 		require.NoError(t, err)
 		_, err = e.envs.Create(env.ScopeWorker, w.ID, "DEEPSEEK_API_KEY", "sk-worker")
 		require.NoError(t, err)
@@ -369,6 +369,21 @@ func TestEngineModelsEndpoint(t *testing.T) {
 		assert.Equal(t, []any{}, body["models"])
 		assert.NotContains(t, body, "efforts")
 		assert.Equal(t, [][]string{{"DEEPSEEK_API_KEY=sk-worker"}}, e.lister.ModelCalls())
+	})
+
+	t.Run("UsesBeeEnv", func(t *testing.T) {
+		e := newEngineModelsEnv(t)
+		w, err := e.workers.Create(model.Worker{Name: "coder"})
+		require.NoError(t, err)
+		_, err = e.envs.Create(env.ScopeBee, "default", "DEEPSEEK_API_KEY", "sk-bee")
+		require.NoError(t, err)
+		_, err = e.envs.Create(env.ScopeWorker, w.ID, "DEEPSEEK_API_KEY", "sk-worker")
+		require.NoError(t, err)
+
+		code, body := e.do(t, http.MethodGet, "/engines/opencode/models?bee_id=default", "")
+
+		require.Equal(t, http.StatusOK, code, body)
+		assert.Equal(t, [][]string{{"DEEPSEEK_API_KEY=sk-bee"}}, e.lister.ModelCalls())
 	})
 
 	t.Run("EngineWithoutListReturnsEmpty", func(t *testing.T) {

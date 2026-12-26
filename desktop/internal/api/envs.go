@@ -7,10 +7,7 @@ import (
 )
 
 func (c *Client) Envs(ctx context.Context, scope, scopeID string) ([]EnvConfig, error) {
-	query := url.Values{"scope": {scope}}
-	if scopeID != "" {
-		query.Set("scope_id", scopeID)
-	}
+	query := url.Values{"scope": {scope}, "scope_id": {scopeID}}
 	var out []EnvConfig
 	if err := c.Do(ctx, http.MethodGet, "/envs?"+query.Encode(), nil, &out); err != nil {
 		return nil, err

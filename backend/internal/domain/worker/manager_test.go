@@ -1224,14 +1224,12 @@ func TestManager_EngineModels(t *testing.T) {
 		}}
 		src := aitest.NewSource(map[string]ai.EngineAdapter{"opencode": lister, "pi": &aitest.Engine{}})
 		mgr := newTestManagerWithSource(t, src, "pi", nil)
-		_, err := mgr.envService.Create(env.ScopeGlobal, "", "FAKE_GLOBAL", "g")
-		require.NoError(t, err)
-		_, err = mgr.envService.Create(env.ScopeGlobal, "", "FAKE_SHARED", "global")
+		_, err := mgr.envService.Create(env.ScopeBee, "default", "FAKE_BEE", "b")
 		require.NoError(t, err)
 		return mgr, lister, src
 	}
 
-	t.Run("GlobalEnv", func(t *testing.T) {
+	t.Run("NoWorker", func(t *testing.T) {
 		mgr, lister, _ := newModelsManager(t)
 		got, err := mgr.EngineModels(context.Background(), "opencode", "")
 		require.NoError(t, err)
@@ -1239,7 +1237,7 @@ func TestManager_EngineModels(t *testing.T) {
 			Models:  []ai.ModelInfo{{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Efforts: []string{"high"}}},
 			Efforts: []string{"low", "high"},
 		}, got)
-		assert.Equal(t, [][]string{{"FAKE_GLOBAL=g", "FAKE_SHARED=global"}}, lister.ModelCalls())
+		assert.Equal(t, [][]string{nil}, lister.ModelCalls())
 	})
 
 	t.Run("WorkerEnv", func(t *testing.T) {
@@ -1251,7 +1249,7 @@ func TestManager_EngineModels(t *testing.T) {
 
 		_, err = mgr.EngineModels(context.Background(), "opencode", w.ID)
 		require.NoError(t, err)
-		assert.Equal(t, [][]string{{"FAKE_GLOBAL=g", "FAKE_SHARED=worker"}}, lister.ModelCalls())
+		assert.Equal(t, [][]string{{"FAKE_SHARED=worker"}}, lister.ModelCalls())
 	})
 
 	t.Run("UnknownEngine", func(t *testing.T) {

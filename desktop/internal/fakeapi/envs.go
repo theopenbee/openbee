@@ -11,7 +11,6 @@ import (
 
 const (
 	reservedEnvKey = "OPENBEE_API_KEY"
-	scopeGlobal    = "global"
 	maskedLength   = 8
 	maskedEdge     = 4
 )
@@ -24,7 +23,7 @@ const (
 )
 
 var (
-	envScopes  = []string{scopeGlobal, "bee", "worker"}
+	envScopes  = []string{"bee", "worker"}
 	configKeys = []string{keyDefaultEngine, keyBeeArgs, keyBeeModels, keyBeeEfforts}
 )
 
@@ -57,11 +56,9 @@ func (s *Server) envIndex(id string) int {
 	return slices.IndexFunc(s.st.Envs, func(e api.EnvConfig) bool { return e.ID == id })
 }
 
-func matchesScopeID(have *string, want string) bool {
-	if want == "" {
-		return have == nil
-	}
-	return have != nil && *have == want
+func scopeIDRequired(scope string) reply {
+	return codedReply(http.StatusBadRequest, "env_scope_id_required",
+		fmt.Sprintf("scope_id is required for scope %q", scope), map[string]any{"scope": scope})
 }
 
 func (s *Server) listEnvs(q *request) reply {
@@ -71,18 +68,17 @@ func (s *Server) listEnvs(q *request) reply {
 	}
 	if !slices.Contains(envScopes, scope) {
 		return codedReply(http.StatusBadRequest, "env_invalid_scope",
-			fmt.Sprintf("invalid scope %q: must be one of global, bee, worker", scope), map[string]any{"scope": scope})
+			fmt.Sprintf("invalid scope %q: must be one of bee, worker", scope), map[string]any{"scope": scope})
 	}
 	scopeID := q.query("scope_id")
+	if scopeID == "" {
+		return scopeIDRequired(scope)
+	}
 	var out []api.EnvConfig
 	for _, e := range s.st.Envs {
-		if e.Scope != scope {
-			continue
+		if e.Scope == scope && e.ScopeID != nil && *e.ScopeID == scopeID {
+			out = append(out, e)
 		}
-		if !matchesScopeID(e.ScopeID, scopeID) {
-			continue
-		}
-		out = append(out, e)
 	}
 	return ok(out)
 }
@@ -103,27 +99,22 @@ func (s *Server) createEnv(q *request) reply {
 		return errReply(http.StatusBadRequest, validatorMessage("createEnvRequest", "Value", "required"))
 	case req.Key == reservedEnvKey:
 		return reservedKeyReply(reservedEnvKey + " is reserved and cannot be set")
-	case req.Scope != scopeGlobal && req.ScopeID == "":
-		return codedReply(http.StatusBadRequest, "env_scope_id_required",
-			fmt.Sprintf("scope_id is required for scope %q", req.Scope), map[string]any{"scope": req.Scope})
+	case req.ScopeID == "":
+		return scopeIDRequired(req.Scope)
 	}
-	var scopeID *string
-	if req.Scope != scopeGlobal {
-		id := req.ScopeID
-		scopeID = &id
-		duplicate := slices.ContainsFunc(s.st.Envs, func(e api.EnvConfig) bool {
-			return e.Scope == req.Scope && e.ScopeID != nil && *e.ScopeID == id && e.Key == req.Key
-		})
-		if duplicate {
-			return errReply(http.StatusInternalServerError,
-				"create env config: constraint failed: UNIQUE constraint failed: env_configs.scope, env_configs.scope_id, env_configs.key")
-		}
+	scopeID := req.ScopeID
+	duplicate := slices.ContainsFunc(s.st.Envs, func(e api.EnvConfig) bool {
+		return e.Scope == req.Scope && e.ScopeID != nil && *e.ScopeID == scopeID && e.Key == req.Key
+	})
+	if duplicate {
+		return errReply(http.StatusInternalServerError,
+			"create env config: constraint failed: UNIQUE constraint failed: env_configs.scope, env_configs.scope_id, env_configs.key")
 	}
 	now := s.now()
 	env := api.EnvConfig{
 		ID:        s.nextID("env"),
 		Scope:     req.Scope,
-		ScopeID:   scopeID,
+		ScopeID:   &scopeID,
 		Key:       req.Key,
 		Masked:    maskValue(req.Value),
 		CreatedAt: now,

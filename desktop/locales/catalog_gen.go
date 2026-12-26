@@ -3250,13 +3250,13 @@ func (msgs Messages) EnvConfigAddedDescription() string {
 	return Catalog.Format(msgs.locale, "envConfigAddedDescription", nil)
 }
 
-// EnvConfigBeeDescription says "Only for the Bee coordinator. A key set here overrides the global value."
+// EnvConfigBeeDescription says "Only available to the Bee coordinator."
 // in the language the app shows.
 func EnvConfigBeeDescription() string {
 	return Catalog.Say("envConfigBeeDescription", nil)
 }
 
-// EnvConfigBeeDescription says "Only for the Bee coordinator. A key set here overrides the global value."
+// EnvConfigBeeDescription says "Only available to the Bee coordinator."
 // in the language of msgs.
 func (msgs Messages) EnvConfigBeeDescription() string {
 	return Catalog.Format(msgs.locale, "envConfigBeeDescription", nil)
@@ -3394,18 +3394,6 @@ func (msgs Messages) EnvConfigEditTitle(key string) string {
 	return Catalog.Format(msgs.locale, "envConfigEditTitle", map[string]any{"key": key})
 }
 
-// EnvConfigEffectiveTitle says "Effective Variables"
-// in the language the app shows.
-func EnvConfigEffectiveTitle() string {
-	return Catalog.Say("envConfigEffectiveTitle", nil)
-}
-
-// EnvConfigEffectiveTitle says "Effective Variables"
-// in the language of msgs.
-func (msgs Messages) EnvConfigEffectiveTitle() string {
-	return Catalog.Format(msgs.locale, "envConfigEffectiveTitle", nil)
-}
-
 // EnvConfigEmpty says "No variables yet"
 // in the language the app shows.
 func EnvConfigEmpty() string {
@@ -3428,30 +3416,6 @@ func EnvConfigEmptyWorker() string {
 // in the language of msgs.
 func (msgs Messages) EnvConfigEmptyWorker() string {
 	return Catalog.Format(msgs.locale, "envConfigEmptyWorker", nil)
-}
-
-// EnvConfigGlobalDescription says "Available to the Bee and every worker."
-// in the language the app shows.
-func EnvConfigGlobalDescription() string {
-	return Catalog.Say("envConfigGlobalDescription", nil)
-}
-
-// EnvConfigGlobalDescription says "Available to the Bee and every worker."
-// in the language of msgs.
-func (msgs Messages) EnvConfigGlobalDescription() string {
-	return Catalog.Format(msgs.locale, "envConfigGlobalDescription", nil)
-}
-
-// EnvConfigGlobalTitle says "Global variables"
-// in the language the app shows.
-func EnvConfigGlobalTitle() string {
-	return Catalog.Say("envConfigGlobalTitle", nil)
-}
-
-// EnvConfigGlobalTitle says "Global variables"
-// in the language of msgs.
-func (msgs Messages) EnvConfigGlobalTitle() string {
-	return Catalog.Format(msgs.locale, "envConfigGlobalTitle", nil)
 }
 
 // EnvConfigHideValue says "Hide value"
@@ -3550,18 +3514,6 @@ func (msgs Messages) EnvConfigMultiline() string {
 	return Catalog.Format(msgs.locale, "envConfigMultiline", nil)
 }
 
-// EnvConfigNavTitle says "Env"
-// in the language the app shows.
-func EnvConfigNavTitle() string {
-	return Catalog.Say("envConfigNavTitle", nil)
-}
-
-// EnvConfigNavTitle says "Env"
-// in the language of msgs.
-func (msgs Messages) EnvConfigNavTitle() string {
-	return Catalog.Format(msgs.locale, "envConfigNavTitle", nil)
-}
-
 // EnvConfigNewValue says "New value"
 // in the language the app shows.
 func EnvConfigNewValue() string {
@@ -3572,18 +3524,6 @@ func EnvConfigNewValue() string {
 // in the language of msgs.
 func (msgs Messages) EnvConfigNewValue() string {
 	return Catalog.Format(msgs.locale, "envConfigNewValue", nil)
-}
-
-// EnvConfigNoEffective says "No env variables configured for this worker."
-// in the language the app shows.
-func EnvConfigNoEffective() string {
-	return Catalog.Say("envConfigNoEffective", nil)
-}
-
-// EnvConfigNoEffective says "No env variables configured for this worker."
-// in the language of msgs.
-func (msgs Messages) EnvConfigNoEffective() string {
-	return Catalog.Format(msgs.locale, "envConfigNoEffective", nil)
 }
 
 // EnvConfigSaveAndAddAnother says "Save and add another"
@@ -3632,54 +3572,6 @@ func EnvConfigShowValue() string {
 // in the language of msgs.
 func (msgs Messages) EnvConfigShowValue() string {
 	return Catalog.Format(msgs.locale, "envConfigShowValue", nil)
-}
-
-// EnvConfigSource says "Source"
-// in the language the app shows.
-func EnvConfigSource() string {
-	return Catalog.Say("envConfigSource", nil)
-}
-
-// EnvConfigSource says "Source"
-// in the language of msgs.
-func (msgs Messages) EnvConfigSource() string {
-	return Catalog.Format(msgs.locale, "envConfigSource", nil)
-}
-
-// EnvConfigSourceGlobal says "global"
-// in the language the app shows.
-func EnvConfigSourceGlobal() string {
-	return Catalog.Say("envConfigSourceGlobal", nil)
-}
-
-// EnvConfigSourceGlobal says "global"
-// in the language of msgs.
-func (msgs Messages) EnvConfigSourceGlobal() string {
-	return Catalog.Format(msgs.locale, "envConfigSourceGlobal", nil)
-}
-
-// EnvConfigSourceWorker says "worker"
-// in the language the app shows.
-func EnvConfigSourceWorker() string {
-	return Catalog.Say("envConfigSourceWorker", nil)
-}
-
-// EnvConfigSourceWorker says "worker"
-// in the language of msgs.
-func (msgs Messages) EnvConfigSourceWorker() string {
-	return Catalog.Format(msgs.locale, "envConfigSourceWorker", nil)
-}
-
-// EnvConfigTitle says "Environment variables"
-// in the language the app shows.
-func EnvConfigTitle() string {
-	return Catalog.Say("envConfigTitle", nil)
-}
-
-// EnvConfigTitle says "Environment variables"
-// in the language of msgs.
-func (msgs Messages) EnvConfigTitle() string {
-	return Catalog.Format(msgs.locale, "envConfigTitle", nil)
 }
 
 // EnvConfigUpdated says "Updated {time}"
@@ -3754,13 +3646,13 @@ func (msgs Messages) EnvConfigWorkerTitle() string {
 	return Catalog.Format(msgs.locale, "envConfigWorkerTitle", nil)
 }
 
-// ErrorsEnvInvalidScope says "Invalid scope {scope}: must be one of global, bee, worker"
+// ErrorsEnvInvalidScope says "Invalid scope {scope}: must be one of bee, worker"
 // in the language the app shows.
 func ErrorsEnvInvalidScope(scope string) string {
 	return Catalog.Say("errorsEnvInvalidScope", map[string]any{"scope": scope})
 }
 
-// ErrorsEnvInvalidScope says "Invalid scope {scope}: must be one of global, bee, worker"
+// ErrorsEnvInvalidScope says "Invalid scope {scope}: must be one of bee, worker"
 // in the language of msgs.
 func (msgs Messages) ErrorsEnvInvalidScope(scope string) string {
 	return Catalog.Format(msgs.locale, "errorsEnvInvalidScope", map[string]any{"scope": scope})
@@ -8744,18 +8636,6 @@ func WorkerDetailEditInfoTitle() string {
 // in the language of msgs.
 func (msgs Messages) WorkerDetailEditInfoTitle() string {
 	return Catalog.Format(msgs.locale, "workerDetailEditInfoTitle", nil)
-}
-
-// WorkerDetailEffectiveEnvDescription says "What the worker sees after global and worker values are merged."
-// in the language the app shows.
-func WorkerDetailEffectiveEnvDescription() string {
-	return Catalog.Say("workerDetailEffectiveEnvDescription", nil)
-}
-
-// WorkerDetailEffectiveEnvDescription says "What the worker sees after global and worker values are merged."
-// in the language of msgs.
-func (msgs Messages) WorkerDetailEffectiveEnvDescription() string {
-	return Catalog.Format(msgs.locale, "workerDetailEffectiveEnvDescription", nil)
 }
 
 // WorkerDetailLoadError says "Couldn't load this worker"

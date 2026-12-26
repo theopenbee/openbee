@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	SectionEnv     = "env"
 	SectionSystem  = "system"
 	SectionStorage = "storage"
 	SectionPlugins = "plugins"
@@ -43,7 +42,6 @@ type section struct {
 }
 
 var sections = []section{
-	{SectionEnv, "key-round", locales.EnvConfigTitle, locales.EnvConfigNavTitle},
 	{SectionSystem, "sliders-horizontal", locales.SystemSettingsTitle, locales.SystemSettingsTitle},
 	{SectionStorage, "hard-drive", locales.StorageSettingsTitle, locales.StorageSettingsTitle},
 	{SectionPlugins, "puzzle", locales.PluginsTitle, locales.PluginsTitle},
@@ -71,7 +69,7 @@ type Page struct {
 
 func New(s *store.Store, nav route.Nav, leave func()) *Page {
 	return &Page{
-		s: s, router: nav, leave: leave, section: SectionEnv,
+		s: s, router: nav, leave: leave, section: SectionSystem,
 		pluginsTab: ui.NewSignal(tabMarket), setup: newSetupState(),
 		wide: func() bool { return false }, width: func() float32 { return 0 },
 	}
@@ -196,8 +194,6 @@ func (d *Page) content(tk theme.Tokens, at *ui.Memo[place]) {
 			ui.Column().Style(s.Align(s.Center)).Children(func() {
 				ui.Column().Style(s.Width(s.Percent(100)), s.MaxWidth(theme.SettingsColumnMax), s.Padding(d.contentPad), s.MinWidth(0), s.FontSize(textSize)).Children(func() {
 					switch p.section {
-					case SectionSystem:
-						d.system(tk)
 					case SectionStorage:
 						d.storage(tk)
 					case SectionPlugins:
@@ -205,7 +201,7 @@ func (d *Page) content(tk theme.Tokens, at *ui.Memo[place]) {
 					case SectionAbout:
 						d.about(tk)
 					default:
-						d.env()
+						d.system(tk)
 					}
 				})
 			})

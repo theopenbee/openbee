@@ -8,7 +8,6 @@ import {
   HardDriveIcon,
   InfoIcon,
   KeyboardIcon,
-  KeyRoundIcon,
   ListChecksIcon,
   PlusIcon,
   PuzzleIcon,
@@ -44,7 +43,6 @@ const PANEL_ICONS: Record<PanelSection, LucideIcon> = {
 }
 
 const SETTINGS_ICONS: Record<SettingsSection, LucideIcon> = {
-  env: KeyRoundIcon,
   system: SlidersHorizontalIcon,
   storage: HardDriveIcon,
   plugins: PuzzleIcon,

@@ -171,7 +171,7 @@ func (p *Panel) beeForm(tk theme.Tokens, editing *ui.Signal[bool]) {
 				if spec.id == "" {
 					return
 				}
-				p.engineFields(tk, spec, "", engineDrafts{models: be.models, efforts: be.efforts, saved: be.savedEfforts}, submit)
+				p.engineFields(tk, spec, p.beeModels(), engineDrafts{models: be.models, efforts: be.efforts, saved: be.savedEfforts}, submit)
 				engineArgsField(tk, spec, be.args, submit)
 			})
 		})

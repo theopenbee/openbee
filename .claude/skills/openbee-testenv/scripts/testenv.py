@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -335,11 +336,13 @@ def write_pi_settings(meta):
     d = Path(meta["home"]) / ".pi" / "agent"
     d.mkdir(parents=True, exist_ok=True)
     (d / "settings.json").write_text(json.dumps({"defaultProvider": "deepseek", "defaultModel": meta["model"]}, indent=2))
+    auth = d / "auth.json"
+    auth.write_text(json.dumps({"deepseek": {"type": "api_key", "key": "!cat " + shlex.quote(str(E2E / "deepseek-key"))}}, indent=2))
+    auth.chmod(0o600)
 
 
 def check_pi(meta):
     env = instance_env(meta)
-    env["DEEPSEEK_API_KEY"] = read_secret("deepseek-key")
     try:
         r = subprocess.run([str(pi_bin()), "-p", "Reply with exactly: pong", "--no-session"], env=env, cwd=meta["home"], text=True, capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
@@ -638,10 +641,6 @@ def setup_engine(meta, token, name, directory):
     save_meta(meta)
 
 
-def store_deepseek_key(meta, token):
-    api_call(meta, token, "POST", "/api/envs", {"scope": "global", "key": "DEEPSEEK_API_KEY", "value": read_secret("deepseek-key")}, what="store DEEPSEEK_API_KEY")
-
-
 def cmd_up(a):
     name = a.name
     if (env_dir(name) / "meta.json").exists():
@@ -717,7 +716,6 @@ def cmd_up(a):
         if code != 200:
             die(f"/api/setup failed: {code} {body}")
         token = body["access_token"]
-        store_deepseek_key(meta, token)
         setup_engine(meta, token, DEFAULT_ENGINE, a.engine_src)
         for engine, directory in extra_engines:
             setup_engine(meta, token, engine, directory)

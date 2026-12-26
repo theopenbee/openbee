@@ -196,7 +196,12 @@ export interface ConversationMessagesResponse {
   has_more: boolean
 }
 
-export type EnvScope = "global" | "bee" | "worker"
+export type EnvScope = "bee" | "worker"
+
+export interface ModelsOwner {
+  scope: EnvScope
+  id: string
+}
 
 // Matches the backend constant defaultBeeID in internal/domain/bee/bee_process.go.
 export const DEFAULT_BEE_ID = "default"
