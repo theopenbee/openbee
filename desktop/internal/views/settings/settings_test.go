@@ -182,9 +182,9 @@ func (f *fixture) puts() map[string]string {
 
 func TestSettingsOpensAtSection(t *testing.T) {
 	f := open(t, wideW, settings.SectionEnv, configured)
-	f.wantShown(locales.EnvConfigTitle(), locales.EnvConfigGlobalDescription(), locales.EnvConfigGlobalTitle(), locales.EnvConfigBeeTitle(),
-		"DATABASE_URL", "BEE_TOKEN", locales.EnvConfigNavTitle(), locales.PluginsTitle(), locales.NavBackToChat())
-	f.wantHidden(locales.SystemSettingsEngineSectionTitle(), locales.ArcDialogClose(), locales.ChatSearch())
+	f.wantShown(locales.EnvConfigTitle(), locales.EnvConfigGlobalDescription(), locales.EnvConfigGlobalTitle(),
+		"DATABASE_URL", locales.EnvConfigNavTitle(), locales.PluginsTitle(), locales.NavBackToChat())
+	f.wantHidden(locales.EnvConfigBeeTitle(), "BEE_TOKEN", locales.SystemSettingsEngineSectionTitle(), locales.ArcDialogClose(), locales.ChatSearch())
 	f.wantPath(route.Settings(settings.SectionEnv, ""))
 
 	f.Root.OpenSettings(settings.SectionSystem)

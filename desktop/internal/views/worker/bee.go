@@ -11,8 +11,11 @@ import (
 	"github.com/theopenbee/openbee/desktop/internal/model"
 	"github.com/theopenbee/openbee/desktop/internal/store"
 	"github.com/theopenbee/openbee/desktop/internal/theme"
+	"github.com/theopenbee/openbee/desktop/internal/views/envpanel"
 	"github.com/theopenbee/openbee/desktop/locales"
 )
+
+const scopeBee = "bee"
 
 const (
 	summaryPadY      = 12
@@ -67,7 +70,10 @@ func (p *Panel) beeView(tk theme.Tokens) {
 				skeleton(tk)
 			default:
 				p.beeHeader(tk, editing)
-				ui.Show(editing.Get, func() { p.beeForm(tk, editing) }, func() { p.beeSummary(tk) })
+				ui.Show(editing.Get, func() { p.beeForm(tk, editing) }, func() {
+					p.beeSummary(tk)
+					p.beeEnv(tk)
+				})
 			}
 		})
 	})
@@ -101,6 +107,12 @@ func (p *Panel) beeSummary(tk theme.Tokens) {
 		for i, row := range rows {
 			summaryLine(tk, i > 0, row)
 		}
+	})
+}
+
+func (p *Panel) beeEnv(tk theme.Tokens) {
+	card(tk).Style(style.Padding(envCardPad)).Children(func() {
+		envpanel.New(p.s, scopeBee, api.DefaultBeeID, locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), true).View()
 	})
 }
 

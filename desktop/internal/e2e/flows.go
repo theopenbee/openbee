@@ -42,6 +42,8 @@ const (
 	scrollTries      = 8
 	namePrefix       = "e2e-desktop-"
 	envPrefix        = "E2E_DESKTOP_"
+	scopeGlobal      = "global"
+	scopeBee         = "bee"
 	shotPrefix       = "live-"
 	workerNote       = "Desktop live acceptance worker"
 )
@@ -367,7 +369,9 @@ func (a *admin) removeEnvs(scope, scopeID string, match func(e api.EnvConfig) bo
 
 func (a *admin) sweep() {
 	a.removeWorkers(func(w api.Worker) bool { return strings.HasPrefix(w.Name, namePrefix) })
-	a.removeEnvs("global", "", func(e api.EnvConfig) bool { return strings.HasPrefix(e.Key, envPrefix) })
+	prefixed := func(e api.EnvConfig) bool { return strings.HasPrefix(e.Key, envPrefix) }
+	a.removeEnvs(scopeGlobal, "", prefixed)
+	a.removeEnvs(scopeBee, api.DefaultBeeID, prefixed)
 }
 
 func (a *admin) systemConfigs() map[string]string {

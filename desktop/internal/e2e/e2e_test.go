@@ -340,8 +340,8 @@ func masked(value string) string {
 	return string(runes[:maskVisible]) + "****" + string(runes[len(runes)-maskVisible:])
 }
 
-func (f *flow) globalEnv(key string) (api.EnvConfig, bool) {
-	for _, e := range f.admin.envs("global", "") {
+func (f *flow) env(scope, scopeID, key string) (api.EnvConfig, bool) {
+	for _, e := range f.admin.envs(scope, scopeID) {
 		if e.Key == key {
 			return e, true
 		}
@@ -349,10 +349,13 @@ func (f *flow) globalEnv(key string) (api.EnvConfig, bool) {
 	return api.EnvConfig{}, false
 }
 
+func envKey() string {
+	return envPrefix + strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(uniqueName("env"), namePrefix), "-", "_"))
+}
+
 func TestLiveEnvCrud(t *testing.T) {
-	key := strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(uniqueName("env"), namePrefix), "-", "_"))
-	key = envPrefix + key
-	f := start(t, func(a *admin) { a.cleanupEnv("global", "", key) })
+	key := envKey()
+	f := start(t, func(a *admin) { a.cleanupEnv(scopeGlobal, "", key) })
 	f.click(locales.NavSettings())
 	f.await("the env settings", quickWait, func() bool {
 		return f.shows(locales.EnvConfigGlobalDescription()) && f.shows(locales.EnvConfigAdd())
@@ -367,7 +370,7 @@ func TestLiveEnvCrud(t *testing.T) {
 	f.await("the added variable", quickWait, func() bool {
 		return !f.shows(locales.EnvConfigAddDescription()) && f.shows(key) && f.shows(masked(envFirst))
 	})
-	if e, ok := f.globalEnv(key); !ok || e.Masked != masked(envFirst) {
+	if e, ok := f.env(scopeGlobal, "", key); !ok || e.Masked != masked(envFirst) {
 		t.Fatalf("server env %s = %+v (found %v), want masked %q", key, e, ok, masked(envFirst))
 	}
 	f.shot("env-added")
@@ -379,7 +382,7 @@ func TestLiveEnvCrud(t *testing.T) {
 	f.await("the edited variable", quickWait, func() bool {
 		return !f.shows(locales.EnvConfigEditDescription()) && f.shows(masked(envSecond))
 	})
-	if e, ok := f.globalEnv(key); !ok || e.Masked != masked(envSecond) {
+	if e, ok := f.env(scopeGlobal, "", key); !ok || e.Masked != masked(envSecond) {
 		t.Fatalf("server env %s = %+v (found %v), want masked %q", key, e, ok, masked(envSecond))
 	}
 
@@ -390,7 +393,7 @@ func TestLiveEnvCrud(t *testing.T) {
 	f.await("the deleted variable gone", quickWait, func() bool {
 		return !f.shows(locales.EnvConfigDeleteTitle(key)) && !f.shows(key)
 	})
-	if e, ok := f.globalEnv(key); ok {
+	if e, ok := f.env(scopeGlobal, "", key); ok {
 		t.Fatalf("server still has %+v", e)
 	}
 	f.shot("env-deleted")
@@ -468,6 +471,44 @@ func TestLiveBeeSettings(t *testing.T) {
 	f.Fill(field, "")
 	f.enter()
 	f.await("the cleared engine args", quickWait, func() bool { return f.beeFormClosed() && f.beeArgs(engine) == "" })
+}
+
+func TestLiveBeeEnv(t *testing.T) {
+	key := envKey()
+	f := start(t, func(a *admin) { a.cleanupEnv(scopeBee, api.DefaultBeeID, key) })
+	f.click(locales.NavSettings())
+	f.await("the env settings", quickWait, func() bool { return f.shows(locales.EnvConfigGlobalDescription()) })
+	f.wantHidden(locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription())
+
+	f.openBeePanel()
+	f.reveal(locales.EnvConfigBeeTitle(), panelPane)
+	f.wantShown(locales.EnvConfigBeeDescription())
+	f.click(locales.EnvConfigAdd())
+	f.wantShown(locales.EnvConfigAddDescription())
+	f.Fill(locales.EnvConfigKey(), key)
+	f.Fill(locales.EnvConfigValue(), envFirst)
+	f.enter()
+	f.await("the added Bee variable", quickWait, func() bool {
+		return !f.shows(locales.EnvConfigAddDescription()) && f.shows(key) && f.shows(masked(envFirst))
+	})
+	if e, ok := f.env(scopeBee, api.DefaultBeeID, key); !ok || e.Masked != masked(envFirst) {
+		t.Fatalf("server Bee env %s = %+v (found %v), want masked %q", key, e, ok, masked(envFirst))
+	}
+	if e, ok := f.env(scopeGlobal, "", key); ok {
+		t.Fatalf("server global env has %+v, want the key only on the Bee", e)
+	}
+	f.reveal(key, panelPane)
+	f.shot("bee-env-added")
+
+	f.click(locales.EnvConfigDeleteLabel(key))
+	f.wantShown(locales.EnvConfigDeleteTitle(key))
+	f.clickBeside(locales.CommonCancel())
+	f.await("the deleted Bee variable gone", quickWait, func() bool {
+		return !f.shows(locales.EnvConfigDeleteTitle(key)) && !f.shows(key)
+	})
+	if e, ok := f.env(scopeBee, api.DefaultBeeID, key); ok {
+		t.Fatalf("server still has %+v", e)
+	}
 }
 
 func TestLivePluginsCatalogLoads(t *testing.T) {

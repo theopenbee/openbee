@@ -6,17 +6,18 @@ import { Alert } from "@/components/arc/alert/alert"
 import { Button } from "@/components/arc/button/button"
 import { EngineIcon } from "@/components/agent-icons/engine-icon"
 import { BeeAvatar } from "@/components/chat/bee-avatar"
-import { DetailField } from "@/components/detail-primitives"
+import { DetailField, DetailSection } from "@/components/detail-primitives"
 import { ModelEffortFields } from "@/components/effort-field"
 import { EngineArgsSection } from "@/components/engine-args-section"
 import { EngineSelect } from "@/components/engine-select-items"
+import { EnvConfigPanel } from "@/components/env-config-panel"
 import { WorkerPanelSkeleton } from "@/components/worker-panel/worker-panel"
 import { useAppConfig, useEnabledEngines, useSetSystemConfigs, useSystemConfigs } from "@/hooks/use-config"
 import { beeEngine, beeEngineValues, beeSettingsWrites, readBeeSettings, type BeeSettings } from "@/lib/bee-settings"
 import { effortLabel } from "@/lib/engine-efforts"
 import { findEngine } from "@/lib/engines"
 import { formatEngineModelLabel } from "@/lib/format"
-import type { Engine } from "@/lib/types"
+import { DEFAULT_BEE_ID, type Engine } from "@/lib/types"
 import { cn, getErrorMessage } from "@/lib/utils"
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const
@@ -52,9 +53,28 @@ export function BeePanel() {
       {editing ? (
         <BeeSettingsForm settings={settings} engine={engine} onDone={() => setEditing(false)} />
       ) : (
-        <BeeSummary settings={settings} engine={engine} />
+        <>
+          <BeeSummary settings={settings} engine={engine} />
+          <BeeEnvSection />
+        </>
       )}
     </div>
+  )
+}
+
+function BeeEnvSection() {
+  const { t } = useTranslation()
+
+  return (
+    <DetailSection className="p-6">
+      <EnvConfigPanel
+        scope="bee"
+        scopeId={DEFAULT_BEE_ID}
+        title={t("envConfig.beeTitle")}
+        description={t("envConfig.beeDescription")}
+        inset
+      />
+    </DetailSection>
   )
 }
 

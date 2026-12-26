@@ -50,7 +50,6 @@ const (
 	panelScrollX     = 1200
 	panelScrollY     = 450
 	panelScrollDy    = 700
-	envGap           = 40
 	adaRules         = "Reply in English, lead with the numbers.\nUse the warehouse snapshot from the same morning.\nFlag any region that moved more than 5% month over month."
 )
 
@@ -772,15 +771,13 @@ func envCrew(st *fakeapi.State) {
 
 func envScreen(h *testkit.Harness) {
 	global := envpanel.New(h.Store, "global", "", locales.EnvConfigGlobalTitle(), locales.EnvConfigGlobalDescription(), false)
-	bee := envpanel.New(h.Store, "bee", "default", locales.EnvConfigBeeTitle(), locales.EnvConfigBeeDescription(), false)
 	h.T = testkit.NewTester(func() {
 		theme.Install()
 		tk := theme.Adaptive()
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Background), style.TextColor(tk.Foreground)).Children(func() {
 			ui.ScrollView().Style(style.Grow(1)).Children(func() {
-				ui.Column().Style(style.MaxWidth(envColumnW), style.Padding(envPad), style.Gap(envGap)).Children(func() {
+				ui.Column().Style(style.MaxWidth(envColumnW), style.Padding(envPad)).Children(func() {
 					global.View()
-					bee.View()
 				})
 			})
 		})
@@ -822,10 +819,6 @@ var envScreens = []screen{
 
 func settingsSeed(st *fakeapi.State) {
 	envCrew(st)
-	st.Envs = append(st.Envs,
-		scopedEnv("b1", "bee", api.DefaultBeeID, "BEE_WEBHOOK_URL", "http****c3d4", 25*time.Minute),
-		scopedEnv("b2", "bee", api.DefaultBeeID, "ROUTING_HINT", "****", 4*24*time.Hour),
-	)
 	st.SystemConfigs = map[string]string{
 		"default_engine":  "claude",
 		"engine_args_bee": `{"claude":"--effort high"}`,
@@ -834,6 +827,10 @@ func settingsSeed(st *fakeapi.State) {
 
 func beePanelSeed(st *fakeapi.State) {
 	panelCrew(st)
+	st.Envs = []api.EnvConfig{
+		scopedEnv("b1", "bee", api.DefaultBeeID, "BEE_WEBHOOK_URL", "http****c3d4", 25*time.Minute),
+		scopedEnv("b2", "bee", api.DefaultBeeID, "ROUTING_HINT", "****", 4*24*time.Hour),
+	}
 	st.SystemConfigs = map[string]string{
 		"default_engine":     "claude",
 		"engine_models_bee":  `{"claude":"opus","codex":"gpt-5.1-codex"}`,
