@@ -461,6 +461,11 @@ func openLightbox(t *testing.T, h *testkit.Harness) {
 	clickAndSettle(t, h, locales.ChatViewImage(boardChart), 0)
 }
 
+func openFileDialog(t *testing.T, h *testkit.Harness) {
+	openAttachments(t, h)
+	clickAndSettle(t, h, locales.ChatPreviewFile("source-data.zip"), 0)
+}
+
 func attachmentScreens(t *testing.T) []screen {
 	seed := attachmentChat(boardPicture(t))
 	return []screen{
@@ -468,6 +473,8 @@ func attachmentScreens(t *testing.T) []screen {
 			want: func() string { return "march-report.pdf" }},
 		{name: "lightbox", seed: seed, signedIn: true, prepare: openLightbox, shots: wideAndNarrow,
 			want: func() string { return boardChart }},
+		{name: "file-dialog", seed: seed, signedIn: true, prepare: openFileDialog, shots: wideAndNarrow,
+			want: locales.ChatPreviewUnsupportedType},
 	}
 }
 

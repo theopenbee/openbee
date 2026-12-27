@@ -265,6 +265,7 @@
   "chatPreviewTooLargeTitle": "文件太大，无法预览",
   "chatPreviewUnsupported": "它不是可识别的文本，请下载后查看。",
   "chatPreviewUnsupportedTitle": "无法预览这个文件",
+  "chatPreviewUnsupportedType": "这种文件暂不支持预览，请下载后查看。",
   "chatReconnectFailed": "仍然连不上服务器，会继续自动重试。",
   "chatReconnectNow": "立即重连",
   "chatReconnecting": "正在重连…",

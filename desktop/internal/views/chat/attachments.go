@@ -294,17 +294,9 @@ func (v *View) thumbnail(tk theme.Tokens, name string, src ui.ImageSource) {
 }
 
 func (v *View) fileChip(tk theme.Tokens, name string) {
-	preview, playable := previewKind(name) != "", playerKind(name) != ""
-	busy := func() bool {
-		v.media.Get()
-		return v.saving(name) && !preview && !playable
-	}
 	shown := displayName(name)
-	label, trailing, click := shown, "external-link", func() { v.openMedia(name) }
-	switch {
-	case preview:
-		label, trailing, click = locales.ChatPreviewFile(shown), "eye", func() { v.openPreview(name) }
-	case playable:
+	label, trailing, click := locales.ChatPreviewFile(shown), "eye", func() { v.openPreview(name) }
+	if playerKind(name) != "" {
 		label, trailing, click = locales.ChatPlayMedia(shown), "play", func() { v.openPlayer(name) }
 	}
 	ui.ButtonBase().Label(label).Style(style.MinHeight(chipMinHeight), style.Padding(0, chipPadX), style.Gap(chipGap), style.Align(style.Center), style.Radius(theme.RadiusControl), style.BorderWidth(1), style.BorderColor(tk.Border), style.MinWidth(0), style.MaxWidth(style.Percent(
@@ -313,11 +305,7 @@ func (v *View) fileChip(tk theme.Tokens, name string) {
 	).OnClick(click).Children(func() {
 		ui.Icon(icons.Get(categoryIcons[fileCategory(name)])).Style(style.Width(chipGlyph), style.Height(chipGlyph), style.NoShrink(true), style.TextColor(tk.TextSecondary))
 		ui.Text(shown).Style(style.SingleLine(true), style.MinWidth(0))
-		ui.Show(busy, func() {
-			kit.Spinner(tk, chipGlyph)
-		}, func() {
-			ui.Icon(icons.Get(trailing)).Style(style.Width(chipGlyph), style.Height(chipGlyph), style.NoShrink(true), style.TextColor(tk.TextMuted))
-		})
+		ui.Icon(icons.Get(trailing)).Style(style.Width(chipGlyph), style.Height(chipGlyph), style.NoShrink(true), style.TextColor(tk.TextMuted))
 	})
 }
 

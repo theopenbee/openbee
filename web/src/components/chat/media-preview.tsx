@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react"
-import { FileAudio, LoaderCircleIcon, Play, RotateCw } from "lucide-react"
+import { Eye, FileAudio, LoaderCircleIcon, Play, RotateCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/arc/button/button"
 import { DownloadLink, MediaViewer, VIEWER_KEEP, VIEWER_LINK, ViewerNotice } from "@/components/media-viewer"
@@ -142,6 +142,40 @@ export function MediaPreview({ mediaPath, kind }: { mediaPath: string; kind: Pla
       action={download}
     >
       <MediaPlayer url={url} kind={kind} filename={filename} download={download} />
+    </MediaViewer>
+  )
+}
+
+export function FilePreview({ mediaPath }: { mediaPath: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const filename = attachmentName(mediaPath)
+  const download = <DownloadLink url={mediaUrl(mediaPath)} filename={filename} className={VIEWER_LINK} />
+
+  return (
+    <MediaViewer
+      open={open}
+      onOpenChange={setOpen}
+      title={filename}
+      closeLabel={t("chat.closePreview")}
+      trigger={
+        <button type="button" aria-label={t("chat.previewFile", { name: filename })} className={FILE_CHIP}>
+          <FileCategoryIcon filePath={mediaPath} className="text-secondary" />
+          <span className="min-w-0 truncate">{filename}</span>
+          <Eye size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted" />
+        </button>
+      }
+      action={null}
+    >
+      <Stage>
+        <div {...VIEWER_KEEP} className={CARD}>
+          <ViewerNotice
+            title={t("chat.previewUnsupportedTitle")}
+            description={t("chat.previewUnsupportedType")}
+            action={download}
+          />
+        </div>
+      </Stage>
     </MediaViewer>
   )
 }

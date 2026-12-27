@@ -439,15 +439,11 @@ func (v *View) playerStage(tk theme.Tokens, name string) {
 					kit.Spinner(tk, lightboxSpinner)
 				})
 			case pv.status == playerFailed:
-				v.playerNotice(tk, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
+				v.viewerNotice(tk, locales.ChatPreviewFailedTitle(), locales.ChatPreviewFailed(), func() {
 					kit.Button(tk, locales.CommonRetry(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "rotate-cw"}).OnClick(v.loadPlayer)
 				})
 			case pv.status == playerUnsupported:
-				v.playerNotice(tk, locales.ChatPreviewUnsupportedTitle(), locales.ChatMediaUnsupported(), func() {
-					kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
-						v.downloadMedia(name)
-					})
-				})
+				v.viewerNotice(tk, locales.ChatPreviewUnsupportedTitle(), locales.ChatMediaUnsupported(), func() { v.downloadButton(tk, name) })
 			case p.video != nil && pv.track == track(p.video):
 				v.videoStage(tk, p.video, name, room)
 			case pv.track != nil:
@@ -457,7 +453,7 @@ func (v *View) playerStage(tk theme.Tokens, name string) {
 	})
 }
 
-func (v *View) playerNotice(tk theme.Tokens, title, body string, action func()) {
+func (v *View) viewerNotice(tk theme.Tokens, title, body string, action func()) {
 	size := ui.Current().Size()
 	box := ui.Column().Style(s.Width(func() float32 {
 		w := size.Get().Width

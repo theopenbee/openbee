@@ -247,6 +247,7 @@
     "previewTooLarge": "超过 1 MB 的文件不能预览，请下载后查看。",
     "previewUnsupportedTitle": "无法预览这个文件",
     "previewUnsupported": "它不是可识别的文本，请下载后查看。",
+    "previewUnsupportedType": "这种文件暂不支持预览，请下载后查看。",
     "mediaLoading": "正在加载媒体",
     "mediaUnsupported": "当前无法播放这种格式，请下载后查看。",
     "previewFailedTitle": "文件加载失败",

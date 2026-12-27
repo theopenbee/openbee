@@ -2638,6 +2638,18 @@ func (msgs Messages) ChatPreviewUnsupportedTitle() string {
 	return Catalog.Format(msgs.locale, "chatPreviewUnsupportedTitle", nil)
 }
 
+// ChatPreviewUnsupportedType says "This file type can't be previewed here. Download it to view."
+// in the language the app shows.
+func ChatPreviewUnsupportedType() string {
+	return Catalog.Say("chatPreviewUnsupportedType", nil)
+}
+
+// ChatPreviewUnsupportedType says "This file type can't be previewed here. Download it to view."
+// in the language of msgs.
+func (msgs Messages) ChatPreviewUnsupportedType() string {
+	return Catalog.Format(msgs.locale, "chatPreviewUnsupportedType", nil)
+}
+
 // ChatReconnectFailed says "Still can't reach the server. Retrying automatically."
 // in the language the app shows.
 func ChatReconnectFailed() string {

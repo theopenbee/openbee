@@ -265,6 +265,7 @@
   "chatPreviewTooLargeTitle": "File too large to preview",
   "chatPreviewUnsupported": "It isn't readable text. Download it to view.",
   "chatPreviewUnsupportedTitle": "Can't preview this file",
+  "chatPreviewUnsupportedType": "This file type can't be previewed here. Download it to view.",
   "chatReconnectFailed": "Still can't reach the server. Retrying automatically.",
   "chatReconnectNow": "Reconnect now",
   "chatReconnecting": "Reconnecting…",

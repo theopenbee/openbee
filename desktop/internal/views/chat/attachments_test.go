@@ -240,14 +240,15 @@ func TestFileChipHidesTheStoredID(t *testing.T) {
 	stored := storedID + "_" + reportName
 	m := withAttachments(message("m1", "worker", "w1", "The report is attached.", time.Now().Add(-time.Hour)), "uploads/"+stored)
 	f := newFixture(t, wideW, wideH, "w1", attached(map[string][]byte{stored: []byte(reportContent)}, m))
-	o := &opener{}
-	f.view.SetOpener(o.open)
 	f.wantShown(reportName)
 	f.wantHidden(stored)
-	f.click(reportName)
-	f.Fix.Await(t, func() bool { return len(o.paths()) == 1 })
-	if n := f.mediaGets(stored); n != 1 {
-		t.Fatalf("%d downloads of %s, want the chip to fetch the stored file once", n, stored)
+	f.click(locales.ChatPreviewFile(reportName))
+	f.wantShown(locales.ChatClosePreview())
+	f.wantHidden(stored)
+	f.click(locales.ChatDownload())
+	f.Fix.Await(t, func() bool { return f.mediaGets(stored) == 1 })
+	if _, err := os.Stat(filepath.Join(f.Fix.DownloadDir, reportName)); err != nil {
+		t.Fatalf("download saved under the stored name, want %s: %v", reportName, err)
 	}
 }
 
@@ -344,60 +345,93 @@ func TestLightboxOpenOriginal(t *testing.T) {
 	}
 }
 
-func TestFileChipSavesToDownloadsAndOpens(t *testing.T) {
+func (f *fixture) openFile(name string) {
+	f.t.Helper()
+	f.click(locales.ChatPreviewFile(name))
+	f.wantShown(locales.ChatClosePreview(), locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupportedType())
+}
+
+func TestFileChipOpensADialogInsteadOfTheFile(t *testing.T) {
 	m := withAttachments(message("m1", "worker", "w1", "The report is attached.", time.Now().Add(-time.Hour)), "uploads/"+reportName)
 	f := newFixture(t, wideW, wideH, "w1", attached(map[string][]byte{reportName: []byte(reportContent)}, m))
 	o := &opener{}
 	f.view.SetOpener(o.open)
+	f.view.SetRevealer(o.open)
 	f.wantShown(reportName)
-	f.wantHidden(locales.FileSavedToDownloads())
-	before := f.countText(reportName)
-	f.click(reportName)
+	f.openFile(reportName)
+	for _, action := range []string{locales.ChatDownload(), locales.ChatOpenWithDefaultApp()} {
+		if n := f.countText(action); n != 1 {
+			t.Fatalf("%q shown %d times, want it once in the card and none in the bar", action, n)
+		}
+	}
+	if n := f.mediaGets(reportName); n != 0 {
+		t.Fatalf("%d downloads of %s on opening the dialog, want none", n, reportName)
+	}
+	if entries, _ := os.ReadDir(f.Fix.DownloadDir); len(entries) != 0 {
+		t.Fatalf("downloads entries = %v, want the dialog to leave Downloads alone", entries)
+	}
+
+	f.click(locales.ChatDownload())
+	saved := filepath.Join(f.Fix.DownloadDir, reportName)
+	f.Fix.Await(t, func() bool {
+		data, err := os.ReadFile(saved)
+		return err == nil && string(data) == reportContent
+	})
+	f.settleMotion()
+	f.wantShown(locales.FileSavedToDownloads(), locales.ChatClosePreview())
+	if n := len(o.paths()); n != 0 {
+		t.Fatalf("downloading launched %q, want the file only saved", o.paths())
+	}
+
+	f.press(ui.KeyEscape)
+	f.wantHidden(locales.ChatClosePreview())
+	f.wantShown(reportName)
+}
+
+func TestFileDialogOpensInTheDefaultApp(t *testing.T) {
+	m := withAttachments(message("m1", "worker", "w1", "The report is attached.", time.Now().Add(-time.Hour)), reportName)
+	f := newFixture(t, wideW, wideH, "w1", attached(map[string][]byte{reportName: []byte(reportContent)}, m))
+	o := &opener{}
+	f.view.SetOpener(o.open)
+	f.openFile(reportName)
+	f.click(locales.ChatOpenWithDefaultApp())
 	f.Fix.Await(t, func() bool { return len(o.paths()) == 1 })
-	got := o.paths()[0]
-	if want := filepath.Join(f.Fix.DownloadDir, reportName); got != want {
+	if got, want := o.paths()[0], filepath.Join(f.Fix.DownloadDir, reportName); got != want {
 		t.Fatalf("opened %q, want %s", got, want)
 	}
-	if data, err := os.ReadFile(got); err != nil || string(data) != reportContent {
-		t.Fatalf("saved file = %q, %v; want %q", data, err, reportContent)
-	}
-	f.settleMotion()
-	f.wantHidden(locales.FileOpenFailed())
-	f.wantShown(locales.FileSavedToDownloads())
-	if n := f.countText(reportName); n <= before {
-		t.Fatalf("%q shown %d times after the save, want more than the chip's %d", reportName, n, before)
-	}
-	f.click(reportName)
+	f.click(locales.ChatOpenWithDefaultApp())
 	f.Fix.Await(t, func() bool { return len(o.paths()) == 2 })
 	if n := f.mediaGets(reportName); n != 1 {
 		t.Fatalf("%d downloads of %s, want the second open to reuse the saved file", n, reportName)
 	}
 }
 
-func TestFileChipOpenFailureToasts(t *testing.T) {
+func TestFileDialogOpenFailureToasts(t *testing.T) {
 	m := withAttachments(message("m1", "worker", "w1", "Files.", time.Now().Add(-time.Hour)), reportName)
 	f := newFixture(t, wideW, wideH, "w1", attached(map[string][]byte{reportName: []byte(reportContent)}, m))
 	o := &opener{err: errors.New("no application")}
 	f.view.SetOpener(o.open)
+	f.openFile(reportName)
 	f.wantHidden(locales.FileOpenFailed())
-	f.click(reportName)
+	f.click(locales.ChatOpenWithDefaultApp())
 	f.Fix.Await(t, func() bool { return len(o.paths()) == 1 })
 	f.settleMotion()
 	f.wantShown(locales.FileOpenFailed())
 	f.wantHidden(locales.FileSavedToDownloads())
 }
 
-func TestFileChipDownloadFailureToasts(t *testing.T) {
+func TestFileDialogDownloadFailureToasts(t *testing.T) {
 	m := withAttachments(message("m1", "worker", "w1", "Files.", time.Now().Add(-time.Hour)), "gone.zip")
 	f := newFixture(t, wideW, wideH, "w1", attached(nil, m))
 	o := &opener{}
 	f.view.SetOpener(o.open)
-	f.wantHidden(locales.FileOpenFailed())
-	f.click("gone.zip")
+	f.openFile("gone.zip")
+	f.wantHidden(locales.FileSaveFailed())
+	f.click(locales.ChatDownload())
 	f.Fix.Await(t, func() bool { return f.mediaGets("gone.zip") == 1 })
 	f.settleMotion()
-	f.wantShown(locales.FileOpenFailed())
-	f.wantHidden(locales.FileSavedToDownloads())
+	f.wantShown(locales.FileSaveFailed())
+	f.wantHidden(locales.FileSavedToDownloads(), locales.FileOpenFailed())
 	if n := len(o.paths()); n != 0 {
 		t.Fatalf("%d files opened after a failed download, want none", n)
 	}
@@ -578,7 +612,8 @@ func TestUnreadablePhotoFallsBackToChip(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	f.wantHidden(locales.ChatViewImage("huge.png"))
-	f.click("huge.png")
+	f.openFile("huge.png")
+	f.click(locales.ChatOpenWithDefaultApp())
 	f.Fix.Await(t, func() bool { return len(o.paths()) == 1 })
 }
 
@@ -604,7 +639,7 @@ func TestPhotoFollowsExifOrientation(t *testing.T) {
 	}
 }
 
-func TestOnlyKnownSafeAttachmentsOpenDirectly(t *testing.T) {
+func TestOnlyKnownSafeAttachmentsOpenInTheDefaultApp(t *testing.T) {
 	opens := map[string]bool{reportName: true}
 	names := []string{reportName, "run.command", "setup.exe", "x.exe.", "script.bat", "tool.ps1", "readme", "x.lnk", "Installer.EXE"}
 	media := map[string][]byte{}
@@ -618,8 +653,11 @@ func TestOnlyKnownSafeAttachmentsOpenDirectly(t *testing.T) {
 	f.view.SetRevealer(revealed.open)
 	for i, name := range names {
 		f.wantShown(name)
-		f.click(name)
+		f.openFile(name)
+		f.click(locales.ChatOpenWithDefaultApp())
 		f.Fix.Await(t, func() bool { return len(opened.paths())+len(revealed.paths()) == i+1 })
+		f.press(ui.KeyEscape)
+		f.wantHidden(locales.ChatClosePreview())
 		got := revealed.paths()
 		if opens[name] {
 			got = opened.paths()
@@ -700,7 +738,8 @@ func TestRevealFailureToasts(t *testing.T) {
 	f.view.SetOpener(opened.open)
 	f.view.SetRevealer(revealed.open)
 	f.wantHidden(locales.FileOpenFailed())
-	f.click("run.command")
+	f.openFile("run.command")
+	f.click(locales.ChatOpenWithDefaultApp())
 	f.Fix.Await(t, func() bool { return len(revealed.paths()) == 1 })
 	f.settleMotion()
 	f.wantShown(locales.FileOpenFailed())

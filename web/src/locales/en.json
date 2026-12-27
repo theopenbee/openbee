@@ -248,6 +248,7 @@
     "previewTooLarge": "Files over 1 MB can't be previewed. Download it to view.",
     "previewUnsupportedTitle": "Can't preview this file",
     "previewUnsupported": "It isn't readable text. Download it to view.",
+    "previewUnsupportedType": "This file type can't be previewed here. Download it to view.",
     "mediaLoading": "Loading media",
     "mediaUnsupported": "This format can't play here. Download it to view.",
     "previewFailedTitle": "Couldn't load the file",

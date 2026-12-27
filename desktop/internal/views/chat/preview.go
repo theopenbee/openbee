@@ -169,6 +169,9 @@ func newPreviewLoad(name string, data []byte, err error) *previewLoad {
 func (v *View) openPreview(name string) {
 	v.preview.name.Set(name)
 	v.preview.open.Set(true)
+	if previewKind(name) == "" {
+		return
+	}
 	if p, ok := v.previews[name]; ok && p.status != previewFailed {
 		return
 	}
@@ -198,14 +201,21 @@ func (v *View) textPreview(tk theme.Tokens) {
 		panel.OnClick(func() { p.open.Set(false) })
 		labels := func() bool { return size.Get().Width >= theme.BreakComposer }
 		viewerBar(tk, shown, locales.ChatClosePreview(), func() { p.open.Set(false) }, func() {
-			viewerButton(tk, labels, v.downloadAction(name))
+			if previewKind(name) != "" {
+				viewerButton(tk, labels, v.downloadAction(name))
+			}
 		})
 		v.previewStage(tk, name)
 	})
 }
 
 func (v *View) previewStage(tk theme.Tokens, name string) {
-	if previewKind(name) != previewHTML {
+	kind := previewKind(name)
+	if kind == "" {
+		v.unreadableStage(tk, name)
+		return
+	}
+	if kind != previewHTML {
 		v.previewSheet(tk, name, func() { v.previewBody(tk, name) })
 		return
 	}
@@ -215,6 +225,24 @@ func (v *View) previewStage(tk theme.Tokens, name string) {
 			return
 		}
 		v.previewSheet(tk, name, func() { v.previewStatus(tk, name, p) })
+	})
+}
+
+func (v *View) unreadableStage(tk theme.Tokens, name string) {
+	pad := viewerPadding()
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Center), s.Justify(s.Center), s.PaddingX(pad), s.PaddingBottom(lightboxBottom)).Children(func() {
+		v.viewerNotice(tk, locales.ChatPreviewUnsupportedTitle(), locales.ChatPreviewUnsupportedType(), func() {
+			v.downloadButton(tk, name)
+			kit.Button(tk, locales.ChatOpenWithDefaultApp(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "external-link"}).OnClick(func() {
+				v.openMedia(name)
+			})
+		})
+	})
+}
+
+func (v *View) downloadButton(tk theme.Tokens, name string) {
+	kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
+		v.downloadMedia(name)
 	})
 }
 
@@ -318,11 +346,7 @@ func (v *View) previewStatus(tk theme.Tokens, name string, p *previewLoad) {
 	if p == nil {
 		return
 	}
-	download := func() {
-		kit.Button(tk, locales.ChatDownload(), kit.ButtonOpts{Variant: kit.Secondary, Icon: "download", Loading: v.downloadAction(name).busy}).OnClick(func() {
-			v.downloadMedia(name)
-		})
-	}
+	download := func() { v.downloadButton(tk, name) }
 	switch p.status {
 	case previewLoading:
 		ui.Column().Style(s.Align(s.Center), s.Padding(previewWaitPad)).Label(locales.ChatPreviewLoading()).Children(func() {
