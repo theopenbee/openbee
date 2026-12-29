@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.26] - 2026-12-28
+
+### Changed
+- Bee variables move into the Bee panel.
+- Global variables removed and copied into the Bee and workers.
+- Unpreviewable attachments open a dialog instead of downloading.
+
 ## [1.0.25] - 2026-12-25
 
 ### Fixed
